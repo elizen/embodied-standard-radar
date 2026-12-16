@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="具身智能与标准动态雷达：标委会、标准全生命周期、政策法规与前沿技术全景监测台" />
+  <title>具身智能与标准动态雷达 — 标委会 · 标准 · 政策 · 技术 全景监测台</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317191C'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2393C5FD' stroke-width='1.5' stroke-opacity='0.55'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='none' stroke='%2360A5FA' stroke-width='1.5' stroke-opacity='0.8'/%3E%3Cline x1='16' y1='16' x2='23.5' y2='9.5' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%233B82F6'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./assets/app.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <!-- Editorial Masthead -->
+    <header class="masthead">
+      <div class="container masthead-inner">
+        <div class="masthead-brand">
+          <div class="masthead-kicker">EMBODIED AI &amp; STANDARDS INTELLIGENCE</div>
+          <h1 class="masthead-title">具身智能与标准动态雷达</h1>
+          <p class="masthead-subtitle">标委会 · 标准 · 政策 · 技术 全景监测台</p>
+        </div>
+
+        <div class="masthead-controls">
+          <div class="masthead-status-row">
+            <span id="last-updated" class="meta-timestamp" title="数据快照生成时间">数据加载中…</span>
+            <button
+              type="button"
+              id="health-pill"
+              class="health-pill health-pill--loading"
+              title="点击查看信源健康监控详情"
+            >
+              <span class="health-dot" aria-hidden="true"></span>
+              <span id="health-pill-text">检测信源…</span>
+            </button>
+            <button
+              type="button"
+              id="refresh-btn"
+              class="btn btn-refresh"
+              hidden
+              title="触发本地抓取并刷新最新监测数据"
+            >
+              <svg class="icon-refresh" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M13.5 8a5.5 5.5 0 1 1-1.35-3.61" />
+                <path d="M13.5 2.75v2.75h-2.75" />
+              </svg>
+              <span id="refresh-btn-label">立即刷新</span>
+            </button>
+          </div>
+          <div id="refresh-feedback" class="refresh-feedback" role="status" aria-live="polite" hidden></div>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="container">
+        <section class="kpi-strip" aria-label="监测概览指标">
+          <div class="kpi-card">
+            <div class="kpi-label">追踪项目总量</div>
+            <div class="kpi-value" id="kpi-total-value">—</div>
+            <div class="kpi-sub" id="kpi-total-sub">加载统计中…</div>
+          </div>
+
+          <button type="button" class="kpi-card kpi-card--interactive" id="kpi-new-card">
+            <div class="kpi-label">本轮新发现 <span class="kpi-tag kpi-tag--new">NEW</span></div>
+            <div class="kpi-value" id="kpi-new-value">—</div>
+            <div class="kpi-sub" id="kpi-new-sub">点击筛选最新条目</div>
+          </button>
+
+          <button type="button" class="kpi-card kpi-card--interactive" id="kpi-changes-card">
+            <div class="kpi-label">标准状态变更</div>
+            <div class="kpi-value" id="kpi-changes-value">—</div>
+            <div class="kpi-sub" id="kpi-changes-sub">生命周期推进追踪</div>
+          </button>
+
+          <button type="button" class="kpi-card kpi-card--interactive" id="kpi-health-card">
+            <div class="kpi-label">信源健康度</div>
+            <div class="kpi-value" id="kpi-health-value">—</div>
+            <div class="kpi-sub" id="kpi-health-sub">点击进入信源监控</div>
+          </button>
+        </section>
+      </div>
+
+      <!-- Primary Navigation Tabs -->
+      <nav class="nav-bar" aria-label="主导航视图">
+        <div class="container">
+          <div class="nav-tabs" role="tablist">
+            <button type="button" class="nav-tab is-active" role="tab" id="tab-all" data-tab="all" aria-selected="true">
+              <span class="nav-tab-label">全部动态</span>
+              <span class="tab-badge" id="badge-all">0</span>
+            </button>
+            <button type="button" class="nav-tab" role="tab" id="tab-committee" data-tab="committee" aria-selected="false">
+              <span class="nav-tab-label">标委会</span>
+              <span class="tab-badge" id="badge-committee">0</span>
+            </button>
+            <button type="button" class="nav-tab" role="tab" id="tab-standard" data-tab="standard" aria-selected="false">
+              <span class="nav-tab-label">标准追踪</span>
+              <span class="tab-badge" id="badge-standard">0</span>
+            </button>
+            <button type="button" class="nav-tab" role="tab" id="tab-policy" data-tab="policy" aria-selected="false">
+              <span class="nav-tab-label">政策法规</span>
+              <span class="tab-badge" id="badge-policy">0</span>
+            </button>
+            <button type="button" class="nav-tab" role="tab" id="tab-tech" data-tab="tech" aria-selected="false">
+              <span class="nav-tab-label">前沿技术</span>
+              <span class="tab-badge" id="badge-tech">0</span>
+            </button>
+            <button type="button" class="nav-tab nav-tab--sources" role="tab" id="tab-sources" data-tab="sources" aria-selected="false">
+              <span class="nav-tab-dot" id="tab-sources-dot" aria-hidden="true"></span>
+              <span class="nav-tab-label">信源监控</span>
+              <span class="tab-badge" id="badge-sources">0/0</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="container main-content" id="main-content">
+      <!-- Error / Offline Notice -->
+      <section id="error-banner" class="state-banner state-banner--error" role="alert" hidden></section>
+
+      <!-- Changes Highlight Strip -->
+      <section id="changes-strip" class="changes-strip" aria-label="近期新增与状态变更" hidden>
+        <div class="changes-header">
+          <div class="changes-title-group">
+            <span class="changes-indicator" aria-hidden="true"></span>
+            <h2 class="changes-title">近期新增与状态变更</h2>
+            <span id="changes-summary" class="changes-summary"></span>
+          </div>
+          <button
+            type="button"
+            id="changes-toggle-btn"
+            class="btn-link changes-toggle"
+            aria-expanded="true"
+            aria-controls="changes-body"
+          >
+            收起
+          </button>
+        </div>
+        <div id="changes-body" class="changes-body"></div>
+      </section>
+
+      <!-- Radar Content View (All / Committee / Standard / Policy / Tech) -->
+      <section id="radar-view" class="radar-view" aria-label="动态列表视图">
+        <!-- Precision Filter & Search Bar -->
+        <div class="toolbar" role="region" aria-label="检索与筛选">
+          <div class="toolbar-primary">
+            <div class="search-field">
+              <svg class="search-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="9" cy="9" r="6" />
+                <path d="M13.5 13.5L17 17" />
+              </svg>
+              <input
+                type="search"
+                id="search-input"
+                class="search-input"
+                placeholder="搜索标题、标准号 (GB/T...)、计划号、归口单位、标签…  (按 / 聚焦)"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="关键词搜索"
+              />
+              <button type="button" id="search-clear-btn" class="search-clear-btn" aria-label="清空搜索" hidden>&times;</button>
+            </div>
+
+            <div class="toolbar-primary-right">
+              <div class="segmented-control" role="group" aria-label="相关性范围">
+                <button type="button" class="seg-btn is-active" data-relevance="core" aria-pressed="true">
+                  <span>核心相关</span>
+                  <span class="seg-hint">人形/具身</span>
+                  <span class="seg-count" id="count-core">0</span>
+                </button>
+                <button type="button" class="seg-btn" data-relevance="all" aria-pressed="false">
+                  <span>全部相关</span>
+                  <span class="seg-count" id="count-all">0</span>
+                </button>
+              </div>
+
+              <div class="view-switch" role="group" aria-label="列表展示模式">
+                <button type="button" class="view-btn is-active" data-view="table" aria-pressed="true" title="表格视图">
+                  <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M2 4h12M2 8h12M2 12h12" />
+                  </svg>
+                </button>
+                <button type="button" class="view-btn" data-view="cards" aria-pressed="false" title="卡片视图">
+                  <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <rect x="2" y="2.5" width="5" height="4.5" rx="1" />
+                    <rect x="9" y="2.5" width="5" height="4.5" rx="1" />
+                    <rect x="2" y="9" width="5" height="4.5" rx="1" />
+                    <rect x="9" y="9" width="5" height="4.5" rx="1" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar-filters">
+            <div class="filter-controls">
+              <label class="select-wrap">
+                <span class="select-label">层级</span>
+                <select id="filter-level" class="filter-select" aria-label="按标准层级筛选">
+                  <option value="">全部层级</option>
+                </select>
+              </label>
+
+              <label class="select-wrap">
+                <span class="select-label">阶段</span>
+                <select id="filter-status" class="filter-select" aria-label="按生命周期阶段筛选">
+                  <option value="">全部阶段</option>
+                </select>
+              </label>
+
+              <label class="select-wrap select-wrap--source">
+                <span class="select-label">来源</span>
+                <select id="filter-source" class="filter-select" aria-label="按信息来源筛选">
+                  <option value="">全部信源</option>
+                </select>
+              </label>
+
+              <label class="select-wrap">
+                <span class="select-label">排序</span>
+                <select id="filter-sort" class="filter-select" aria-label="排序方式">
+                  <option value="published_at">按发布日期</option>
+                  <option value="first_seen">按首次发现</option>
+                  <option value="std_code">按标准号</option>
+                </select>
+              </label>
+
+              <button type="button" id="filter-only-new" class="chip-toggle" aria-pressed="false">
+                仅看新增
+              </button>
+            </div>
+
+            <div class="filter-meta">
+              <span id="filtered-count" class="filtered-count"></span>
+              <button type="button" id="reset-filters-btn" class="btn-link" hidden>重置筛选</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Loading Skeleton -->
+        <div id="loading-state" class="loading-state" aria-live="polite">
+          <div class="skeleton-row"></div>
+          <div class="skeleton-row"></div>
+          <div class="skeleton-row"></div>
+          <div class="skeleton-row"></div>
+          <div class="skeleton-row"></div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="empty-state" hidden></div>
+
+        <!-- Desktop Editorial Table -->
+        <div id="table-container" class="table-container" hidden>
+          <table class="editorial-table">
+            <thead>
+              <tr>
+                <th class="col-date">发布日期</th>
+                <th class="col-category">分类 / 层级</th>
+                <th class="col-title">编号与标题</th>
+                <th class="col-status">状态</th>
+                <th class="col-source">来源</th>
+                <th class="col-actions">操作</th>
+              </tr>
+            </thead>
+            <tbody id="radar-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Responsive Card Grid / List -->
+        <div id="cards-container" class="cards-container" hidden></div>
+
+        <!-- Incremental Pagination -->
+        <div id="pagination-bar" class="pagination-bar" hidden>
+          <span id="pagination-info" class="pagination-info"></span>
+          <button type="button" id="load-more-btn" class="btn btn-secondary">加载更多</button>
+        </div>
+      </section>
+
+      <!-- Source Health Dashboard View -->
+      <section id="sources-view" class="sources-view" aria-label="信源监控面板" hidden>
+        <div class="sources-toolbar">
+          <div class="sources-summary-pills" role="group" aria-label="按健康状态筛选信源">
+            <button type="button" class="source-filter-pill is-active" data-source-status="all" aria-pressed="true">
+              全部信源 <span class="pill-num" id="src-count-all">0</span>
+            </button>
+            <button type="button" class="source-filter-pill source-filter-pill--ok" data-source-status="ok" aria-pressed="false">
+              <span class="dot dot--ok" aria-hidden="true"></span>健康 <span class="pill-num" id="src-count-ok">0</span>
+            </button>
+            <button type="button" class="source-filter-pill source-filter-pill--degraded" data-source-status="degraded" aria-pressed="false">
+              <span class="dot dot--degraded" aria-hidden="true"></span>降级 <span class="pill-num" id="src-count-degraded">0</span>
+            </button>
+            <button type="button" class="source-filter-pill source-filter-pill--error" data-source-status="error" aria-pressed="false">
+              <span class="dot dot--error" aria-hidden="true"></span>异常 <span class="pill-num" id="src-count-error">0</span>
+            </button>
+          </div>
+          <div class="sources-meta-note" id="sources-meta-note"></div>
+        </div>
+
+        <div id="sources-empty-state" class="empty-state" hidden></div>
+
+        <div id="sources-table-container" class="table-container" hidden>
+          <table class="editorial-table editorial-table--sources">
+            <thead>
+              <tr>
+                <th class="col-src-status">状态</th>
+                <th class="col-src-name">信源与适配器</th>
+                <th class="col-src-track">赛道</th>
+                <th class="col-src-http">HTTP</th>
+                <th class="col-src-latency">耗时</th>
+                <th class="col-src-counts">收录 / 抓取</th>
+                <th class="col-src-failures">连续失败</th>
+                <th class="col-src-success">最近成功</th>
+                <th class="col-src-diag">诊断与主页</th>
+              </tr>
+            </thead>
+            <tbody id="sources-tbody"></tbody>
+          </table>
+        </div>
+
+        <div id="sources-cards-container" class="sources-cards-container" hidden></div>
+      </section>
+    </main>
+
+    <!-- Editorial Footer -->
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-left">
+          <span>具身智能与标准动态雷达</span>
+          <span class="footer-sep">·</span>
+          <span>官方公开信源结构化追踪</span>
+          <span class="footer-sep">·</span>
+          <span id="footer-run-id" class="mono-text"></span>
+        </div>
+        <div class="footer-right">
+          <span>快捷键：<kbd>/</kbd> 搜索 · <kbd>Esc</kbd> 关闭详情</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Project Detail Slide-Over Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <aside
+    id="detail-drawer"
+    class="detail-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="drawer-title"
+    tabindex="-1"
+    hidden
+  >
+    <div class="drawer-header">
+      <div class="drawer-header-top">
+        <div id="drawer-badges" class="drawer-badges"></div>
+        <button type="button" id="drawer-close-btn" class="drawer-close-btn" aria-label="关闭详情抽屉">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" />
+          </svg>
+        </button>
+      </div>
+      <h2 id="drawer-title" class="drawer-title"></h2>
+      <div id="drawer-codes" class="drawer-codes"></div>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <script type="module" src="./assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1064 @@
+{
+  "schema_version": "1.0",
+  "updated_at": "2026-12-16",
+  "filtering": {
+    "core_keywords": [
+      "人形机器人",
+      "具身智能",
+      "具身智能体",
+      "灵巧手",
+      "双足机器人",
+      "足式机器人",
+      "仿生机器人",
+      "具身大模型",
+      "具身操作",
+      "物理人工智能",
+      "通用机器人",
+      "人形机器人与具身智能",
+      "TC591/SC5",
+      "TC28/WG41",
+      "MIIT TC8",
+      "humanoid",
+      "embodied ai",
+      "embodied intelligence",
+      "embodied agent",
+      "vision-language-action",
+      "vla",
+      "dexterous hand",
+      "dexterous manipulation",
+      "dexterous",
+      "robotic manipulation",
+      "robot-manipulation",
+      "fine-grained manipulation",
+      "contact-rich manipulation",
+      "loco-manipulation",
+      "bimanual",
+      "whole-body control",
+      "teleoperation",
+      "physical ai",
+      "sim-to-real",
+      "sim2real",
+      "lerobot",
+      "isaac lab",
+      "isaaclab",
+      "gr00t",
+      "mujoco",
+      "gemini robotics",
+      "nvidia cosmos"
+    ],
+    "related_keywords": [
+      "机器人",
+      "智能体",
+      "人工智能",
+      "大模型",
+      "多模态",
+      "仿真测试",
+      "智能制造",
+      "智能工厂",
+      "人工智能标准化技术委员会",
+      "机器人标准化技术委员会",
+      "信息技术标准化技术委员会",
+      "robotics",
+      "robot",
+      "ai standard",
+      "ai standards",
+      "ai risk",
+      "ai safety",
+      "ai governance",
+      "ai testing",
+      "artificial intelligence",
+      "iso/tc 299",
+      "jtc 1/sc 42"
+    ],
+    "stage_keywords": {
+      "拟立项": [
+        "拟立项",
+        "立项公示",
+        "计划项目意见",
+        "制修订项目计划",
+        "标准计划",
+        "登记项目",
+        "立项"
+      ],
+      "征求意见": [
+        "征求意见稿",
+        "公开征求",
+        "征求意见",
+        "意见征集",
+        "报批意见",
+        "报批稿",
+        "seeks public comment",
+        "public comment",
+        "draft"
+      ],
+      "正在审批": [
+        "正在审批",
+        "正在批准",
+        "报批公示",
+        "审查",
+        "审批"
+      ],
+      "即将实施": [
+        "即将实施",
+        "即将生效"
+      ],
+      "现行": [
+        "现行",
+        "有效",
+        "批准发布",
+        "获批发布",
+        "正式发布",
+        "印发"
+      ],
+      "废止": [
+        "废止",
+        "终止",
+        "失效",
+        "withdrawn"
+      ]
+    },
+    "exclude_url_patterns": [
+      "kats\\.go\\.kr",
+      "bsigroup\\.com",
+      "din\\.de",
+      "cen\\.eu",
+      "cenelec\\.eu",
+      "ansi\\.org",
+      "ncse\\.ac\\.cn",
+      "cnis\\.ac\\.cn",
+      "beian\\.miit\\.gov\\.cn",
+      "beian\\.gov\\.cn",
+      "12377\\.cn",
+      "gov\\.cn/yaowen/",
+      "^javascript:",
+      "^mailto:",
+      "#$"
+    ],
+    "exclude_title_patterns": [
+      "^(首页|更多|查看更多|查看|上一页|下一页|尾页|返回|关于我们|联系我们|网站地图|隐私政策|版权声明|机构职责|办事指南)$",
+      "政府网站工作年度报表",
+      "京公网安备|公网安备|ICP备",
+      "^Video Friday:",
+      "^\\s*$"
+    ]
+  },
+  "sources": [
+    {
+      "id": "miit-tc1-news",
+      "name": "工信部人工智能标委会（MIIT TC1）动态与会议",
+      "track": "committee",
+      "level": "标委会",
+      "adapter": "json_api",
+      "url": "https://miittc1.caict.ac.cn/api/mh/home/articleList",
+      "homepage": "https://miittc1.caict.ac.cn/news",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "query_params": {
+          "page": 1,
+          "limit": 25
+        },
+        "headers": {
+          "Referer": "https://miittc1.caict.ac.cn/news"
+        },
+        "items_path": "page.list",
+        "max_items": 25,
+        "default_level": "标委会",
+        "default_org": "工信部人工智能标委会（MIIT TC1）",
+        "field_map": {
+          "id": "id",
+          "title": "newsTitle",
+          "url_template": "https://miittc1.caict.ac.cn/newsDetail?id={id}",
+          "published_at": "pushTime",
+          "summary": "newsContent"
+        }
+      },
+      "cadence": "daily",
+      "notes": "从 Nuxt 前端 bundle 逆向验证的真实 REST 接口，实时发布 MIIT TC1 各工作组会议与行标动态"
+    },
+    {
+      "id": "miit-tc1-plans",
+      "name": "工信部人工智能标委会（MIIT TC1）标准项目计划",
+      "track": "committee",
+      "level": "行标",
+      "adapter": "json_api",
+      "url": "https://miittc1.caict.ac.cn/api/mh/home/getPlanPageList",
+      "homepage": "https://miittc1.caict.ac.cn/approvalList",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "query_params": {
+          "page": 1,
+          "limit": 20
+        },
+        "headers": {
+          "Referer": "https://miittc1.caict.ac.cn/approvalList"
+        },
+        "items_path": "page.list",
+        "max_items": 20,
+        "default_level": "行标",
+        "default_org": "工信部人工智能标委会（MIIT TC1）",
+        "field_map": {
+          "id": "id",
+          "title": "title",
+          "url_template": "https://miittc1.caict.ac.cn/approvalDetail?id={id}&type=1",
+          "published_at": "noticeDate",
+          "std_code": "gxbNumber",
+          "summary": "content"
+        }
+      },
+      "cadence": "daily",
+      "notes": "覆盖工信部办公厅印发各批次人工智能行业标准制修订项目计划通知"
+    },
+    {
+      "id": "miit-kjs-bzgf",
+      "name": "工信部科技司 · 标准规范与标委会公示（含MIIT TC8）",
+      "track": "committee",
+      "level": "标委会",
+      "adapter": "html_list",
+      "url": "https://www.miit.gov.cn/api-gateway/jpaas-publish-server/front/page/build/unit",
+      "homepage": "https://www.miit.gov.cn/jgsj/kjs/jscx/bzgf/index.html",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "query_params": {
+          "parseType": "buildstatic",
+          "webId": "8d828e408d90447786ddbe128d495e9e",
+          "tplSetId": "209741b2109044b5b7695700b2bec37e",
+          "pageType": "column",
+          "tagId": "当前栏目_list",
+          "editType": "null",
+          "pageId": "45dc41c62a6c4d9d866fb67b27d2081b",
+          "paramJson": "{\"pageNo\":1,\"pageSize\":30}"
+        },
+        "headers": {
+          "Referer": "https://www.miit.gov.cn/jgsj/kjs/jscx/bzgf/index.html",
+          "Accept": "application/json, text/plain, */*"
+        },
+        "json_html_path": "data.html",
+        "base_url": "https://www.miit.gov.cn",
+        "link_include_regex": "/art/\\d{4}/art_[a-f0-9]+\\.html",
+        "prefer_title_attr": true,
+        "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "default_level": "行标",
+        "default_org": "工信部科技司 / MIIT TC8"
+      },
+      "cadence": "daily",
+      "notes": "MIIT 科技司标准规范 JPAAS 真实列表接口，承载 MIIT TC8 标委会及人形机器人强制性国标/行标立项与报批公示"
+    },
+    {
+      "id": "sac-tc28-news",
+      "name": "全国信标委（SAC/TC28）行业动态",
+      "track": "committee",
+      "level": "标委会",
+      "adapter": "html_list",
+      "url": "https://www.nits.org.cn/tc28/hydt/zylist.shtml",
+      "homepage": "https://www.nits.org.cn/tc28/hydt/zylist.shtml",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "base_url": "https://www.nits.org.cn",
+        "link_include_regex": "/tc28/hydt/\\d{6}/[a-f0-9]+\\.shtml",
+        "prefer_title_attr": true,
+        "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "default_level": "标委会",
+        "default_org": "全国信息技术标准化技术委员会（SAC/TC28）"
+      },
+      "cadence": "daily",
+      "notes": "静态 HTML 列表页，稳定返回 YYYY-MM-DD 日期，重点覆盖 TC28/SC42 与 WG41 具身智能标准获批与国际标准动态"
+    },
+    {
+      "id": "sac-tc591-plans",
+      "name": "全国机器人标委会（SAC/TC591/SC5）归口国标计划",
+      "track": "committee",
+      "level": "国标",
+      "adapter": "samr_gb_api",
+      "url": "https://std.samr.gov.cn/gb/search/gbAdvancedSearchPage",
+      "homepage": "https://std.samr.gov.cn/gb/search/gbAdvancedSearch",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "mode": "advanced_search",
+        "tid": 1,
+        "query_field": "std_p16",
+        "queries": [
+          "TC591"
+        ],
+        "page_size": 30,
+        "max_pages": 1,
+        "default_level": "国标",
+        "default_org": "全国机器人标委会（SAC/TC591）",
+        "detail_url_template": "https://std.samr.gov.cn/gb/search/gbDetailed?id={id}",
+        "download_url_prefix": "https://std.samr.gov.cn/dcpspTools/gbPlan/download?path="
+      },
+      "cadence": "daily",
+      "notes": "全国机器人标委会（含人形机器人分委会 SC5）归口最新国标计划；因 cmif.org.cn 与 cria.mei.net.cn 均返回 502，直接通过 SAMR 官方接口按 std_p16=TC591 权威抓取"
+    },
+    {
+      "id": "ieee-ras-news",
+      "name": "IEEE 机器人与自动化学会（IEEE RAS）动态",
+      "track": "committee",
+      "level": "国际",
+      "adapter": "atom_rss",
+      "url": "https://www.ieee-ras.org/feed/",
+      "homepage": "https://www.ieee-ras.org/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 20,
+        "default_level": "国际",
+        "default_org": "IEEE RAS"
+      },
+      "cadence": "daily",
+      "notes": "IEEE RAS 官方 WordPress RSS 2.0 源，涵盖人形机器人、灵巧操作与 RAS 标准化进展"
+    },
+    {
+      "id": "itu-news",
+      "name": "国际电信联盟（ITU / ITU-T AI）官方动态",
+      "track": "committee",
+      "level": "国际",
+      "adapter": "atom_rss",
+      "url": "https://www.itu.int/hub/feed/",
+      "homepage": "https://www.itu.int/en/ITU-T/focusgroups/eai/Pages/default.aspx",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 20,
+        "default_level": "国际",
+        "default_org": "ITU / ITU-T"
+      },
+      "cadence": "daily",
+      "notes": "ITU 官方新闻与标准 RSS 源（ITU-T FG-EAI 上级机构），过滤聚焦 AI 标准与具身/机器人治理动态"
+    },
+    {
+      "id": "samr-gb-plans",
+      "name": "全国标准信息平台 · 国家标准计划（人形/具身/灵巧手）",
+      "track": "standard",
+      "level": "国标",
+      "adapter": "samr_gb_api",
+      "url": "https://std.samr.gov.cn/gb/search/gbAdvancedSearchPage",
+      "homepage": "https://std.samr.gov.cn/gb/search/gbAdvancedSearch",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "mode": "advanced_search",
+        "tid": 1,
+        "query_field": "std_p8",
+        "queries": [
+          "人形机器人",
+          "具身智能",
+          "灵巧手"
+        ],
+        "page_size": 50,
+        "max_pages": 2,
+        "default_level": "国标",
+        "default_org": "国家标准委",
+        "detail_url_template": "https://std.samr.gov.cn/gb/search/gbDetailed?id={id}",
+        "download_url_prefix": "https://std.samr.gov.cn/dcpspTools/gbPlan/download?path="
+      },
+      "cadence": "6h",
+      "notes": "权威国标计划全生命周期接口（BV_GB_PLAN），直接返回起草单位、审批阶段、征求意见稿与编制说明 PDF 下载路径"
+    },
+    {
+      "id": "samr-gb-standards",
+      "name": "全国标准信息平台 · 现行/即将实施国标（人形/具身）",
+      "track": "standard",
+      "level": "国标",
+      "adapter": "samr_gb_api",
+      "url": "https://std.samr.gov.cn/gb/search/gbAdvancedSearchPage",
+      "homepage": "https://std.samr.gov.cn/gb/search/gbAdvancedSearch",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "mode": "advanced_search",
+        "tid": 2,
+        "query_field": "std_p8",
+        "queries": [
+          "人形机器人",
+          "具身智能",
+          "灵巧手"
+        ],
+        "page_size": 50,
+        "max_pages": 2,
+        "default_level": "国标",
+        "default_org": "国家标准委",
+        "detail_url_template": "https://std.samr.gov.cn/gb/search/gbDetailed?id={id}"
+      },
+      "cadence": "6h",
+      "notes": "覆盖已发布现行及即将实施国家标准（GB/T 48316/48317 系列、GB/Z 312/313/320 等）"
+    },
+    {
+      "id": "samr-gbz-registry",
+      "name": "全国标准信息平台 · 国家标准化指导性技术文件登记（具身/人形）",
+      "track": "standard",
+      "level": "国标",
+      "adapter": "samr_gb_api",
+      "url": "https://std.samr.gov.cn/gb/search/gbAdvancedSearchPage",
+      "homepage": "https://std.samr.gov.cn/gb/search/gbAdvancedSearch",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "mode": "advanced_search",
+        "tid": 5,
+        "query_field": "std_p8",
+        "queries": [
+          "具身智能",
+          "人形机器人"
+        ],
+        "page_size": 50,
+        "max_pages": 2,
+        "default_level": "国标",
+        "default_org": "国家标准委",
+        "detail_url_template": "https://std.samr.gov.cn/gb/search/gbDetailed?id={id}",
+        "download_url_prefix": "https://std.samr.gov.cn/dcpspTools/gbPlan/download?path="
+      },
+      "cadence": "6h",
+      "notes": "实测发现 tid=5 为国家标准化指导性技术文件（GB/Z）登记项目通道，包含 38 项最新具身智能与人形机器人登记项目"
+    },
+    {
+      "id": "samr-hb-standards",
+      "name": "全国标准信息平台 · 行业标准（具身/人形）",
+      "track": "standard",
+      "level": "行标",
+      "adapter": "samr_gb_api",
+      "url": "https://std.samr.gov.cn/gb/search/gbAdvancedSearchPage",
+      "homepage": "https://std.samr.gov.cn/hb/hbQuery",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "mode": "advanced_search",
+        "tid": 3,
+        "query_field": "std_p8",
+        "queries": [
+          "具身智能",
+          "人形机器人",
+          "灵巧手"
+        ],
+        "page_size": 50,
+        "max_pages": 1,
+        "default_level": "行标",
+        "default_org": "工业和信息化部",
+        "detail_url_template": "https://std.samr.gov.cn/hb/search/stdHBDetailed?id={id}"
+      },
+      "cadence": "6h",
+      "notes": "覆盖工信部通信/电子等行业标准（YD/T 6770、YD/T 6771、SJ/T 12118 等），详情页 URL 区分大小写 stdHBDetailed"
+    },
+    {
+      "id": "samr-db-standards",
+      "name": "全国标准信息平台 · 地方标准（人形/具身）",
+      "track": "standard",
+      "level": "地标",
+      "adapter": "samr_gb_api",
+      "url": "https://std.samr.gov.cn/gb/search/gbAdvancedSearchPage",
+      "homepage": "https://std.samr.gov.cn/gb/search/gbAdvancedSearch",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "mode": "advanced_search",
+        "tid": 4,
+        "query_field": "std_p8",
+        "queries": [
+          "人形机器人",
+          "具身智能"
+        ],
+        "page_size": 50,
+        "max_pages": 1,
+        "default_level": "地标",
+        "default_org": "地方标准备案",
+        "detail_url_template": "https://std.samr.gov.cn/db/search/stdDBDetailed?id={id}"
+      },
+      "cadence": "daily",
+      "notes": "覆盖省市地方标准备案（如上海 DB31/T 1707-2026《人形机器人数据集管理规范》），详情页为 stdDBDetailed"
+    },
+    {
+      "id": "miit-tc1-standards",
+      "name": "工信部AI标委会（MIIT TC1）已发布标准库",
+      "track": "standard",
+      "level": "行标",
+      "adapter": "json_api",
+      "url": "https://miittc1.caict.ac.cn/api/mh/home/standardQueryList",
+      "homepage": "https://miittc1.caict.ac.cn/standardList",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "query_params": {
+          "page": 1,
+          "limit": 40
+        },
+        "headers": {
+          "Referer": "https://miittc1.caict.ac.cn/standardList"
+        },
+        "items_path": "page.list",
+        "max_items": 40,
+        "default_level": "行标",
+        "default_org": "工信部人工智能标委会（MIIT TC1）",
+        "field_map": {
+          "id": "id",
+          "title": "standardCnName",
+          "url_template": "https://miittc1.caict.ac.cn/standardDetail?id={id}",
+          "published_at": "releasedDate",
+          "std_code": "standardNum",
+          "status": "standardStatusName",
+          "org": "aiWgName",
+          "drafting_orgs": "draftUnitName",
+          "summary": "briefIntroduction"
+        }
+      },
+      "cadence": "daily",
+      "notes": "MIIT TC1 官方已发布人工智能行业标准库（含大模型、多模态、智算集群等 YD/T 标准）"
+    },
+    {
+      "id": "sac-zqyj",
+      "name": "国家标准委（SAC）拟立项与报批征求意见",
+      "track": "standard",
+      "level": "国标",
+      "adapter": "html_list",
+      "url": "https://www.sac.gov.cn/api-gateway/jpaas-publish-server/front/page/build/unit",
+      "homepage": "https://www.sac.gov.cn/xw/zqyj/index.html",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "query_params": {
+          "parseType": "bulidstatic",
+          "webId": "f3187110e3f846379be2d3c60c38b110",
+          "tplSetId": "35d7bf76af174a6bab69f983d72d4912",
+          "pageType": "column",
+          "tagId": "ajax分页",
+          "editType": "null",
+          "pageId": "53c953ef257a48369c6e1cf7604b2295",
+          "paramJson": "{\"pageNo\":1,\"pageSize\":30}"
+        },
+        "headers": {
+          "Referer": "https://www.sac.gov.cn/xw/zqyj/index.html",
+          "Accept": "application/json, text/plain, */*"
+        },
+        "json_html_path": "data.html",
+        "base_url": "https://www.sac.gov.cn",
+        "link_include_regex": "/art/\\d{4}/art_[a-f0-9]+\\.html",
+        "prefer_title_attr": true,
+        "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "default_level": "国标",
+        "default_org": "国家标准化管理委员会（SAC）"
+      },
+      "cadence": "6h",
+      "notes": "国家标准委官方征求意见栏目（JPAAS 接口），第一时间捕捉强制性国标拟立项与报批稿意见征求（如《人形机器人 信息安全要求》）"
+    },
+    {
+      "id": "sac-tc28-consult",
+      "name": "全国信标委（SAC/TC28）项目公示与征求意见",
+      "track": "standard",
+      "level": "国标",
+      "adapter": "html_list",
+      "url": "https://www.nits.org.cn/tc28/yjzj/list.shtml",
+      "homepage": "https://www.nits.org.cn/tc28/yjzj/list.shtml",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "base_url": "https://www.nits.org.cn",
+        "link_include_regex": "/tc28/yjzj/\\d{6}/[a-f0-9]+\\.shtml",
+        "prefer_title_attr": true,
+        "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "default_level": "国标",
+        "default_org": "全国信息技术标准化技术委员会（SAC/TC28）"
+      },
+      "cadence": "daily",
+      "notes": "TC28 公开征求意见稿与参编征集列表，覆盖人工智能大模型与具身智能国标草案"
+    },
+    {
+      "id": "iso-tc299-standards",
+      "name": "ISO/TC 299 国际机器人标准目录",
+      "track": "standard",
+      "level": "国际",
+      "adapter": "samr_gb_api",
+      "url": "https://std.samr.gov.cn/search/isoPage",
+      "homepage": "https://std.samr.gov.cn/search/iso?tid=&q=ISO%2FTC%20299",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "mode": "iso_search",
+        "queries": [
+          "ISO/TC 299"
+        ],
+        "page_size": 20,
+        "default_level": "国际",
+        "default_org": "ISO/TC 299 Robotics",
+        "card_split_marker": "<div class=\"panel panel-default post\"",
+        "detail_url_template": "https://std.samr.gov.cn/gj/search/gjDetailed?id={pid}"
+      },
+      "cadence": "daily",
+      "notes": "因 iso.org 直连返回 Cloudflare 403，采用全国标准信息平台官方 ISO 国际标准同步库（isoPage），实时覆盖 ISO/TC 299 机器人标准"
+    },
+    {
+      "id": "iso-sc42-standards",
+      "name": "ISO/IEC JTC 1/SC 42 国际人工智能标准目录",
+      "track": "standard",
+      "level": "国际",
+      "adapter": "samr_gb_api",
+      "url": "https://std.samr.gov.cn/search/isoPage",
+      "homepage": "https://std.samr.gov.cn/search/iso?tid=&q=ISO%2FIEC%20JTC%201%2FSC%2042",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "mode": "iso_search",
+        "queries": [
+          "ISO/IEC JTC 1/SC 42"
+        ],
+        "page_size": 20,
+        "default_level": "国际",
+        "default_org": "ISO/IEC JTC 1/SC 42",
+        "card_split_marker": "<div class=\"panel panel-default post\"",
+        "detail_url_template": "https://std.samr.gov.cn/gj/search/gjDetailed?id={pid}"
+      },
+      "cadence": "daily",
+      "notes": "经由全国标准信息平台官方同步库稳定获取 ISO/IEC JTC 1/SC 42 最新人工智能国际标准（如 ISO/IEC TS 42119-3:2026）"
+    },
+    {
+      "id": "ieee-sa-news",
+      "name": "IEEE 标准协会（IEEE SA）标准动态",
+      "track": "standard",
+      "level": "国际",
+      "adapter": "atom_rss",
+      "url": "https://standards.ieee.org/feed/",
+      "homepage": "https://standards.ieee.org/news/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 20,
+        "default_level": "国际",
+        "default_org": "IEEE Standards Association"
+      },
+      "cadence": "daily",
+      "notes": "IEEE SA 官方 RSS 2.0 源，涵盖 IEEE 7007 机器人伦理本体等国际标准进展"
+    },
+    {
+      "id": "samr-bzjss-tzgg",
+      "name": "国家市场监管总局标准技术管理司 · 通知公告",
+      "track": "policy",
+      "level": "国家级",
+      "adapter": "html_list",
+      "url": "https://www.samr.gov.cn/api-gateway/jpaas-publish-server/front/page/build/unit",
+      "homepage": "https://www.samr.gov.cn/bzjss/tzgg/index.html",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "query_params": {
+          "parseType": "bulidstatic",
+          "webId": "29e9522dc89d4e088a953d8cede72f4c",
+          "tplSetId": "5c30fb89ae5e48b9aefe3cdf49853830",
+          "pageType": "column",
+          "tagId": "ajax分页",
+          "editType": "null",
+          "pageId": "3f5854be709947b6b03dda49edc0e830",
+          "paramJson": "{\"pageNo\":1,\"pageSize\":30}"
+        },
+        "headers": {
+          "Referer": "https://www.samr.gov.cn/bzjss/tzgg/index.html",
+          "Accept": "application/json, text/plain, */*"
+        },
+        "json_html_path": "data.html",
+        "base_url": "https://www.samr.gov.cn",
+        "link_include_regex": "/art/\\d{4}/art_[a-f0-9]+\\.html",
+        "prefer_title_attr": true,
+        "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "default_level": "国家级",
+        "default_org": "市场监管总局标准技术管理司"
+      },
+      "cadence": "6h",
+      "notes": "国家标准批准发布公告与重点标准化政策权威源（JPAAS 动态列表接口）"
+    },
+    {
+      "id": "miit-kjs-wjfb",
+      "name": "工信部科技司 · 文件发布",
+      "track": "policy",
+      "level": "部委",
+      "adapter": "html_list",
+      "url": "https://www.miit.gov.cn/api-gateway/jpaas-publish-server/front/page/build/unit",
+      "homepage": "https://www.miit.gov.cn/jgsj/kjs/wjfb/index.html",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "query_params": {
+          "parseType": "buildstatic",
+          "webId": "8d828e408d90447786ddbe128d495e9e",
+          "tplSetId": "209741b2109044b5b7695700b2bec37e",
+          "pageType": "column",
+          "tagId": "当前栏目_list",
+          "editType": "null",
+          "pageId": "7df23bf39e2d42b793ebfcc3319015b7",
+          "paramJson": "{\"pageNo\":1,\"pageSize\":30}"
+        },
+        "headers": {
+          "Referer": "https://www.miit.gov.cn/jgsj/kjs/wjfb/index.html",
+          "Accept": "application/json, text/plain, */*"
+        },
+        "json_html_path": "data.html",
+        "base_url": "https://www.miit.gov.cn",
+        "link_include_regex": "/art/\\d{4}/art_[a-f0-9]+\\.html",
+        "prefer_title_attr": true,
+        "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "default_level": "部委",
+        "default_org": "工业和信息化部科技司"
+      },
+      "cadence": "6h",
+      "notes": "覆盖工信部人形机器人与具身智能专项行动通知、AI 应用培育政策与行业标准发布公告"
+    },
+    {
+      "id": "miit-zbys-wjfb",
+      "name": "工信部装备工业一司 · 文件发布",
+      "track": "policy",
+      "level": "部委",
+      "adapter": "html_list",
+      "url": "https://www.miit.gov.cn/api-gateway/jpaas-publish-server/front/page/build/unit",
+      "homepage": "https://www.miit.gov.cn/jgsj/zbys/wjfb/index.html",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "query_params": {
+          "parseType": "buildstatic",
+          "webId": "8d828e408d90447786ddbe128d495e9e",
+          "tplSetId": "209741b2109044b5b7695700b2bec37e",
+          "pageType": "column",
+          "tagId": "当前栏目_list",
+          "editType": "null",
+          "pageId": "28ac65269a12494f81b5a832bce5f51c",
+          "paramJson": "{\"pageNo\":1,\"pageSize\":30}"
+        },
+        "headers": {
+          "Referer": "https://www.miit.gov.cn/jgsj/zbys/wjfb/index.html",
+          "Accept": "application/json, text/plain, */*"
+        },
+        "json_html_path": "data.html",
+        "base_url": "https://www.miit.gov.cn",
+        "link_include_regex": "/art/\\d{4}/art_[a-f0-9]+\\.html",
+        "prefer_title_attr": true,
+        "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "default_level": "部委",
+        "default_org": "工业和信息化部装备工业一司"
+      },
+      "cadence": "daily",
+      "notes": "覆盖机器人典型应用场景、智能制造揭榜挂帅与智能装备产业政策"
+    },
+    {
+      "id": "gov-cn-policies",
+      "name": "中国政府网 · 国务院最新政策文件库",
+      "track": "policy",
+      "level": "国家级",
+      "adapter": "json_api",
+      "url": "https://www.gov.cn/zhengce/zuixin/ZUIXINZHENGCE.json",
+      "homepage": "https://www.gov.cn/zhengce/zuixin/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "items_path": "",
+        "max_items": 250,
+        "default_level": "国家级",
+        "default_org": "国务院 / 中国政府网",
+        "field_map": {
+          "title": "TITLE",
+          "url": "URL",
+          "published_at": "DOCRELPUBTIME",
+          "summary": "SUB_TITLE"
+        }
+      },
+      "cadence": "daily",
+      "notes": "国务院政策文件库官方纯 JSON 数据源，零 WAF 拦截，稳定覆盖“人工智能+”等国家顶层政策"
+    },
+    {
+      "id": "beijing-jxj-policy",
+      "name": "北京市经信局 · 政策文件",
+      "track": "policy",
+      "level": "地方",
+      "adapter": "html_list",
+      "url": "https://jxj.beijing.gov.cn/zwgk/2024zcwj/",
+      "homepage": "https://jxj.beijing.gov.cn/zwgk/2024zcwj/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "base_url": "https://jxj.beijing.gov.cn/zwgk/2024zcwj/",
+        "link_include_regex": "/t\\d{8}_\\d+\\.html",
+        "prefer_title_attr": true,
+        "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "default_level": "地方",
+        "default_org": "北京市经济和信息化局"
+      },
+      "cadence": "daily",
+      "notes": "北京具身智能与高精尖产业政策权威发布源（含《北京市具身智能机器人产业高质量发展行动方案（2026-2028年）》）"
+    },
+    {
+      "id": "shanghai-gov-policy",
+      "name": "上海市人民政府 · 近期信息公开",
+      "track": "policy",
+      "level": "地方",
+      "adapter": "html_list",
+      "url": "https://www.shanghai.gov.cn/nw12344/index.html",
+      "homepage": "https://www.shanghai.gov.cn/nw12344/index.html",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "base_url": "https://www.shanghai.gov.cn",
+        "link_include_regex": "/nw\\d+/\\d{8}/[a-f0-9]+\\.html",
+        "prefer_title_attr": true,
+        "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "default_level": "地方",
+        "default_org": "上海市人民政府"
+      },
+      "cadence": "daily",
+      "notes": "上海主动信息公开主列表，实时同步市政府及经信委重点规划与产业政策"
+    },
+    {
+      "id": "guangdong-gdii-policy",
+      "name": "广东省工信厅 · 通知公告",
+      "track": "policy",
+      "level": "地方",
+      "adapter": "html_list",
+      "url": "https://gdii.gd.gov.cn/zwgk/tzgg1011/index.html",
+      "homepage": "https://gdii.gd.gov.cn/zwgk/tzgg1011/index.html",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "base_url": "https://gdii.gd.gov.cn",
+        "link_include_regex": "/content/post_\\d+\\.html",
+        "prefer_title_attr": true,
+        "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "default_level": "地方",
+        "default_org": "广东省工业和信息化厅"
+      },
+      "cadence": "daily",
+      "notes": "粤港澳大湾区机器人与人工智能产业政策发布源（替代存在 SSL/521 故障的深圳局站点）"
+    },
+    {
+      "id": "nist-news",
+      "name": "美国 NIST 标准与 AI 治理动态",
+      "track": "policy",
+      "level": "国际",
+      "adapter": "atom_rss",
+      "url": "https://www.nist.gov/news-events/news/rss.xml",
+      "homepage": "https://www.nist.gov/news-events/news",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 40,
+        "default_level": "国际",
+        "default_org": "NIST (U.S.)"
+      },
+      "cadence": "daily",
+      "notes": "美国国家标准与技术研究院官方 RSS，跟踪 AI 风险管理框架（AI RMF）与机器人评测基准政策"
+    },
+    {
+      "id": "arxiv-embodied-humanoid",
+      "name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "track": "tech",
+      "level": "论文",
+      "adapter": "arxiv_api",
+      "url": "https://export.arxiv.org/api/query",
+      "homepage": "https://arxiv.org/list/cs.RO/recent",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "search_query": "cat:cs.RO AND (ti:humanoid OR ti:embodied OR ti:VLA OR ti:\"vision-language-action\" OR ti:dexterous OR abs:\"humanoid robot\" OR abs:\"embodied AI\")",
+        "sortBy": "submittedDate",
+        "sortOrder": "descending",
+        "max_results": 30,
+        "default_level": "论文",
+        "default_org": "arXiv cs.RO"
+      },
+      "cadence": "6h",
+      "notes": "arXiv 官方 Atom API，按提交日期倒序精准检索人形机器人、具身智能、VLA 与灵巧操作前沿论文"
+    },
+    {
+      "id": "gh-huggingface-lerobot",
+      "name": "GitHub Releases · HuggingFace LeRobot",
+      "track": "tech",
+      "level": "开源",
+      "adapter": "github_releases",
+      "url": "https://github.com/huggingface/lerobot/releases.atom",
+      "homepage": "https://github.com/huggingface/lerobot/releases",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "repo": "huggingface/lerobot",
+        "title_prefix": "LeRobot",
+        "max_items": 8,
+        "default_level": "开源",
+        "default_org": "Hugging Face"
+      },
+      "cadence": "daily",
+      "notes": "端到端具身机器人开源框架官方 Release Atom 源（无 API 速率限制）"
+    },
+    {
+      "id": "gh-nvidia-isaaclab",
+      "name": "GitHub Releases · NVIDIA IsaacLab",
+      "track": "tech",
+      "level": "开源",
+      "adapter": "github_releases",
+      "url": "https://github.com/isaac-sim/IsaacLab/releases.atom",
+      "homepage": "https://github.com/isaac-sim/IsaacLab/releases",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "repo": "isaac-sim/IsaacLab",
+        "title_prefix": "NVIDIA IsaacLab",
+        "max_items": 8,
+        "default_level": "开源",
+        "default_org": "NVIDIA"
+      },
+      "cadence": "daily",
+      "notes": "NVIDIA 机器人强化学习与物理仿真核心框架官方 Release Atom 源"
+    },
+    {
+      "id": "gh-deepmind-mujoco",
+      "name": "GitHub Releases · Google DeepMind MuJoCo",
+      "track": "tech",
+      "level": "开源",
+      "adapter": "github_releases",
+      "url": "https://github.com/google-deepmind/mujoco/releases.atom",
+      "homepage": "https://github.com/google-deepmind/mujoco/releases",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "repo": "google-deepmind/mujoco",
+        "title_prefix": "MuJoCo",
+        "max_items": 8,
+        "default_level": "开源",
+        "default_org": "Google DeepMind"
+      },
+      "cadence": "daily",
+      "notes": "机器人物理仿真引擎 MuJoCo 官方 Release Atom 源"
+    },
+    {
+      "id": "gh-genesis-embodied",
+      "name": "GitHub Releases · Genesis Embodied AI",
+      "track": "tech",
+      "level": "开源",
+      "adapter": "github_releases",
+      "url": "https://github.com/Genesis-Embodied-AI/Genesis/releases.atom",
+      "homepage": "https://github.com/Genesis-Embodied-AI/Genesis/releases",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "repo": "Genesis-Embodied-AI/Genesis",
+        "title_prefix": "Genesis Embodied AI",
+        "max_items": 8,
+        "default_level": "开源",
+        "default_org": "Genesis Embodied AI"
+      },
+      "cadence": "daily",
+      "notes": "具身智能通用物理引擎 Genesis 官方 Release Atom 源"
+    },
+    {
+      "id": "gh-nvidia-gr00t",
+      "name": "GitHub Releases · NVIDIA Isaac GR00T",
+      "track": "tech",
+      "level": "开源",
+      "adapter": "github_releases",
+      "url": "https://github.com/NVIDIA/Isaac-GR00T/releases.atom",
+      "homepage": "https://github.com/NVIDIA/Isaac-GR00T/releases",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "repo": "NVIDIA/Isaac-GR00T",
+        "title_prefix": "NVIDIA Isaac-GR00T",
+        "max_items": 5,
+        "default_level": "开源",
+        "default_org": "NVIDIA"
+      },
+      "cadence": "daily",
+      "notes": "NVIDIA 开源人形机器人基础大模型 GR00T 官方 Release Atom 源"
+    },
+    {
+      "id": "ieee-spectrum-robotics",
+      "name": "IEEE Spectrum Robotics",
+      "track": "tech",
+      "level": "媒体",
+      "adapter": "atom_rss",
+      "url": "https://spectrum.ieee.org/feeds/topic/robotics.rss",
+      "homepage": "https://spectrum.ieee.org/topic/robotics/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 30,
+        "min_relevance": "core",
+        "default_level": "媒体",
+        "default_org": "IEEE Spectrum"
+      },
+      "cadence": "daily",
+      "notes": "全球权威机器人工程媒体 RSS，仅保留核心人形/具身/灵巧操作深度报道"
+    },
+    {
+      "id": "deepmind-blog",
+      "name": "Google DeepMind Robotics 博客",
+      "track": "tech",
+      "level": "实验室",
+      "adapter": "atom_rss",
+      "url": "https://deepmind.google/blog/rss.xml",
+      "homepage": "https://deepmind.google/discover/blog/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 80,
+        "min_relevance": "core",
+        "default_level": "实验室",
+        "default_org": "Google DeepMind"
+      },
+      "cadence": "daily",
+      "notes": "Google DeepMind 官方博客 RSS，以 core 阈值精准捕获 Gemini Robotics 等具身突破"
+    },
+    {
+      "id": "nvidia-tech-blog",
+      "name": "NVIDIA Physical AI / Cosmos 技术博客",
+      "track": "tech",
+      "level": "产业",
+      "adapter": "atom_rss",
+      "url": "https://developer.nvidia.com/blog/feed/",
+      "homepage": "https://developer.nvidia.com/blog/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 80,
+        "min_relevance": "core",
+        "default_level": "产业",
+        "default_org": "NVIDIA"
+      },
+      "cadence": "daily",
+      "notes": "NVIDIA 开发者官方 Atom 源，以 core 阈值精准捕获 Physical AI、Cosmos 世界模型与 Isaac/GR00T 工程博文"
+    },
+    {
+      "id": "huggingface-blog",
+      "name": "Hugging Face Robotics / LeRobot 博客",
+      "track": "tech",
+      "level": "社区",
+      "adapter": "atom_rss",
+      "url": "https://huggingface.co/blog/feed.xml",
+      "homepage": "https://huggingface.co/blog",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 120,
+        "min_relevance": "core",
+        "default_level": "社区",
+        "default_org": "Hugging Face"
+      },
+      "cadence": "daily",
+      "notes": "Hugging Face 官方博客 RSS，以 core 阈值精准捕获 LeRobot 与开源具身数据集/模型发布"
+    },
+    {
+      "id": "bair-blog",
+      "name": "UC Berkeley BAIR 研究博客",
+      "track": "tech",
+      "level": "实验室",
+      "adapter": "atom_rss",
+      "url": "https://bair.berkeley.edu/blog/feed.xml",
+      "homepage": "https://bair.berkeley.edu/blog/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 15,
+        "min_relevance": "core",
+        "default_level": "实验室",
+        "default_org": "UC Berkeley BAIR"
+      },
+      "cadence": "weekly",
+      "notes": "伯克利 AI 实验室官方博客 RSS，聚焦机器人灵巧操作与具身学习核心进展"
+    }
+  ]
+}

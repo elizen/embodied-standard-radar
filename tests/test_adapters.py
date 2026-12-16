@@ -1,0 +1,499 @@
+"""Unit tests for pluggable source adapters (mocked/fixture payloads, zero network)."""
+
+from __future__ import annotations
+
+import gzip
+import json
+import sys
+import unittest
+from pathlib import Path
+from typing import Any
+
+SRC_DIR = Path(__file__).resolve().parents[1] / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from radar.adapters import (
+    HttpFetchError,
+    HttpResponse,
+    _decode_bytes,
+    _decompress_bytes,
+    fetch_source,
+)
+from radar.models import SourceConfig
+
+
+def _mock_resp(url: str, text: str, status: int = 200) -> HttpResponse:
+    raw = text.encode("utf-8")
+    return HttpResponse(
+        url=url,
+        status_code=status,
+        headers={"content-type": "text/html; charset=utf-8"},
+        raw_bytes=raw,
+        text=text,
+        latency_ms=42,
+    )
+
+
+class TestAdapters(unittest.TestCase):
+    def test_samr_gb_api_and_detail_enrichment(self) -> None:
+        list_payload = {
+            "total": 2,
+            "rows": [
+                {
+                    "id": "ABCDEF1234567890",
+                    "C_C_NAME": "<font color='red'>人形机器人</font> 通用技术条件",
+                    "C_STD_CODE": "GB/T 48316-2026",
+                    "C_PLAN_CODE": "20250123-T-604",
+                    "STATUS_NAME": "征求意见",
+                    "CD_NAME": "全国机器人标准化技术委员会",
+                    "ISSUE_DATE": "2026-03-10",
+                    "TABLE_NAME": "GB_PLAN",
+                },
+                {
+                    "id": "9988776655443322",
+                    "C_C_NAME": "具身智能测试数据集规范",
+                    "C_STD_CODE": "YD/T 5123-2026",
+                    "STATUS_NAME": "现行",
+                    "CD_NAME": "工信部人工智能标委会",
+                    "SYS_INPUTIME": "2026-02-18 10:20:30",
+                    "TABLE_NAME": "HB_STD",
+                },
+            ],
+        }
+        detail_html = """
+        <html><body><script>
+        var _initDetailedData = {"cnName": "人形机器人 通用技术条件", "draftUnitName": "中国电子技术标准化研究院、北京人形机器人创新中心", "drafterName": "张三、李四"};
+        </script>
+        <a href="/gb/search/downFile?id=ABCDEF1234567890&docType=draft">征求意见稿</a>
+        </body></html>
+        """
+
+        def fake_fetcher(url: str, **kwargs: Any) -> HttpResponse:
+            if "gbDetailed" in url:
+                return _mock_resp(url, detail_html)
+            if "stdHBDetailed" in url:
+                return _mock_resp(url, "<html><body><table><tr><td>主要起草单位</td><td>中国信通院，清华大学</td></tr></table></body></html>")
+            return _mock_resp(url, json.dumps(list_payload, ensure_ascii=False))
+
+        src = SourceConfig(
+            id="samr-gb",
+            name="全国标准信息公共服务平台",
+            track="standard",
+            adapter="samr_gb_api",
+            url="https://std.samr.gov.cn/gb/search/gbAdvancedSearchPage",
+            params={"queries": [{"tid": 1, "q": "人形机器人"}]},
+        )
+
+        res = fetch_source(src, fetcher=fake_fetcher, enrich_details=True)
+        self.assertIsNone(res.error)
+        self.assertEqual(res.http_status, 200)
+        self.assertEqual(len(res.items), 2)
+
+        first = res.items[0]
+        self.assertEqual(first.title, "人形机器人 通用技术条件")
+        self.assertEqual(first.std_code, "GB/T 48316-2026")
+        self.assertEqual(first.plan_code, "20250123-T-604")
+        self.assertEqual(first.status, "征求意见")
+        self.assertEqual(first.published_at, "2026-03-10")
+        self.assertEqual(first.drafting_orgs, ["中国电子技术标准化研究院", "北京人形机器人创新中心"])
+        self.assertEqual(len(first.attachments), 2)
+        self.assertIn("docType=draft", first.attachments[0]["url"])
+
+        second = res.items[1]
+        self.assertEqual(second.level, "行标")
+        self.assertIn("stdHBDetailed", second.url)
+        self.assertEqual(second.drafting_orgs, ["中国信通院", "清华大学"])
+
+    def test_arxiv_api_atom_parsing(self) -> None:
+        arxiv_xml = """<?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+          <entry>
+            <id>http://arxiv.org/abs/2603.12345v1</id>
+            <published>2026-03-15T18:00:00Z</published>
+            <title>Whole-Body Control for Humanoid Robots
+              with Vision-Language-Action Models</title>
+            <summary>We propose a unified VLA controller for bipedal humanoid manipulation.</summary>
+            <author><name>Alice Wang</name></author>
+            <author><name>Bob Chen</name></author>
+            <author><name>Carol Liu</name></author>
+            <author><name>Dave Zhang</name></author>
+            <link rel="alternate" type="text/html" href="http://arxiv.org/abs/2603.12345v1"/>
+            <link title="pdf" rel="related" type="application/pdf" href="http://arxiv.org/pdf/2603.12345v1"/>
+            <arxiv:primary_category term="cs.RO"/>
+            <category term="cs.AI"/>
+          </entry>
+        </feed>
+        """
+        src = SourceConfig(
+            id="arxiv-humanoid",
+            name="arXiv Robotics",
+            track="tech",
+            adapter="arxiv_api",
+            url="https://export.arxiv.org/api/query",
+            params={"search_query": "all:humanoid"},
+        )
+        res = fetch_source(src, fetcher=lambda url, **kw: _mock_resp(url, arxiv_xml))
+        self.assertIsNone(res.error)
+        self.assertEqual(len(res.items), 1)
+        item = res.items[0]
+        self.assertEqual(item.title, "Whole-Body Control for Humanoid Robots with Vision-Language-Action Models")
+        self.assertEqual(item.url, "https://arxiv.org/abs/2603.12345v1")
+        self.assertEqual(item.published_at, "2026-03-15")
+        self.assertEqual(item.org, "Alice Wang, Bob Chen, Carol Liu et al.")
+        self.assertEqual(item.attachments[0]["url"], "https://arxiv.org/pdf/2603.12345v1")
+        self.assertIn("cs.RO", item.tags)
+        self.assertIn("arXiv:2603.12345v1", item.tags)
+
+    def test_atom_rss_both_formats(self) -> None:
+        rss_xml = """<?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+          <channel>
+            <title>DeepMind Robotics Blog</title>
+            <item>
+              <title>Gemini Robotics for Dexterous Humanoids</title>
+              <link>https://deepmind.google/blog/gemini-robotics</link>
+              <pubDate>Sun, 15 Mar 2026 09:30:00 GMT</pubDate>
+              <dc:creator>Google DeepMind</dc:creator>
+              <description>&lt;p&gt;Embodied AI advances for bimanual manipulation.&lt;/p&gt;</description>
+              <category>Robotics</category>
+              <enclosure url="https://deepmind.google/media/paper.pdf" type="application/pdf"/>
+            </item>
+          </channel>
+        </rss>
+        """
+        src = SourceConfig(
+            id="deepmind-rss",
+            name="DeepMind Blog",
+            track="tech",
+            adapter="atom_rss",
+            url="https://deepmind.google/blog/rss.xml",
+        )
+        res = fetch_source(src, fetcher=lambda url, **kw: _mock_resp(url, rss_xml))
+        self.assertIsNone(res.error)
+        self.assertEqual(len(res.items), 1)
+        self.assertEqual(res.items[0].published_at, "2026-03-15")
+        self.assertEqual(res.items[0].org, "Google DeepMind")
+        self.assertEqual(res.items[0].attachments[0]["url"], "https://deepmind.google/media/paper.pdf")
+
+    def test_github_releases_atom_and_json(self) -> None:
+        atom_xml = """<?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <title>v0.4.2</title>
+            <link rel="alternate" href="https://github.com/huggingface/lerobot/releases/tag/v0.4.2"/>
+            <updated>2026-03-18T12:00:00Z</updated>
+            <content type="html">&lt;p&gt;Added humanoid teleoperation support.&lt;/p&gt;</content>
+          </entry>
+        </feed>
+        """
+        src_atom = SourceConfig(
+            id="gh-lerobot",
+            name="GitHub Embodied Releases",
+            track="tech",
+            adapter="github_releases",
+            url="https://github.com/huggingface/lerobot/releases.atom",
+            params={"repos": ["huggingface/lerobot"]},
+        )
+        res = fetch_source(src_atom, fetcher=lambda url, **kw: _mock_resp(url, atom_xml))
+        self.assertIsNone(res.error)
+        self.assertEqual(len(res.items), 1)
+        self.assertEqual(res.items[0].title, "huggingface/lerobot v0.4.2")
+        self.assertEqual(res.items[0].status, "版本发布")
+        self.assertEqual(res.items[0].published_at, "2026-03-18")
+
+        rest_json = json.dumps(
+            [
+                {
+                    "tag_name": "v2.1.0",
+                    "name": "IsaacLab v2.1.0",
+                    "html_url": "https://github.com/isaac-sim/IsaacLab/releases/tag/v2.1.0",
+                    "published_at": "2026-03-19T04:00:00Z",
+                    "body": "Dexterous hand benchmark updates.",
+                }
+            ]
+        )
+        src_json = SourceConfig(
+            id="gh-isaac",
+            name="IsaacLab",
+            track="tech",
+            adapter="github_releases",
+            url="https://api.github.com/repos/isaac-sim/IsaacLab/releases",
+        )
+        res_j = fetch_source(src_json, fetcher=lambda url, **kw: _mock_resp(url, rest_json))
+        self.assertIsNone(res_j.error)
+        self.assertEqual(len(res_j.items), 1)
+        self.assertEqual(res_j.items[0].title, "IsaacLab v2.1.0")
+
+    def test_json_api_nested_path_and_url_template(self) -> None:
+        payload = {
+            "code": 200,
+            "data": {
+                "list": [
+                    {
+                        "articleId": "9001",
+                        "articleTitle": "工信部AI标委会具身智能工作组启动标准制定",
+                        "publishTime": 1773532800000,
+                        "deptName": "MIIT TC1",
+                    }
+                ]
+            },
+        }
+        src = SourceConfig(
+            id="miit-tc1",
+            name="工信部AI标委会",
+            track="committee",
+            adapter="json_api",
+            url="https://miittc1.caict.ac.cn/api/news",
+            homepage="https://miittc1.caict.ac.cn/",
+            params={
+                "items_path": "data.list",
+                "url_template": "/news/{articleId}",
+                "field_map": {
+                    "title": "articleTitle",
+                    "published_at": "publishTime",
+                    "org": "deptName",
+                },
+            },
+        )
+        res = fetch_source(src, fetcher=lambda url, **kw: _mock_resp(url, json.dumps(payload)))
+        self.assertIsNone(res.error)
+        self.assertEqual(len(res.items), 1)
+        self.assertEqual(res.items[0].url, "https://miittc1.caict.ac.cn/news/9001")
+        self.assertEqual(res.items[0].published_at, "2026-03-15")
+        self.assertEqual(res.items[0].org, "MIIT TC1")
+
+    def test_html_list_block_dates_title_attr_and_filters(self) -> None:
+        sample_html = """
+        <html><body>
+          <nav><a href="/about.html">关于我们</a></nav>
+          <ul class="news-list">
+            <li>
+              <a href="/202603/t20260312_1001.html" title="关于公开征求《人形机器人安全标准》意见的通知">关于公开征求《人形机器人安全...</a>
+              <span class="date">2026-03-12</span>
+            </li>
+            <li>
+              <a href="/202603/t20260308_1002.html">具身智能数据接口标准立项公示</a>
+            </li>
+            <li>
+              <a href="https://www.kats.go.kr/external">韩国标准局友情链接</a>
+            </li>
+          </ul>
+        </body></html>
+        """
+        src = SourceConfig(
+            id="samr-bzjss",
+            name="市监总局标准技术司",
+            track="policy",
+            adapter="html_list",
+            url="https://www.samr.gov.cn/bzjss/",
+            params={
+                "same_domain_only": True,
+                "deny_url_regex": ["/about\\.html$"],
+            },
+        )
+        res = fetch_source(src, fetcher=lambda url, **kw: _mock_resp(url, sample_html))
+        self.assertIsNone(res.error)
+        self.assertEqual(len(res.items), 2)
+        self.assertEqual(res.items[0].title, "关于公开征求《人形机器人安全标准》意见的通知")
+        self.assertEqual(res.items[0].published_at, "2026-03-12")
+        # Second link gets date extracted from URL t20260308_1002.html!
+        self.assertEqual(res.items[1].published_at, "2026-03-08")
+
+    def test_gzip_and_gb18030_decoding(self) -> None:
+        raw_cn = "<html><head><meta charset='gbk'></head><body>人形机器人国家标准</body></html>".encode("gb18030")
+        gz = gzip.compress(raw_cn)
+        decompressed = _decompress_bytes(gz, "gzip")
+        decoded = _decode_bytes(decompressed)
+        self.assertIn("人形机器人国家标准", decoded)
+
+    def test_http_error_reported_cleanly(self) -> None:
+        def failing_fetcher(url: str, **kw: Any) -> HttpResponse:
+            raise HttpFetchError("HTTP 521: Origin Down", http_status=521, latency_ms=250)
+
+        src = SourceConfig(
+            id="broken",
+            name="Broken",
+            track="policy",
+            adapter="html_list",
+            url="https://broken.example.org/",
+        )
+        res = fetch_source(src, fetcher=failing_fetcher)
+        self.assertIsNotNone(res.error)
+        self.assertEqual(res.http_status, 521)
+        self.assertEqual(res.latency_ms, 250)
+
+    def test_samr_iso_search_and_gb_pdf_attachments(self) -> None:
+        iso_html = """
+        <div class="panel panel-default post">
+          <div class="panel-heading">
+            <a tid="V_SCPS_S_ISO_STANDARD_VIEW" pid="ISO999111"><sacinfo>ISO</sacinfo>/IEC TS 42119-3:2026</a>
+            <span class="s-status">现行</span>
+          </div>
+          <div class="panel-body">
+            <p>标准英文名称：Artificial intelligence — Testing of AI — Part 3</p>
+            <p>国际组织机构：ISO/IEC JTC 1/SC 42</p>
+            <p>发布于 2026-12-01</p>
+          </div>
+        </div>
+        """
+        iso_src = SourceConfig(
+            id="iso-sc42",
+            name="ISO SC42",
+            track="standard",
+            adapter="samr_gb_api",
+            url="https://std.samr.gov.cn/search/isoPage",
+            params={
+                "mode": "iso_search",
+                "queries": ["ISO/IEC JTC 1/SC 42"],
+                "page_size": 20,
+                "default_level": "国际",
+                "default_org": "ISO/IEC JTC 1/SC 42",
+                "card_split_marker": '<div class="panel panel-default post"',
+                "detail_url_template": "https://std.samr.gov.cn/gj/search/gjDetailed?id={pid}",
+            },
+        )
+        iso_res = fetch_source(iso_src, fetcher=lambda url, **kw: _mock_resp(url, iso_html))
+        self.assertIsNone(iso_res.error)
+        self.assertEqual(len(iso_res.items), 1)
+        iso_item = iso_res.items[0]
+        self.assertEqual(iso_item.std_code, "ISO/IEC TS 42119-3:2026")
+        self.assertEqual(iso_item.url, "https://std.samr.gov.cn/gj/search/gjDetailed?id=ISO999111")
+        self.assertEqual(iso_item.published_at, "2026-12-01")
+        self.assertIn("Testing of AI", iso_item.title)
+
+        gb_payload = {
+            "total": 1,
+            "rows": [
+                {
+                    "id": "PLAN001",
+                    "C_C_NAME": "<sacinfo>人形机器人</sacinfo> 电气安全要求",
+                    "C_PLAN_CODE": "20261234-Q-339",
+                    "STATE": "征求意见",
+                    "TA_CODE": "TC591",
+                    "DRAFT_UNIT": "北京人形机器人创新中心，机械工业仪器仪表综合技术经济研究所",
+                    "SEND_DATE": "2026-12-05",
+                    "BUZ_RFCFILE_PATH": "/files/draft 01.pdf",
+                    "BUZ_COIFILE_PATH": "/files/explain 01.pdf",
+                }
+            ],
+        }
+        gb_src = SourceConfig(
+            id="samr-gb-plans",
+            name="国标计划",
+            track="standard",
+            adapter="samr_gb_api",
+            url="https://std.samr.gov.cn/gb/search/gbAdvancedSearchPage",
+            params={
+                "mode": "advanced_search",
+                "tid": 1,
+                "query_field": "std_p8",
+                "queries": ["人形机器人"],
+                "detail_url_template": "https://std.samr.gov.cn/gb/search/gbDetailed?id={id}",
+                "download_url_prefix": "https://std.samr.gov.cn/dcpspTools/gbPlan/download?path=",
+            },
+        )
+        gb_res = fetch_source(gb_src, fetcher=lambda url, **kw: _mock_resp(url, json.dumps(gb_payload)))
+        self.assertIsNone(gb_res.error)
+        self.assertEqual(len(gb_res.items), 1)
+        it = gb_res.items[0]
+        self.assertEqual(it.title, "人形机器人 电气安全要求")
+        self.assertEqual(it.published_at, "2026-12-05")
+        self.assertEqual(len(it.drafting_orgs), 2)
+        self.assertEqual(len(it.attachments), 2)
+        self.assertIn("dcpspTools/gbPlan/download?path=%2Ffiles%2Fdraft%2001.pdf", it.attachments[0]["url"])
+
+    def test_html_list_jpaas_json_html_and_comment_stripping(self) -> None:
+        jpaas_payload = {
+            "data": {
+                "html": (
+                    "<!-- <li><a href='/art/2026/art_dup.html' title='注释中的重复条目'>dup</a></li> -->"
+                    "<div><a href='/art/2026/art_abcdef12.html' title='工信部关于\u200b人形机器人强标立项公示'>"
+                    "工信部关于人形机器人...</a><span>2026-12-10</span></div>"
+                )
+            }
+        }
+        src = SourceConfig(
+            id="miit-kjs",
+            name="MIIT",
+            track="committee",
+            adapter="html_list",
+            url="https://www.miit.gov.cn/api-gateway/jpaas",
+            params={
+                "json_html_path": "data.html",
+                "base_url": "https://www.miit.gov.cn",
+                "link_include_regex": r"/art/\d{4}/art_[a-f0-9]+\.html",
+                "prefer_title_attr": True,
+                "date_regex": r"(\d{4}-\d{2}-\d{2})",
+                "default_org": "工信部科技司",
+            },
+        )
+        res = fetch_source(src, fetcher=lambda url, **kw: _mock_resp(url, json.dumps(jpaas_payload)))
+        self.assertIsNone(res.error)
+        self.assertEqual(len(res.items), 1)
+        self.assertEqual(res.items[0].title, "工信部关于 人形机器人强标立项公示")
+        self.assertEqual(res.items[0].published_at, "2026-12-10")
+        self.assertEqual(res.items[0].org, "工信部科技司")
+
+    def test_github_releases_title_prefix_and_json_field_map_url_template(self) -> None:
+        atom_xml = """<?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <title>v0.7.1</title>
+            <link rel="alternate" href="https://github.com/huggingface/lerobot/releases/tag/v0.7.1"/>
+            <updated>2026-12-10T10:00:00Z</updated>
+          </entry>
+        </feed>
+        """
+        gh_src = SourceConfig(
+            id="gh-lerobot",
+            name="LeRobot",
+            track="tech",
+            adapter="github_releases",
+            url="https://github.com/huggingface/lerobot/releases.atom",
+            params={"repo": "huggingface/lerobot", "title_prefix": "LeRobot", "default_org": "Hugging Face"},
+        )
+        gh_res = fetch_source(gh_src, fetcher=lambda url, **kw: _mock_resp(url, atom_xml))
+        self.assertEqual(gh_res.items[0].title, "LeRobot v0.7.1")
+        self.assertEqual(gh_res.items[0].org, "Hugging Face")
+
+        tc1_payload = {
+            "page": {
+                "list": [
+                    {
+                        "id": "42",
+                        "standardCnName": "人工智能 具身智能测评规范",
+                        "releasedDate": "2026-11-20",
+                        "standardNum": "YD/T 6770-2026",
+                        "draftUnitName": "中国信通院、智元机器人",
+                    }
+                ]
+            }
+        }
+        tc1_src = SourceConfig(
+            id="miit-tc1-std",
+            name="MIIT TC1",
+            track="standard",
+            adapter="json_api",
+            url="https://miittc1.caict.ac.cn/api/mh/home/standardQueryList",
+            params={
+                "items_path": "page.list",
+                "default_org": "MIIT TC1",
+                "field_map": {
+                    "id": "id",
+                    "title": "standardCnName",
+                    "url_template": "https://miittc1.caict.ac.cn/standardDetail?id={id}",
+                    "published_at": "releasedDate",
+                    "std_code": "standardNum",
+                    "drafting_orgs": "draftUnitName",
+                },
+            },
+        )
+        tc1_res = fetch_source(tc1_src, fetcher=lambda url, **kw: _mock_resp(url, json.dumps(tc1_payload)))
+        self.assertEqual(len(tc1_res.items), 1)
+        self.assertEqual(tc1_res.items[0].url, "https://miittc1.caict.ac.cn/standardDetail?id=42")
+        self.assertEqual(tc1_res.items[0].drafting_orgs, ["中国信通院", "智元机器人"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.venv/
+venv/
+
+# SQLite databases & local runtime state (keep site/data/*.json tracked as initial snapshot)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+/data/
+/.state/
+
+# Local personal Codex archive & handoff records (excluded from public Git push)
+/codex-archive/
+/docs/codex-handoff/
+
+# Environment & local overrides
+.env
+.env.*
+
+# macOS & editors
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/

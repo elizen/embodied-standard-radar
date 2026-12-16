@@ -1,0 +1,446 @@
+name: Monitor Standards & Deploy Pages
+
+on:
+  schedule:
+    # 每天 4 次巡检：UTC 00:15 / 06:15 / 12:15 / 18:15
+    # 对应北京时间（UTC+8）08:15 / 14:15 / 20:15 / 02:15
+    - cron: '15 0,6,12,18 * * *'
+  workflow_dispatch:
+    inputs:
+      enrich_details:
+        description: '抓取国家标准详情页（起草单位与附件链接）'
+        required: false
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  issues: write
+
+concurrency:
+  group: pages-and-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Fetch Sources & Build Static Data
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12 (stdlib-only)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Restore SQLite state cache
+        id: cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .state/standards.db
+          key: standards-db-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            standards-db-
+
+      - name: Run radar update
+        id: update
+        env:
+          ENRICH_DETAILS: ${{ (inputs.enrich_details == true || github.event.inputs.enrich_details == 'true') && '1' || '0' }}
+        run: |
+          mkdir -p .state site/data
+          ARGS=(update --db .state/standards.db --output-dir site/data)
+          if [ "$ENRICH_DETAILS" = "1" ]; then
+            ARGS+=(--enrich-details)
+          fi
+          echo "Running: python3 tracker.py ${ARGS[*]}"
+          python3 tracker.py "${ARGS[@]}"
+
+      - name: Checkpoint SQLite state
+        id: checkpoint
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os, sqlite3
+          db_path = ".state/standards.db"
+          exists = os.path.isfile(db_path) and os.path.getsize(db_path) > 0
+          if exists:
+              conn = sqlite3.connect(db_path)
+              try:
+                  conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+                  conn.commit()
+              finally:
+                  conn.close()
+              for suffix in ("-wal", "-shm"):
+                  sidecar = db_path + suffix
+                  if os.path.exists(sidecar):
+                      os.remove(sidecar)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"db_exists={'true' if exists else 'false'}\n")
+          print(f"SQLite checkpoint complete (db_exists={exists})")
+          PY
+
+      - name: Save SQLite state cache
+        if: always() && steps.checkpoint.outputs.db_exists == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .state/standards.db
+          key: standards-db-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload SQLite state backup artifact
+        if: always() && steps.checkpoint.outputs.db_exists == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: standards-db-backup
+          path: .state/standards.db
+          retention-days: 14
+
+      - name: Write job summary
+        if: always()
+        env:
+          UPDATE_OUTCOME: ${{ steps.update.outcome }}
+          CACHE_MATCHED_KEY: ${{ steps.cache-restore.outputs.cache-matched-key }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone, timedelta
+          from pathlib import Path
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if not summary_path:
+              raise SystemExit(0)
+
+          def load_json(path: str):
+              p = Path(path)
+              if not p.is_file():
+                  return None
+              try:
+                  return json.loads(p.read_text(encoding="utf-8"))
+              except Exception:
+                  return None
+
+          def esc(value) -> str:
+              if value is None:
+                  return "-"
+              text = str(value).replace("\r", " ").replace("\n", " ").replace("|", "\\|").strip()
+              return text if text else "-"
+
+          meta = load_json("site/data/meta.json") or {}
+          sources_doc = load_json("site/data/sources.json") or {}
+          changes_doc = load_json("site/data/changes.json") or {}
+
+          cst = timezone(timedelta(hours=8))
+          now_cst = datetime.now(cst).strftime("%Y-%m-%d %H:%M:%S CST")
+          update_outcome = os.environ.get("UPDATE_OUTCOME", "unknown")
+          cache_key = os.environ.get("CACHE_MATCHED_KEY", "").strip()
+          state_mode = f"已恢复历史库（`{cache_key}`）" if cache_key else "首次冷启动新建库"
+
+          lines = []
+          lines.append("## 具身智能与标准动态雷达 · 巡检摘要")
+          lines.append("")
+          lines.append(f"- **执行时间**：{now_cst}")
+          lines.append(f"- **抓取结果**：`{update_outcome}`（数据生成时间：`{esc(meta.get('generated_at'))}`）")
+          lines.append(f"- **状态持久化**：{state_mode}")
+
+          if meta:
+              tracks = meta.get("tracks") or {}
+              lines.append(
+                  f"- **监测总量**：{meta.get('total_items', 0)} 条动态 / "
+                  f"{meta.get('total_projects', 0)} 个项目"
+                  f"（新增 **{meta.get('new_items_count', 0)}**，状态变更 **{meta.get('status_changes_count', 0)}**）"
+              )
+              lines.append(
+                  f"- **信源健康**：正常 **{meta.get('healthy_sources', 0)}** · "
+                  f"降级 **{meta.get('degraded_sources', 0)}** · "
+                  f"异常 **{meta.get('error_sources', 0)}**"
+              )
+              lines.append(
+                  f"- **赛道分布**：标委会 `{tracks.get('committee', 0)}` · "
+                  f"标准 `{tracks.get('standard', 0)}` · "
+                  f"政策 `{tracks.get('policy', 0)}` · "
+                  f"前沿技术 `{tracks.get('tech', 0)}`"
+              )
+          else:
+              lines.append("- **警告**：未生成 `site/data/meta.json`，请检查上方抓取日志。")
+
+          lines.append("")
+          lines.append("### 信源健康明细")
+          lines.append("")
+          sources = sources_doc.get("sources") or []
+          if sources:
+              status_badge = {"ok": "🟢 正常", "degraded": "🟡 降级", "error": "🔴 异常"}
+              lines.append("| 信源 | 赛道 | 状态 | HTTP | 耗时(ms) | 抓取/入库/新增 | 连续失败 | 最近成功 | 错误信息 |")
+              lines.append("| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- | :--- |")
+              for s in sources:
+                  st = status_badge.get(s.get("status"), esc(s.get("status")))
+                  counts = f"{s.get('fetched_count', 0)} / {s.get('kept_count', 0)} / {s.get('new_count', 0)}"
+                  err = esc(s.get("error"))
+                  if len(err) > 80:
+                      err = err[:77] + "..."
+                  lines.append(
+                      f"| {esc(s.get('name'))} (`{esc(s.get('id'))}`) "
+                      f"| `{esc(s.get('track'))}` "
+                      f"| {st} "
+                      f"| `{esc(s.get('http_status'))}` "
+                      f"| `{esc(s.get('latency_ms'))}` "
+                      f"| `{counts}` "
+                      f"| `{s.get('consecutive_failures', 0)}` "
+                      f"| `{esc(s.get('last_success'))}` "
+                      f"| {err} |"
+                  )
+          else:
+              lines.append("_无信源运行记录。_")
+
+          status_changes = changes_doc.get("status_changes") or []
+          if status_changes:
+              lines.append("")
+              lines.append(f"### 状态变更（{len(status_changes)}）")
+              lines.append("")
+              lines.append("| 项目标题 | 状态迁移 | 变更时间 |")
+              lines.append("| :--- | :--- | :--- |")
+              for sc in status_changes[:30]:
+                  title = esc(sc.get("title"))
+                  url = sc.get("url") or ""
+                  title_cell = f"[{title}]({url})" if url.startswith(("http://", "https://")) else title
+                  lines.append(
+                      f"| {title_cell} "
+                      f"| `{esc(sc.get('old_status'))}` → `{esc(sc.get('new_status'))}` "
+                      f"| `{esc(sc.get('changed_at'))}` |"
+                  )
+
+          new_items = changes_doc.get("new_items") or []
+          if new_items:
+              lines.append("")
+              lines.append(f"### 本次新增动态（共 {len(new_items)} 条，展示前 20 条）")
+              lines.append("")
+              lines.append("| 发布日期 | 赛道 | 相关度 | 编号 | 标题 | 来源 |")
+              lines.append("| :--- | :--- | :--- | :--- | :--- | :--- |")
+              for item in new_items[:20]:
+                  code = item.get("std_code") or item.get("plan_code") or "-"
+                  title = esc(item.get("title"))
+                  url = item.get("url") or ""
+                  title_cell = f"[{title}]({url})" if url.startswith(("http://", "https://")) else title
+                  lines.append(
+                      f"| `{esc(item.get('published_at'))}` "
+                      f"| `{esc(item.get('track'))}` "
+                      f"| `{esc(item.get('relevance'))}` "
+                      f"| `{esc(code)}` "
+                      f"| {title_cell} "
+                      f"| {esc(item.get('source_name'))} |"
+                  )
+
+          with open(summary_path, "a", encoding="utf-8") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Manage source health alert issue
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          UPDATE_OUTCOME: ${{ steps.update.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const LABEL = 'source-health-alert';
+            const { owner, repo } = context.repo;
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const updateFailed = process.env.UPDATE_OUTCOME !== 'success';
+
+            const readJson = (p) => {
+              if (!fs.existsSync(p)) return null;
+              try { return JSON.parse(fs.readFileSync(p, 'utf8')); }
+              catch { return null; }
+            };
+
+            const meta = readJson('site/data/meta.json');
+            const sourcesDoc = readJson('site/data/sources.json');
+            const sources = (sourcesDoc && Array.isArray(sourcesDoc.sources)) ? sourcesDoc.sources : [];
+
+            const alertSources = sources.filter(
+              (s) => s.status === 'error' || (Number(s.consecutive_failures) || 0) >= 3
+            );
+            const degradedSources = sources.filter(
+              (s) => s.status === 'degraded' && (Number(s.consecutive_failures) || 0) < 3
+            );
+            const errorCount = meta ? (Number(meta.error_sources) || 0) : alertSources.length;
+            const shouldAlert = updateFailed || !meta || errorCount > 0 || alertSources.length > 0;
+
+            const esc = (v) => {
+              if (v === null || v === undefined || v === '') return '-';
+              return String(v).replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|');
+            };
+
+            const existingIssues = await github.rest.issues.listForRepo({
+              owner,
+              repo,
+              state: 'open',
+              labels: LABEL,
+              per_page: 10,
+            });
+            const openIssue = existingIssues.data.find((i) => !i.pull_request);
+
+            if (!shouldAlert) {
+              if (openIssue) {
+                const healthy = meta.healthy_sources ?? sources.length;
+                const total = sources.length;
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: openIssue.number,
+                  body: [
+                    `✅ **所有监控信源已恢复正常**（${healthy}/${total} 健康）。`,
+                    '',
+                    `- 恢复检查时间：\`${meta.generated_at || new Date().toISOString()}\``,
+                    `- 巡检任务：[Actions Run #${context.runNumber}](${runUrl})`,
+                    '',
+                    '自动关闭本次告警。',
+                  ].join('\n'),
+                });
+                await github.rest.issues.update({
+                  owner,
+                  repo,
+                  issue_number: openIssue.number,
+                  state: 'closed',
+                  state_reason: 'completed',
+                });
+                core.info(`Closed recovered alert issue #${openIssue.number}`);
+              } else {
+                core.info('All sources healthy; no open alert issue.');
+              }
+              return;
+            }
+
+            // Ensure label exists before creating or updating the alert issue.
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: LABEL });
+            } catch (err) {
+              if (err.status === 404) {
+                try {
+                  await github.rest.issues.createLabel({
+                    owner,
+                    repo,
+                    name: LABEL,
+                    color: 'D93F0B',
+                    description: 'Automated source health alert from standard radar monitor',
+                  });
+                } catch (createErr) {
+                  if (createErr.status !== 422) throw createErr;
+                }
+              } else {
+                throw err;
+              }
+            }
+
+            const nowIso = new Date().toISOString();
+            const issueTitle = alertSources.length > 0
+              ? `[监控告警] 信源健康异常（${alertSources.length} 个信源需关注）`
+              : `[监控告警] 巡检任务执行异常（Run #${context.runNumber}）`;
+
+            const bodyLines = [
+              '## 具身智能与标准动态雷达 · 信源健康告警',
+              '',
+              `- **最近巡检**：\`${nowIso}\`（触发方式：\`${context.eventName}\`）`,
+              `- **执行链接**：[Actions Run #${context.runNumber}](${runUrl})`,
+              `- **抓取步骤状态**：\`${process.env.UPDATE_OUTCOME}\``,
+            ];
+
+            if (meta) {
+              bodyLines.push(
+                `- **总体健康**：正常 \`${meta.healthy_sources ?? 0}\` · 降级 \`${meta.degraded_sources ?? 0}\` · 异常 \`${meta.error_sources ?? 0}\``
+              );
+            } else {
+              bodyLines.push('- **严重异常**：未生成 `site/data/meta.json`，采集脚本可能提前中止。');
+            }
+
+            if (alertSources.length > 0) {
+              bodyLines.push(
+                '',
+                '### 异常或连续失败 ≥ 3 次的信源',
+                '',
+                '| 信源 | 赛道 | 状态 | HTTP | 连续失败 | 最近成功 | 错误诊断 |',
+                '| :--- | :--- | :--- | :---: | :---: | :--- | :--- |'
+              );
+              for (const s of alertSources) {
+                const nameLink = s.homepage && /^https?:\/\//.test(s.homepage)
+                  ? `[${esc(s.name)}](${s.homepage})`
+                  : esc(s.name);
+                bodyLines.push(
+                  `| ${nameLink} (\`${esc(s.id)}\`) | \`${esc(s.track)}\` | \`${esc(s.status)}\` | \`${esc(s.http_status)}\` | \`${s.consecutive_failures ?? 0}\` | \`${esc(s.last_success)}\` | ${esc(s.error)} |`
+                );
+              }
+            }
+
+            if (degradedSources.length > 0) {
+              bodyLines.push(
+                '',
+                '### 同步降级观察信源',
+                '',
+                ...degradedSources.map(
+                  (s) => `- **${esc(s.name)}** (\`${esc(s.id)}\`): HTTP \`${esc(s.http_status)}\`, fetched=${s.fetched_count ?? 0}, 连续失败=${s.consecutive_failures ?? 0}, ${esc(s.error)}`
+                )
+              );
+            }
+
+            bodyLines.push(
+              '',
+              '### 排查建议',
+              '1. 查看上方 Actions 日志，确认是否为上游站点临时限流、改版或 TLS 波动。',
+              '2. 本地复现：`python3 tracker.py update --source <source_id>` 并查看 `python3 tracker.py status`。',
+              '3. 若目标页面结构变化，更新 `config/sources.json` 或对应 adapter 后推送 `main`；待所有信源恢复正常时，本 Issue 将自动关闭。'
+            );
+
+            const body = bodyLines.join('\n');
+
+            if (openIssue) {
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: openIssue.number,
+                title: issueTitle,
+                body,
+              });
+              core.info(`Updated existing alert issue #${openIssue.number}`);
+            } else {
+              const created = await github.rest.issues.create({
+                owner,
+                repo,
+                title: issueTitle,
+                body,
+                labels: [LABEL],
+              });
+              core.info(`Created alert issue #${created.data.number}`);
+            }
+
+      - name: Verify static site artifacts
+        run: |
+          test -s site/index.html
+          test -s site/data/meta.json
+          test -s site/data/radar.json
+          test -s site/data/sources.json
+          test -s site/data/changes.json
+          touch site/.nojekyll
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: monitor
+    if: success()
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

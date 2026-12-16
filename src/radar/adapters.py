@@ -1,0 +1,1959 @@
+"""Pluggable stdlib-only HTTP client and source adapters for Embodied AI & Standard Radar."""
+
+from __future__ import annotations
+
+import gzip
+import html
+import http.client
+import json
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+import zlib
+from dataclasses import dataclass
+from html.parser import HTMLParser
+from typing import Any, Callable
+
+from .models import (
+    AdapterResult,
+    RawItem,
+    SourceConfig,
+    clean_text,
+    dedupe_attachments,
+    dedupe_str_list,
+    normalize_code,
+    normalize_status,
+    parse_date,
+    safe_url,
+    strip_html,
+)
+
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+)
+
+RETRYABLE_HTTP_CODES = {429, 500, 502, 503, 504}
+_META_CHARSET_RE = re.compile(
+    rb"""<meta[^>]+charset\s*=\s*["']?\s*([A-Za-z0-9_\-]+)""", re.IGNORECASE
+)
+_XML_ENCODING_RE = re.compile(
+    rb"""<\?xml[^>]+encoding\s*=\s*["']([A-Za-z0-9_\-]+)["']""", re.IGNORECASE
+)
+_SAMR_INIT_DATA_RE = re.compile(
+    r"var\s+_initDetailedData\s*=\s*(\{.*?\})\s*;", re.DOTALL
+)
+_SAMR_HEX_ID_RE = re.compile(r"[?&]id=([0-9A-Fa-f]{12,})")
+
+
+@dataclass
+class HttpResponse:
+    url: str
+    status_code: int
+    headers: dict[str, str]
+    raw_bytes: bytes
+    text: str
+    latency_ms: int
+
+
+class HttpFetchError(Exception):
+    def __init__(self, message: str, *, http_status: int | None = None, latency_ms: int = 0) -> None:
+        super().__init__(message)
+        self.http_status = http_status
+        self.latency_ms = latency_ms
+
+
+Fetcher = Callable[..., HttpResponse]
+AdapterFn = Callable[[SourceConfig, Fetcher, bool], AdapterResult]
+
+ADAPTER_REGISTRY: dict[str, AdapterFn] = {}
+
+
+def register_adapter(name: str) -> Callable[[AdapterFn], AdapterFn]:
+    def decorator(fn: AdapterFn) -> AdapterFn:
+        ADAPTER_REGISTRY[name] = fn
+        return fn
+
+    return decorator
+
+
+def _decompress_bytes(raw: bytes, content_encoding: str) -> bytes:
+    enc = (content_encoding or "").lower().strip()
+    if enc == "gzip" or raw.startswith(b"\x1f\x8b"):
+        try:
+            return gzip.decompress(raw)
+        except OSError:
+            return raw
+    if enc == "deflate":
+        for wbits in (zlib.MAX_WBITS, -zlib.MAX_WBITS):
+            try:
+                return zlib.decompress(raw, wbits)
+            except zlib.error:
+                continue
+    return raw
+
+
+def _decode_bytes(raw: bytes, header_charset: str | None = None, override: str | None = None) -> str:
+    candidates: list[str] = []
+    if override:
+        candidates.append(override)
+    if header_charset:
+        candidates.append(header_charset)
+    head = raw[:4096]
+    xml_m = _XML_ENCODING_RE.search(head[:256])
+    if xml_m:
+        candidates.append(xml_m.group(1).decode("ascii", errors="ignore"))
+    meta_m = _META_CHARSET_RE.search(head)
+    if meta_m:
+        candidates.append(meta_m.group(1).decode("ascii", errors="ignore"))
+
+    seen: set[str] = set()
+    for enc in candidates:
+        norm = enc.strip().lower()
+        if not norm or norm in seen:
+            continue
+        seen.add(norm)
+        if norm in ("gb2312", "gbk"):
+            norm = "gb18030"
+        try:
+            return raw.decode(norm)
+        except (LookupError, UnicodeDecodeError):
+            continue
+
+    # Strict UTF-8 first, then GB18030 (common on CN gov sites), then lenient UTF-8
+    for fallback in ("utf-8", "gb18030"):
+        try:
+            return raw.decode(fallback)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
+def _append_query_params(url: str, params: dict[str, Any] | None) -> str:
+    if not params:
+        return url
+    parts = urllib.parse.urlsplit(url)
+    existing = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
+    merged: dict[str, Any] = dict(existing)
+    for k, v in params.items():
+        if v is not None:
+            merged[str(k)] = str(v)
+    new_query = urllib.parse.urlencode(merged, doseq=True)
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, new_query, parts.fragment))
+
+
+def http_fetch(
+    url: str,
+    *,
+    method: str = "GET",
+    params: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+    body: bytes | None = None,
+    timeout: int = 20,
+    retries: int = 2,
+    backoff: float = 0.8,
+    encoding: str | None = None,
+) -> HttpResponse:
+    """Stdlib HTTP client with gzip/deflate, charset detection, and retry with backoff."""
+    full_url = _append_query_params(url, params)
+    req_headers = {
+        "User-Agent": DEFAULT_USER_AGENT,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.9,*/*;q=0.8",
+        "Accept-Encoding": "gzip, deflate",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+    }
+    if headers:
+        req_headers.update({str(k): str(v) for k, v in headers.items()})
+
+    t0 = time.monotonic()
+    last_err: Exception | None = None
+    last_status: int | None = None
+
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(
+            full_url,
+            data=body,
+            headers=req_headers,
+            method=method.upper(),
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read()
+                status_code = int(getattr(resp, "status", resp.getcode()))
+                resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+                decompressed = _decompress_bytes(raw, resp_headers.get("content-encoding", ""))
+                text = _decode_bytes(
+                    decompressed,
+                    header_charset=resp.headers.get_content_charset(),
+                    override=encoding,
+                )
+                latency_ms = int((time.monotonic() - t0) * 1000)
+                return HttpResponse(
+                    url=resp.geturl() or full_url,
+                    status_code=status_code,
+                    headers=resp_headers,
+                    raw_bytes=decompressed,
+                    text=text,
+                    latency_ms=latency_ms,
+                )
+        except urllib.error.HTTPError as exc:
+            last_status = int(exc.code)
+            last_err = exc
+            if last_status in RETRYABLE_HTTP_CODES and attempt < retries:
+                time.sleep(backoff * (2**attempt))
+                continue
+            latency_ms = int((time.monotonic() - t0) * 1000)
+            raise HttpFetchError(
+                f"HTTP {last_status}: {exc.reason}",
+                http_status=last_status,
+                latency_ms=latency_ms,
+            ) from exc
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            OSError,
+            http.client.HTTPException,
+        ) as exc:
+            last_err = exc
+            if attempt < retries:
+                time.sleep(backoff * (2**attempt))
+                continue
+            latency_ms = int((time.monotonic() - t0) * 1000)
+            raise HttpFetchError(
+                f"Request failed: {exc}",
+                http_status=last_status,
+                latency_ms=latency_ms,
+            ) from exc
+
+    latency_ms = int((time.monotonic() - t0) * 1000)
+    raise HttpFetchError(
+        f"Request failed: {last_err}",
+        http_status=last_status,
+        latency_ms=latency_ms,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Generic helpers for JSON / XML / HTML extraction
+# ---------------------------------------------------------------------------
+
+
+def _get_nested(data: Any, path: str | list[str] | None) -> Any:
+    """Resolve dot-separated path or list of fallback paths from nested dict/list."""
+    if path is None or data is None:
+        return None
+    if isinstance(path, list):
+        for candidate in path:
+            val = _get_nested(data, candidate)
+            if val not in (None, "", []):
+                return val
+        return None
+    if not isinstance(path, str) or not path:
+        return None
+    if isinstance(data, dict) and path in data:
+        return data[path]
+    curr: Any = data
+    for part in path.split("."):
+        if isinstance(curr, dict):
+            curr = curr.get(part)
+        elif isinstance(curr, list) and part.isdigit():
+            idx = int(part)
+            curr = curr[idx] if 0 <= idx < len(curr) else None
+        else:
+            return None
+        if curr is None:
+            return None
+    return curr
+
+
+def _find_json_records(payload: Any, items_path: str | None = None) -> list[dict[str, Any]]:
+    if items_path:
+        node = _get_nested(payload, items_path)
+        if isinstance(node, list):
+            return [r for r in node if isinstance(r, dict)]
+        return []
+    if isinstance(payload, list):
+        return [r for r in payload if isinstance(r, dict)]
+    if isinstance(payload, dict):
+        for key in (
+            "rows",
+            "list",
+            "records",
+            "items",
+            "results",
+            "articles",
+            "docs",
+            "data.rows",
+            "data.list",
+            "data.records",
+            "data.items",
+            "data.results",
+            "data.articles",
+            "result.rows",
+            "result.list",
+            "result.records",
+            "result.data",
+            "data",
+        ):
+            val = _get_nested(payload, key)
+            if isinstance(val, list) and (not val or isinstance(val[0], dict)):
+                return [r for r in val if isinstance(r, dict)]
+    return []
+
+
+def _format_template(template: str, record: dict[str, Any]) -> str:
+    class SafeDict(dict):
+        def __missing__(self, key: str) -> str:
+            return ""
+
+    flat = SafeDict({k: ("" if v is None else v) for k, v in record.items()})
+    try:
+        return template.format_map(flat)
+    except (KeyError, ValueError):
+        return ""
+
+
+def _map_json_record(
+    record: dict[str, Any],
+    source: SourceConfig,
+    params: dict[str, Any],
+) -> RawItem | None:
+    fmap: dict[str, Any] = dict(params.get("field_map") or {})
+
+    title_val = _get_nested(
+        record,
+        fmap.get("title", ["title", "name", "cnName", "C_C_NAME", "docTitle", "subject"]),
+    )
+    title = clean_text(title_val)
+    if not title:
+        return None
+
+    raw_url = _get_nested(
+        record,
+        fmap.get("url", ["url", "link", "href", "html_url", "docPubUrl", "detailUrl"]),
+    )
+    url_str = str(raw_url).strip() if raw_url else ""
+    url_template = fmap.get("url_template") or params.get("url_template")
+    if not url_str and url_template:
+        tpl_ctx = dict(record)
+        if fmap.get("id"):
+            mapped_id = _get_nested(record, fmap["id"])
+            if mapped_id is not None:
+                tpl_ctx["id"] = mapped_id
+        url_str = _format_template(str(url_template), tpl_ctx)
+    base_url = str(params.get("base_url") or source.homepage or source.url)
+    if url_str:
+        url_str = urllib.parse.urljoin(base_url, url_str)
+    final_url = safe_url(url_str)
+    if not final_url:
+        return None
+
+    summary_val = _get_nested(
+        record,
+        fmap.get("summary", ["summary", "description", "abstract", "digest", "content", "intro"]),
+    )
+    summary = clean_text(summary_val, max_len=400)
+    extra_text = clean_text(summary_val)
+
+    date_val = _get_nested(
+        record,
+        fmap.get(
+            "published_at",
+            [
+                "published_at",
+                "publishTime",
+                "publishDate",
+                "pubDate",
+                "createTime",
+                "created_at",
+                "updated_at",
+                "date",
+                "releaseDate",
+                "issueDate",
+            ],
+        ),
+    )
+    published_at = parse_date(date_val) or parse_date(final_url)
+
+    std_code = normalize_code(
+        _get_nested(record, fmap.get("std_code", ["std_code", "stdCode", "C_STD_CODE", "code"]))
+    )
+    plan_code = normalize_code(
+        _get_nested(record, fmap.get("plan_code", ["plan_code", "planCode", "C_PLAN_CODE"]))
+    )
+    status = normalize_status(
+        _get_nested(record, fmap.get("status", ["status", "statusName", "STATE", "STATUS_NAME"]))
+    ) or str(params.get("default_status") or "")
+    org = (
+        clean_text(
+            _get_nested(
+                record,
+                fmap.get("org", ["org", "organization", "department", "author", "source", "CD_NAME"]),
+            )
+        )
+        or str(params.get("default_org") or "")
+    )
+    level = (
+        clean_text(_get_nested(record, fmap.get("level", ["level"])))
+        or str(params.get("default_level") or "")
+        or source.level
+    )
+
+    drafting_raw = _get_nested(
+        record, fmap.get("drafting_orgs", ["drafting_orgs", "draftUnitName", "DRAFT_UNIT"])
+    )
+    drafting_orgs: list[str] = []
+    if isinstance(drafting_raw, list):
+        drafting_orgs = dedupe_str_list([str(x) for x in drafting_raw])
+    elif isinstance(drafting_raw, str) and drafting_raw.strip():
+        parts = re.split(r"[、,，;；\n\r]+", strip_html(drafting_raw))
+        drafting_orgs = dedupe_str_list([p for p in parts if p and p.upper() != "N/A"])
+
+    tags_raw = _get_nested(record, fmap.get("tags", ["tags", "keywords", "category"]))
+    tags: list[str] = []
+    if isinstance(tags_raw, list):
+        tags = dedupe_str_list([str(t) for t in tags_raw])
+    elif isinstance(tags_raw, str) and tags_raw.strip():
+        tags = dedupe_str_list(re.split(r"[,，;；、]+", tags_raw))
+
+    attachments: list[dict[str, str]] = []
+    att_raw = _get_nested(record, fmap.get("attachments", ["attachments", "files"]))
+    if isinstance(att_raw, list):
+        for att in att_raw:
+            if isinstance(att, dict):
+                att_url = urllib.parse.urljoin(base_url, str(att.get("url") or att.get("href") or ""))
+                att_label = clean_text(att.get("label") or att.get("name") or att.get("title") or "附件")
+                if safe_url(att_url):
+                    attachments.append({"label": att_label, "url": safe_url(att_url)})
+
+    return RawItem(
+        source_id=source.id,
+        source_name=source.name,
+        track=source.track,
+        level=level,
+        title=title,
+        url=final_url,
+        summary=summary,
+        published_at=published_at,
+        std_code=std_code,
+        plan_code=plan_code,
+        status=status,
+        org=org,
+        drafting_orgs=drafting_orgs,
+        attachments=dedupe_attachments(attachments),
+        tags=tags,
+        raw_payload=record,
+        extra_text=extra_text,
+    )
+
+
+def _local_tag(tag: str) -> str:
+    if "}" in tag:
+        return tag.split("}", 1)[1].lower()
+    return tag.lower()
+
+
+def _xml_child_text(elem: ET.Element, names: tuple[str, ...]) -> str:
+    for child in elem:
+        if _local_tag(child.tag) in names:
+            txt = "".join(child.itertext()).strip()
+            if txt:
+                return txt
+    return ""
+
+
+def _xml_children(elem: ET.Element, names: tuple[str, ...]) -> list[ET.Element]:
+    return [child for child in elem if _local_tag(child.tag) in names]
+
+
+# ---------------------------------------------------------------------------
+# Adapter 1: samr_gb_api (std.samr.gov.cn national/industry standards API)
+# ---------------------------------------------------------------------------
+
+
+def parse_samr_detail_html(html_text: str, detail_url: str) -> dict[str, Any]:
+    """Extract drafting organizations, drafters, and PDF attachment links from std.samr.gov.cn detail HTML."""
+    script_data: dict[str, Any] = {}
+    m = _SAMR_INIT_DATA_RE.search(html_text)
+    if m:
+        try:
+            script_data = json.loads(m.group(1))
+        except json.JSONDecodeError:
+            script_data = {}
+
+    drafting_raw = script_data.get("draftUnitName") or script_data.get("draftUnit") or ""
+    drafters_raw = script_data.get("drafterName") or ""
+
+    if not drafting_raw:
+        td_m = re.search(
+            r"主要起草单位\s*</t[dh]>\s*<td[^>]*>(.*?)</td>",
+            html_text,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if td_m:
+            drafting_raw = strip_html(td_m.group(1))
+
+    if not drafters_raw:
+        td_m = re.search(
+            r"主要起草人\s*</t[dh]>\s*<td[^>]*>(.*?)</td>",
+            html_text,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if td_m:
+            drafters_raw = strip_html(td_m.group(1))
+
+    drafting_orgs: list[str] = []
+    if isinstance(drafting_raw, list):
+        drafting_orgs = dedupe_str_list([str(x) for x in drafting_raw])
+    elif isinstance(drafting_raw, str) and drafting_raw.strip():
+        parts = re.split(r"[、,，;；\n\r]+", strip_html(drafting_raw))
+        drafting_orgs = dedupe_str_list([p for p in parts if p and p.upper() != "N/A"])
+
+    attachments: list[dict[str, str]] = []
+    id_m = _SAMR_HEX_ID_RE.search(detail_url)
+    if id_m and "std.samr.gov.cn/gb/" in detail_url:
+        std_id = id_m.group(1)
+        has_down = "downFile" in html_text or "征求意见稿" in html_text or "编制说明" in html_text
+        if has_down:
+            attachments.append(
+                {
+                    "label": "征求意见稿/标准草案",
+                    "url": f"https://std.samr.gov.cn/gb/search/downFile?id={std_id}&docType=draft",
+                }
+            )
+            attachments.append(
+                {
+                    "label": "编制说明",
+                    "url": f"https://std.samr.gov.cn/gb/search/downFile?id={std_id}&docType=explanation",
+                }
+            )
+
+    return {
+        "drafting_orgs": drafting_orgs,
+        "main_drafters": clean_text(drafters_raw),
+        "attachments": dedupe_attachments(attachments),
+        "script_data": script_data,
+    }
+
+
+def _samr_detail_url(
+    record: dict[str, Any],
+    tid: Any,
+    params: dict[str, Any],
+) -> str:
+    rec_id = str(record.get("id") or record.get("ID") or record.get("C_ID") or "").strip()
+    if not rec_id:
+        raw_url = record.get("url") or record.get("detailUrl") or ""
+        return safe_url(str(raw_url))
+
+    templates = params.get("detail_url_templates") or {}
+    table_name = str(record.get("TABLE_NAME") or record.get("tableName") or "").upper()
+    if isinstance(templates, dict):
+        for key in (str(tid), table_name, table_name.lower()):
+            if key in templates:
+                return safe_url(str(templates[key]).format(id=rec_id))
+    if params.get("detail_url_template"):
+        return safe_url(str(params["detail_url_template"]).format(id=rec_id))
+
+    tid_str = str(tid) if tid is not None else ""
+    if tid_str == "3" or "HB" in table_name or "HANG" in table_name:
+        return f"https://std.samr.gov.cn/hb/search/stdHBDetailed?id={rec_id}"
+    if tid_str == "4" or "DB" in table_name:
+        return f"https://std.samr.gov.cn/db/search/stdDBDetailed?id={rec_id}"
+    return f"https://std.samr.gov.cn/gb/search/gbDetailed?id={rec_id}"
+
+
+def _samr_infer_level(record: dict[str, Any], tid: Any, default_level: str) -> str:
+    std_code = normalize_code(record.get("C_STD_CODE") or record.get("stdCode"))
+    table_name = str(record.get("TABLE_NAME") or "").upper()
+    tid_str = str(tid) if tid is not None else ""
+    if std_code.startswith("GB"):
+        return "国标"
+    if std_code.startswith("T/"):
+        return "团标"
+    if std_code.startswith("DB") or "DB" in table_name or tid_str == "4":
+        return "地标"
+    if "HB" in table_name or "HANG" in table_name or tid_str == "3":
+        return "行标"
+    if "GB" in table_name or tid_str in ("1", "2", "5"):
+        return "国标"
+    return default_level or "国标"
+
+
+def _split_orgs(raw: Any) -> list[str]:
+    if isinstance(raw, list):
+        return dedupe_str_list([str(x) for x in raw])
+    if isinstance(raw, str) and raw.strip():
+        parts = re.split(r"[、,，;；\n\r]+", strip_html(raw))
+        return dedupe_str_list([p for p in parts if p and p.upper() != "N/A"])
+    return []
+
+
+def _parse_samr_iso_cards(
+    html_text: str,
+    source: SourceConfig,
+    params: dict[str, Any],
+    query_kw: str,
+) -> list[RawItem]:
+    """Parse ISO standard HTML cards from std.samr.gov.cn/search/isoPage."""
+    marker = str(params.get("card_split_marker") or '<div class="panel panel-default post"')
+    detail_tpl = str(
+        params.get("detail_url_template") or "https://std.samr.gov.cn/gj/search/gjDetailed?id={pid}"
+    )
+    default_level = str(params.get("default_level") or source.level or "国际")
+    default_org = str(params.get("default_org") or source.name)
+
+    parts = html_text.split(marker)
+    if len(parts) <= 1:
+        return []
+
+    items: list[RawItem] = []
+    for card in parts[1:]:
+        # Extract pid and standard code from <a tid="..." pid="...">CODE</a>
+        link_m = re.search(
+            r"""<a\b[^>]*\bpid\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""",
+            card,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if not link_m:
+            continue
+        pid = link_m.group(1).strip()
+        std_code = normalize_code(strip_html(link_m.group(2)))
+        detail_url = safe_url(detail_tpl.format(pid=pid, id=pid))
+        if not detail_url:
+            continue
+
+        status_m = re.search(
+            r"""<span\b[^>]*class\s*=\s*["'][^"']*s-status[^"']*["'][^>]*>(.*?)</span>""",
+            card,
+            re.IGNORECASE | re.DOTALL,
+        )
+        status = normalize_status(strip_html(status_m.group(1))) if status_m else ""
+
+        # Extract structured fields from cleaned card text
+        plain = re.sub(r"<(?:br|p|/p|/div|/li|/tr)[^>]*>", "\n", card, flags=re.IGNORECASE)
+        plain = html.unescape(_META_TAG_STRIP_RE.sub(" ", plain))
+        plain = re.sub(r"[ \t\r\u200b\ufeff\u00a0]+", " ", plain)
+
+        en_m = re.search(r"标准英文名称\s*[：:]?\s*(.+)", plain)
+        cn_m = re.search(r"标准中文名称\s*[：:]?\s*(.+)", plain)
+        org_m = re.search(r"国际组织机构\s*[：:]?\s*(.+)", plain)
+        pub_m = re.search(r"发布于\s*[：:]?\s*([0-9\-/.年月日]+)", plain)
+
+        en_name = clean_text(en_m.group(1).split("\n")[0]) if en_m else ""
+        cn_name = clean_text(cn_m.group(1).split("\n")[0]) if cn_m else ""
+        # Trim trailing sibling field labels if on same line
+        for label in ("国际组织机构", "发布于", "标准英文名称", "标准中文名称", "ICS分类", "CCS分类"):
+            if label in en_name:
+                en_name = en_name.split(label, 1)[0].strip()
+            if label in cn_name:
+                cn_name = cn_name.split(label, 1)[0].strip()
+
+        org = clean_text(org_m.group(1).split("\n")[0]) if org_m else default_org
+        if "发布于" in org:
+            org = org.split("发布于", 1)[0].strip()
+        org = org or default_org
+
+        published_at = parse_date(pub_m.group(1)) if pub_m else None
+
+        if cn_name and en_name and cn_name.lower() != en_name.lower():
+            title = f"{cn_name} ({en_name})"
+        else:
+            title = cn_name or en_name or std_code
+        if not title:
+            continue
+
+        summary_parts = []
+        if std_code:
+            summary_parts.append(f"标准号：{std_code}")
+        if en_name and en_name != title:
+            summary_parts.append(en_name)
+        if org:
+            summary_parts.append(f"国际组织：{org}")
+        summary = " | ".join(summary_parts)
+
+        items.append(
+            RawItem(
+                source_id=source.id,
+                source_name=source.name,
+                track=source.track,
+                level=default_level,
+                title=title,
+                url=detail_url,
+                summary=summary,
+                published_at=published_at,
+                std_code=std_code,
+                status=status or "现行",
+                org=org,
+                tags=dedupe_str_list([query_kw, default_level, org]),
+                raw_payload={"pid": pid, "std_code": std_code, "en_name": en_name, "cn_name": cn_name},
+                extra_text=f"{query_kw} {en_name} {cn_name} {org}",
+            )
+        )
+    return items
+
+
+_META_TAG_STRIP_RE = re.compile(r"<[^>]+>")
+
+
+@register_adapter("samr_gb_api")
+def fetch_samr_gb_api(
+    source: SourceConfig,
+    fetcher: Fetcher = http_fetch,
+    enrich_details: bool = False,
+) -> AdapterResult:
+    params = source.params
+    mode = str(params.get("mode") or "advanced_search").strip().lower()
+    method = str(params.get("method") or "GET").upper()
+    headers = dict(params.get("headers") or {})
+    timeout = int(params.get("timeout", 20))
+    page_size = int(params.get("page_size", 50))
+    max_pages = int(params.get("max_pages", 2))
+    default_level = str(params.get("default_level") or source.level or "国标")
+    default_org = str(params.get("default_org") or source.name)
+
+    # Mode: ISO standards HTML cards mirror on std.samr.gov.cn/search/isoPage
+    if mode == "iso_search":
+        headers.setdefault("Referer", source.homepage or "https://std.samr.gov.cn/search/iso")
+        raw_queries = params.get("queries") or [""]
+        query_list = [str(q).strip() for q in raw_queries if str(q).strip()] or [""]
+
+        total_latency = 0
+        last_http_status: int | None = None
+        items: list[RawItem] = []
+        seen_urls: set[str] = set()
+        errors: list[str] = []
+        success_calls = 0
+
+        for q in query_list:
+            qp = {
+                "tid": params.get("tid", ""),
+                "q": q,
+                "pageNumber": 1,
+                "pageSize": page_size,
+            }
+            try:
+                resp = fetcher(source.url, method="GET", params=qp, headers=headers, timeout=timeout)
+            except HttpFetchError as exc:
+                total_latency += exc.latency_ms
+                if exc.http_status is not None:
+                    last_http_status = exc.http_status
+                errors.append(str(exc))
+                continue
+
+            total_latency += resp.latency_ms
+            last_http_status = resp.status_code
+            success_calls += 1
+
+            for item in _parse_samr_iso_cards(resp.text, source, params, q):
+                if item.url not in seen_urls:
+                    seen_urls.add(item.url)
+                    items.append(item)
+
+        if success_calls == 0 and errors:
+            return AdapterResult(
+                items=[],
+                http_status=last_http_status,
+                latency_ms=total_latency,
+                error="; ".join(errors[:3]),
+                fetched_count=0,
+            )
+        return AdapterResult(
+            items=items,
+            http_status=last_http_status,
+            latency_ms=total_latency,
+            error=None,
+            fetched_count=len(items),
+        )
+
+    # Mode: advanced_search (gbAdvancedSearchPage JSON API, tid=1..5)
+    headers.setdefault("Referer", "https://std.samr.gov.cn/gb/search/gbAdvancedSearch")
+    headers.setdefault("Accept", "application/json, text/javascript, */*; q=0.01")
+    q_param = str(params.get("query_field") or params.get("query_param_name") or "std_p8")
+    page_param = str(params.get("page_param") or "pageNumber")
+    size_param = str(params.get("size_param") or "pageSize")
+    download_prefix = str(
+        params.get("download_url_prefix")
+        or "https://std.samr.gov.cn/dcpspTools/gbPlan/download?path="
+    )
+
+    # Build list of query specs from params (supports string list OR dict list)
+    query_specs: list[dict[str, Any]] = []
+    base_qp = dict(params.get("query_params") or {})
+    if "tid" in params and "tid" not in base_qp:
+        base_qp["tid"] = params["tid"]
+
+    if isinstance(params.get("queries"), list) and params["queries"]:
+        for q in params["queries"]:
+            if isinstance(q, dict):
+                spec = dict(base_qp)
+                spec.update(q)
+                query_specs.append(spec)
+            elif isinstance(q, str) and q.strip():
+                spec = dict(base_qp)
+                spec[q_param] = q.strip()
+                query_specs.append(spec)
+    else:
+        tids = params.get("tids")
+        if tids is None:
+            tids = [base_qp.get("tid")]
+        keywords = params.get("keywords")
+        if keywords is None:
+            kw = params.get("q") or params.get("keyword") or base_qp.get(q_param)
+            keywords = [kw] if kw is not None else [None]
+        for t in tids:
+            for kw in keywords:
+                spec = dict(base_qp)
+                if t is not None:
+                    spec["tid"] = t
+                if kw is not None:
+                    spec[q_param] = kw
+                query_specs.append(spec)
+
+    if not query_specs:
+        query_specs = [base_qp]
+
+    total_latency = 0
+    last_http_status: int | None = None
+    seen_keys: set[str] = set()
+    items = []
+    errors = []
+    success_calls = 0
+
+    for spec in query_specs:
+        tid = spec.get("tid")
+        query_kw = str(spec.get(q_param) or spec.get("q") or spec.get("keyword") or "").strip()
+        for page_num in range(1, max_pages + 1):
+            qp = dict(spec)
+            qp.setdefault(size_param, page_size)
+            qp[page_param] = page_num
+            try:
+                if method == "POST":
+                    form_bytes = urllib.parse.urlencode(qp).encode("utf-8")
+                    post_headers = dict(headers)
+                    post_headers.setdefault("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                    resp = fetcher(source.url, method="POST", headers=post_headers, body=form_bytes, timeout=timeout)
+                else:
+                    resp = fetcher(source.url, method="GET", params=qp, headers=headers, timeout=timeout)
+            except HttpFetchError as exc:
+                total_latency += exc.latency_ms
+                if exc.http_status is not None:
+                    last_http_status = exc.http_status
+                errors.append(str(exc))
+                break
+
+            total_latency += resp.latency_ms
+            last_http_status = resp.status_code
+            success_calls += 1
+
+            try:
+                payload = json.loads(resp.text)
+            except json.JSONDecodeError as exc:
+                errors.append(f"Invalid JSON response: {exc}")
+                break
+
+            records = _find_json_records(payload, params.get("items_path"))
+            if not records:
+                break
+
+            for rec in records:
+                rec_id = str(rec.get("id") or rec.get("ID") or rec.get("C_ID") or "").strip()
+                title = clean_text(
+                    rec.get("C_C_NAME")
+                    or rec.get("cnName")
+                    or rec.get("C_PLAN_NAME")
+                    or rec.get("planName")
+                    or rec.get("title")
+                )
+                if not title:
+                    continue
+
+                std_code = normalize_code(
+                    rec.get("C_STD_CODE") or rec.get("stdCode") or rec.get("STD_CODE")
+                )
+                plan_code = normalize_code(
+                    rec.get("C_PLAN_CODE") or rec.get("planCode") or rec.get("PLAN_CODE")
+                )
+                dedupe_key = rec_id or std_code or plan_code or title
+                if dedupe_key in seen_keys:
+                    continue
+                seen_keys.add(dedupe_key)
+
+                detail_url = _samr_detail_url(rec, tid, params)
+                if not detail_url:
+                    continue
+
+                raw_status = (
+                    rec.get("STATUS_NAME")
+                    or rec.get("STATE")
+                    or rec.get("STATE2")
+                    or rec.get("STATUS")
+                    or rec.get("PROJECT_STATE")
+                    or rec.get("status")
+                )
+                status = normalize_status(raw_status) or str(params.get("default_status") or "")
+                if not status and str(tid) == "5":
+                    status = "拟立项"
+
+                org = (
+                    clean_text(
+                        rec.get("CD_NAME")
+                        or rec.get("TC_NAME")
+                        or rec.get("TA_CODE")
+                        or rec.get("C_CHARGE_DEPT")
+                        or rec.get("CHARGE_DEPT")
+                        or rec.get("PROVINCE")
+                        or rec.get("ORG_NAME")
+                    )
+                    or default_org
+                )
+                # Preferred official date chain: ISSUE_DATE -> SEND_DATE -> ACT_DATE -> SYS_INPUTIME
+                pub_date = (
+                    parse_date(rec.get("ISSUE_DATE"))
+                    or parse_date(rec.get("SEND_DATE"))
+                    or parse_date(rec.get("ACT_DATE"))
+                    or parse_date(rec.get("PUBLISH_DATE"))
+                    or parse_date(rec.get("SYS_INPUTIME"))
+                    or parse_date(rec.get("CREATE_TIME"))
+                )
+                level = _samr_infer_level(rec, tid, default_level)
+                drafting_orgs = _split_orgs(
+                    rec.get("DRAFT_UNIT") or rec.get("draftUnitName") or rec.get("C_DRAFT_UNIT")
+                )
+
+                # Direct PDF download links from SAMR JSON (BUZ_RFCFILE_PATH & BUZ_COIFILE_PATH)
+                attachments: list[dict[str, str]] = []
+                rfc_path = str(rec.get("BUZ_RFCFILE_PATH") or "").strip()
+                coi_path = str(rec.get("BUZ_COIFILE_PATH") or "").strip()
+                if rfc_path:
+                    att_url = safe_url(download_prefix + urllib.parse.quote(rfc_path, safe=""))
+                    if att_url:
+                        attachments.append({"label": "征求意见稿 (PDF)", "url": att_url})
+                if coi_path:
+                    att_url = safe_url(download_prefix + urllib.parse.quote(coi_path, safe=""))
+                    if att_url:
+                        attachments.append({"label": "编制说明 (PDF)", "url": att_url})
+
+                summary_parts: list[str] = []
+                if rec.get("C_E_NAME"):
+                    summary_parts.append(clean_text(rec.get("C_E_NAME")))
+                if rec.get("TA_CODE"):
+                    summary_parts.append(f"归口：{clean_text(rec.get('TA_CODE'))}")
+                if rec.get("ISSUE_DATE"):
+                    issue_d = parse_date(rec.get("ISSUE_DATE"))
+                    if issue_d:
+                        summary_parts.append(f"发布日期：{issue_d}")
+                if rec.get("ACT_DATE"):
+                    act_d = parse_date(rec.get("ACT_DATE"))
+                    if act_d:
+                        summary_parts.append(f"实施日期：{act_d}")
+                if rec.get("DRAFT_STAFF"):
+                    summary_parts.append(f"起草人：{clean_text(rec.get('DRAFT_STAFF'))}")
+                summary = " | ".join(summary_parts)
+
+                tags = dedupe_str_list(
+                    [t for t in [query_kw, level, str(rec.get("TA_CODE") or "").strip()] if t]
+                )
+                items.append(
+                    RawItem(
+                        source_id=source.id,
+                        source_name=source.name,
+                        track=source.track,
+                        level=level,
+                        title=title,
+                        url=detail_url,
+                        summary=summary,
+                        published_at=pub_date,
+                        std_code=std_code,
+                        plan_code=plan_code,
+                        status=status,
+                        org=org,
+                        drafting_orgs=drafting_orgs,
+                        attachments=dedupe_attachments(attachments),
+                        tags=tags,
+                        raw_payload=rec,
+                        extra_text=f"{query_kw} {rec.get('C_E_NAME') or ''} {org} {rec.get('DRAFT_UNIT') or ''}",
+                    )
+                )
+
+            total_count = payload.get("total") if isinstance(payload, dict) else None
+            if len(records) < page_size:
+                break
+            if isinstance(total_count, int) and page_num * page_size >= total_count:
+                break
+
+    if success_calls == 0 and errors:
+        return AdapterResult(
+            items=[],
+            http_status=last_http_status,
+            latency_ms=total_latency,
+            error="; ".join(errors[:3]),
+            fetched_count=0,
+        )
+
+    # Optional detail enrichment (only needed when drafting_orgs/attachments missing in list payload)
+    do_enrich = enrich_details or bool(params.get("enrich_details", False))
+    if do_enrich and items:
+        max_enrich = int(params.get("max_enrich", 20))
+        enriched_count = 0
+        for item in items:
+            if enriched_count >= max_enrich:
+                break
+            if "std.samr.gov.cn/" not in item.url:
+                continue
+            if item.drafting_orgs and item.attachments:
+                continue
+            try:
+                d_resp = fetcher(item.url, method="GET", headers={"Referer": "https://std.samr.gov.cn/"}, timeout=timeout)
+                total_latency += d_resp.latency_ms
+                detail = parse_samr_detail_html(d_resp.text, item.url)
+                if detail["drafting_orgs"]:
+                    item.drafting_orgs = dedupe_str_list(item.drafting_orgs + detail["drafting_orgs"])
+                if detail["attachments"]:
+                    item.attachments = dedupe_attachments(item.attachments + detail["attachments"])
+                if detail["main_drafters"] and "起草人" not in item.summary:
+                    suffix = f"主要起草人：{detail['main_drafters']}"
+                    item.summary = f"{item.summary} | {suffix}" if item.summary else suffix
+                enriched_count += 1
+            except HttpFetchError:
+                continue
+
+    return AdapterResult(
+        items=items,
+        http_status=last_http_status,
+        latency_ms=total_latency,
+        error=None,
+        fetched_count=len(items),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Adapter 2: arxiv_api (Atom XML)
+# ---------------------------------------------------------------------------
+
+
+@register_adapter("arxiv_api")
+def fetch_arxiv_api(
+    source: SourceConfig,
+    fetcher: Fetcher = http_fetch,
+    enrich_details: bool = False,
+) -> AdapterResult:
+    del enrich_details
+    params = source.params
+    qp: dict[str, Any] = dict(params.get("query_params") or {})
+    for key in ("search_query", "id_list", "start", "max_results", "sortBy", "sortOrder"):
+        if key in params and key not in qp:
+            qp[key] = params[key]
+    timeout = int(params.get("timeout", 25))
+    headers = dict(params.get("headers") or {})
+
+    try:
+        resp = fetcher(source.url, method="GET", params=qp or None, headers=headers, timeout=timeout)
+    except HttpFetchError as exc:
+        return AdapterResult(
+            items=[],
+            http_status=exc.http_status,
+            latency_ms=exc.latency_ms,
+            error=str(exc),
+            fetched_count=0,
+        )
+
+    try:
+        root = ET.fromstring(resp.text)
+    except ET.ParseError as exc:
+        return AdapterResult(
+            items=[],
+            http_status=resp.status_code,
+            latency_ms=resp.latency_ms,
+            error=f"Invalid arXiv XML: {exc}",
+            fetched_count=0,
+        )
+
+    items: list[RawItem] = []
+    default_status = str(params.get("default_status") or "预印本")
+    for entry in _xml_children(root, ("entry",)):
+        title = clean_text(_xml_child_text(entry, ("title",)))
+        if not title:
+            continue
+
+        entry_id = _xml_child_text(entry, ("id",))
+        abs_url = ""
+        pdf_url = ""
+        for link in _xml_children(entry, ("link",)):
+            href = (link.attrib.get("href") or "").strip()
+            rel = (link.attrib.get("rel") or "").lower()
+            ltitle = (link.attrib.get("title") or "").lower()
+            ltype = (link.attrib.get("type") or "").lower()
+            if ltitle == "pdf" or ltype == "application/pdf":
+                pdf_url = href
+            elif rel == "alternate" or not abs_url:
+                abs_url = href
+        raw_url = (abs_url or entry_id).replace("http://arxiv.org/", "https://arxiv.org/")
+        final_url = safe_url(raw_url)
+        if not final_url:
+            continue
+
+        full_summary = clean_text(_xml_child_text(entry, ("summary",)))
+        summary = clean_text(full_summary, max_len=400)
+        published_at = parse_date(_xml_child_text(entry, ("published", "updated")))
+
+        authors: list[str] = []
+        for author_el in _xml_children(entry, ("author",)):
+            name = clean_text(_xml_child_text(author_el, ("name",)))
+            if name:
+                authors.append(name)
+        if len(authors) > 3:
+            org = ", ".join(authors[:3]) + " et al."
+        else:
+            org = ", ".join(authors)
+
+        tags: list[str] = []
+        for cat in _xml_children(entry, ("category", "primary_category")):
+            term = (cat.attrib.get("term") or "").strip()
+            if term:
+                tags.append(term)
+        arxiv_id_m = re.search(r"arxiv\.org/abs/([^\s?#]+)", final_url, re.IGNORECASE)
+        if arxiv_id_m:
+            tags.append(f"arXiv:{arxiv_id_m.group(1)}")
+
+        attachments: list[dict[str, str]] = []
+        if pdf_url:
+            clean_pdf = safe_url(pdf_url.replace("http://arxiv.org/", "https://arxiv.org/"))
+            if clean_pdf:
+                attachments.append({"label": "arXiv PDF 原文", "url": clean_pdf})
+
+        items.append(
+            RawItem(
+                source_id=source.id,
+                source_name=source.name,
+                track=source.track,
+                level=str(params.get("default_level") or source.level or "论文"),
+                title=title,
+                url=final_url,
+                summary=summary,
+                published_at=published_at,
+                status=default_status,
+                org=org or str(params.get("default_org") or source.name),
+                attachments=attachments,
+                tags=dedupe_str_list(tags),
+                raw_payload={"id": entry_id, "authors": authors, "categories": tags},
+                extra_text=full_summary,
+            )
+        )
+
+    return AdapterResult(
+        items=items,
+        http_status=resp.status_code,
+        latency_ms=resp.latency_ms,
+        error=None,
+        fetched_count=len(items),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Adapter 3: atom_rss (RSS 2.0, RDF, Atom 1.0)
+# ---------------------------------------------------------------------------
+
+
+def parse_feed_xml(xml_text: str, source: SourceConfig, params: dict[str, Any]) -> list[RawItem]:
+    """Parse Atom 1.0 or RSS 2.0/RDF XML into RawItems."""
+    root = ET.fromstring(xml_text)
+    root_tag = _local_tag(root.tag)
+    max_items = int(params.get("max_items", 50))
+    default_status = str(params.get("default_status") or "")
+    items: list[RawItem] = []
+
+    if root_tag == "feed":
+        # Atom 1.0
+        feed_title = clean_text(_xml_child_text(root, ("title",)))
+        for entry in _xml_children(root, ("entry",))[:max_items]:
+            title = clean_text(_xml_child_text(entry, ("title",)))
+            if not title:
+                continue
+            link_url = ""
+            attachments: list[dict[str, str]] = []
+            for link in _xml_children(entry, ("link",)):
+                href = (link.attrib.get("href") or "").strip()
+                rel = (link.attrib.get("rel") or "alternate").lower()
+                if not href:
+                    continue
+                if rel == "enclosure":
+                    abs_att = safe_url(urllib.parse.urljoin(source.url, href))
+                    if abs_att:
+                        attachments.append({"label": link.attrib.get("title") or "附件", "url": abs_att})
+                elif rel == "alternate" or not link_url:
+                    link_url = href
+            if not link_url:
+                link_url = _xml_child_text(entry, ("id",))
+            final_url = safe_url(urllib.parse.urljoin(source.url, link_url))
+            if not final_url:
+                continue
+
+            raw_summary = _xml_child_text(entry, ("summary", "content"))
+            summary = clean_text(raw_summary, max_len=400)
+            published_at = parse_date(_xml_child_text(entry, ("published", "updated", "date")))
+            author_el = _xml_children(entry, ("author",))
+            org = clean_text(_xml_child_text(author_el[0], ("name",))) if author_el else ""
+            if not org:
+                org = str(params.get("default_org") or feed_title or source.name)
+            tags = dedupe_str_list(
+                [
+                    (c.attrib.get("label") or c.attrib.get("term") or "".join(c.itertext())).strip()
+                    for c in _xml_children(entry, ("category",))
+                ]
+            )
+            items.append(
+                RawItem(
+                    source_id=source.id,
+                    source_name=source.name,
+                    track=source.track,
+                    level=str(params.get("default_level") or source.level),
+                    title=title,
+                    url=final_url,
+                    summary=summary,
+                    published_at=published_at,
+                    status=default_status,
+                    org=org,
+                    attachments=dedupe_attachments(attachments),
+                    tags=tags,
+                    raw_payload={"feed": "atom"},
+                    extra_text=clean_text(raw_summary),
+                )
+            )
+        return items
+
+    # RSS 2.0 / RDF
+    channel = _xml_children(root, ("channel",))
+    channel_el = channel[0] if channel else root
+    channel_title = clean_text(_xml_child_text(channel_el, ("title",)))
+    entries = _xml_children(channel_el, ("item",)) or _xml_children(root, ("item",))
+    for entry in entries[:max_items]:
+        title = clean_text(_xml_child_text(entry, ("title",)))
+        if not title:
+            continue
+        link_url = _xml_child_text(entry, ("link", "guid"))
+        final_url = safe_url(urllib.parse.urljoin(source.url, link_url))
+        if not final_url:
+            continue
+        raw_summary = _xml_child_text(entry, ("description", "encoded", "summary"))
+        summary = clean_text(raw_summary, max_len=400)
+        published_at = parse_date(_xml_child_text(entry, ("pubdate", "date", "updated")))
+        org = (
+            clean_text(_xml_child_text(entry, ("creator", "author")))
+            or str(params.get("default_org") or channel_title or source.name)
+        )
+        tags = dedupe_str_list(["".join(c.itertext()).strip() for c in _xml_children(entry, ("category",))])
+        attachments: list[dict[str, str]] = []
+        for enc in _xml_children(entry, ("enclosure",)):
+            href = (enc.attrib.get("url") or "").strip()
+            abs_att = safe_url(urllib.parse.urljoin(source.url, href))
+            if abs_att:
+                attachments.append({"label": "附件", "url": abs_att})
+
+        items.append(
+            RawItem(
+                source_id=source.id,
+                source_name=source.name,
+                track=source.track,
+                level=str(params.get("default_level") or source.level),
+                title=title,
+                url=final_url,
+                summary=summary,
+                published_at=published_at,
+                status=default_status,
+                org=org,
+                attachments=dedupe_attachments(attachments),
+                tags=tags,
+                raw_payload={"feed": "rss"},
+                extra_text=clean_text(raw_summary),
+            )
+        )
+    return items
+
+
+@register_adapter("atom_rss")
+def fetch_atom_rss(
+    source: SourceConfig,
+    fetcher: Fetcher = http_fetch,
+    enrich_details: bool = False,
+) -> AdapterResult:
+    del enrich_details
+    params = source.params
+    timeout = int(params.get("timeout", 20))
+    headers = dict(params.get("headers") or {})
+    qp = params.get("query_params")
+    try:
+        resp = fetcher(source.url, method="GET", params=qp, headers=headers, timeout=timeout)
+    except HttpFetchError as exc:
+        return AdapterResult(
+            items=[],
+            http_status=exc.http_status,
+            latency_ms=exc.latency_ms,
+            error=str(exc),
+            fetched_count=0,
+        )
+
+    try:
+        items = parse_feed_xml(resp.text, source, params)
+    except ET.ParseError as exc:
+        return AdapterResult(
+            items=[],
+            http_status=resp.status_code,
+            latency_ms=resp.latency_ms,
+            error=f"Invalid RSS/Atom XML: {exc}",
+            fetched_count=0,
+        )
+
+    return AdapterResult(
+        items=items,
+        http_status=resp.status_code,
+        latency_ms=resp.latency_ms,
+        error=None,
+        fetched_count=len(items),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Adapter 4: github_releases (GitHub Releases Atom or REST JSON API)
+# ---------------------------------------------------------------------------
+
+
+def _extract_repo_from_url(url: str) -> str:
+    m = re.search(r"github\.com/(?:repos/)?([^/]+/[^/]+?)(?:/releases|\.atom|$)", url, re.IGNORECASE)
+    return m.group(1) if m else ""
+
+
+@register_adapter("github_releases")
+def fetch_github_releases(
+    source: SourceConfig,
+    fetcher: Fetcher = http_fetch,
+    enrich_details: bool = False,
+) -> AdapterResult:
+    del enrich_details
+    params = source.params
+    timeout = int(params.get("timeout", 20))
+    headers = dict(params.get("headers") or {})
+    max_items = int(params.get("max_items", 15))
+    default_status = str(params.get("default_status") or "版本发布")
+
+    targets: list[tuple[str, str]] = []
+    if isinstance(params.get("repos"), list) and params["repos"]:
+        for repo in params["repos"]:
+            repo_clean = str(repo).strip().strip("/")
+            if repo_clean:
+                targets.append((repo_clean, f"https://github.com/{repo_clean}/releases.atom"))
+    else:
+        targets.append((str(params.get("repo") or _extract_repo_from_url(source.url)), source.url))
+
+    total_latency = 0
+    last_http_status: int | None = None
+    items: list[RawItem] = []
+    errors: list[str] = []
+    success_calls = 0
+
+    title_prefix = str(params.get("title_prefix") or "").strip()
+    default_level = str(params.get("default_level") or source.level or "开源")
+    default_org = str(params.get("default_org") or "")
+
+    for repo_name, target_url in targets:
+        try:
+            resp = fetcher(target_url, method="GET", headers=headers, timeout=timeout)
+        except HttpFetchError as exc:
+            total_latency += exc.latency_ms
+            if exc.http_status is not None:
+                last_http_status = exc.http_status
+            errors.append(f"{repo_name or target_url}: {exc}")
+            continue
+
+        total_latency += resp.latency_ms
+        last_http_status = resp.status_code
+        success_calls += 1
+
+        prefix = title_prefix or repo_name
+        short_repo = repo_name.split("/")[-1] if repo_name else prefix
+        body = resp.text.lstrip()
+        if body.startswith("[") or body.startswith("{"):
+            # GitHub REST JSON API
+            try:
+                data = json.loads(body)
+            except json.JSONDecodeError as exc:
+                errors.append(f"Invalid GitHub JSON: {exc}")
+                continue
+            releases = data if isinstance(data, list) else [data]
+            for rel in releases[:max_items]:
+                if not isinstance(rel, dict):
+                    continue
+                tag_name = clean_text(rel.get("tag_name"))
+                raw_name = clean_text(rel.get("name")) or tag_name
+                if not raw_name:
+                    continue
+                if prefix and prefix.lower() not in raw_name.lower() and (
+                    not short_repo or short_repo.lower() not in raw_name.lower()
+                ):
+                    title = f"{prefix} {raw_name}"
+                else:
+                    title = raw_name
+                url = safe_url(rel.get("html_url"))
+                if not url:
+                    continue
+                pub = parse_date(rel.get("published_at") or rel.get("created_at"))
+                raw_body = clean_text(rel.get("body"))
+                summary = clean_text(raw_body, max_len=360)
+                attachments: list[dict[str, str]] = []
+                for asset in rel.get("assets") or []:
+                    if isinstance(asset, dict) and safe_url(asset.get("browser_download_url")):
+                        attachments.append(
+                            {
+                                "label": clean_text(asset.get("name") or "Release Asset"),
+                                "url": safe_url(asset.get("browser_download_url")),
+                            }
+                        )
+                tags = dedupe_str_list([t for t in [repo_name, title_prefix, tag_name] if t])
+                items.append(
+                    RawItem(
+                        source_id=source.id,
+                        source_name=source.name,
+                        track=source.track,
+                        level=default_level,
+                        title=title,
+                        url=url,
+                        summary=summary,
+                        published_at=pub,
+                        status=default_status,
+                        org=default_org or repo_name or source.name,
+                        attachments=dedupe_attachments(attachments[:5]),
+                        tags=tags,
+                        raw_payload={"repo": repo_name, "tag": tag_name},
+                        extra_text=raw_body,
+                    )
+                )
+        else:
+            # GitHub Releases Atom XML
+            try:
+                parsed = parse_feed_xml(body, source, {"max_items": max_items, "default_status": default_status})
+            except ET.ParseError as exc:
+                errors.append(f"Invalid GitHub Atom XML: {exc}")
+                continue
+            for item in parsed:
+                if prefix and prefix.lower() not in item.title.lower() and (
+                    not short_repo or short_repo.lower() not in item.title.lower()
+                ):
+                    item.title = f"{prefix} {item.title}"
+                item.level = default_level
+                item.status = item.status or default_status
+                item.org = default_org or repo_name or item.org
+                item.tags = dedupe_str_list([t for t in [repo_name, title_prefix] if t] + item.tags)
+                items.append(item)
+
+    if success_calls == 0 and errors:
+        return AdapterResult(
+            items=[],
+            http_status=last_http_status,
+            latency_ms=total_latency,
+            error="; ".join(errors[:3]),
+            fetched_count=0,
+        )
+
+    return AdapterResult(
+        items=items,
+        http_status=last_http_status,
+        latency_ms=total_latency,
+        error=None,
+        fetched_count=len(items),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Adapter 5: json_api (Generic configurable JSON endpoint)
+# ---------------------------------------------------------------------------
+
+
+@register_adapter("json_api")
+def fetch_json_api(
+    source: SourceConfig,
+    fetcher: Fetcher = http_fetch,
+    enrich_details: bool = False,
+) -> AdapterResult:
+    del enrich_details
+    params = source.params
+    method = str(params.get("method") or "GET").upper()
+    headers = dict(params.get("headers") or {})
+    headers.setdefault("Accept", "application/json, text/plain, */*")
+    timeout = int(params.get("timeout", 20))
+    max_items = int(params.get("max_items", 100))
+
+    # Support single call or multiple query dicts
+    requests_spec: list[dict[str, Any]] = []
+    if isinstance(params.get("queries"), list) and params["queries"]:
+        for q in params["queries"]:
+            if isinstance(q, dict):
+                requests_spec.append(q)
+    else:
+        requests_spec.append({})
+
+    total_latency = 0
+    last_http_status: int | None = None
+    items: list[RawItem] = []
+    seen_urls: set[str] = set()
+    errors: list[str] = []
+    success_calls = 0
+
+    for spec in requests_spec:
+        url = str(spec.get("url") or source.url)
+        req_method = str(spec.get("method") or method).upper()
+        qp = dict(params.get("query_params") or {})
+        if isinstance(spec.get("query_params"), dict):
+            qp.update(spec["query_params"])
+        req_headers = dict(headers)
+        if isinstance(spec.get("headers"), dict):
+            req_headers.update(spec["headers"])
+
+        body: bytes | None = None
+        json_body = spec.get("json_body", params.get("json_body"))
+        form_body = spec.get("form_body", params.get("form_body"))
+        if json_body is not None:
+            body = json.dumps(json_body, ensure_ascii=False).encode("utf-8")
+            req_headers.setdefault("Content-Type", "application/json; charset=UTF-8")
+        elif form_body is not None:
+            body = urllib.parse.urlencode(form_body).encode("utf-8")
+            req_headers.setdefault("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+
+        try:
+            resp = fetcher(
+                url,
+                method=req_method,
+                params=qp or None,
+                headers=req_headers,
+                body=body,
+                timeout=timeout,
+                encoding=params.get("encoding"),
+            )
+        except HttpFetchError as exc:
+            total_latency += exc.latency_ms
+            if exc.http_status is not None:
+                last_http_status = exc.http_status
+            errors.append(str(exc))
+            continue
+
+        total_latency += resp.latency_ms
+        last_http_status = resp.status_code
+        success_calls += 1
+
+        try:
+            payload = json.loads(resp.text)
+        except json.JSONDecodeError as exc:
+            errors.append(f"Invalid JSON: {exc}")
+            continue
+
+        records = _find_json_records(payload, spec.get("items_path") or params.get("items_path"))
+        merged_params = dict(params)
+        if isinstance(spec.get("field_map"), dict):
+            merged_params["field_map"] = {**dict(params.get("field_map") or {}), **spec["field_map"]}
+        if "url_template" in spec:
+            merged_params["url_template"] = spec["url_template"]
+
+        for rec in records:
+            mapped = _map_json_record(rec, source, merged_params)
+            if mapped and mapped.url not in seen_urls:
+                seen_urls.add(mapped.url)
+                items.append(mapped)
+                if len(items) >= max_items:
+                    break
+
+    if success_calls == 0 and errors:
+        return AdapterResult(
+            items=[],
+            http_status=last_http_status,
+            latency_ms=total_latency,
+            error="; ".join(errors[:3]),
+            fetched_count=0,
+        )
+
+    return AdapterResult(
+        items=items,
+        http_status=last_http_status,
+        latency_ms=total_latency,
+        error=None,
+        fetched_count=len(items),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Adapter 6: html_list (Container-aware HTML list parser with date extraction)
+# ---------------------------------------------------------------------------
+
+
+class _HtmlLinkRecord:
+    __slots__ = ("href", "text", "title_attr", "container_text")
+
+    def __init__(self, href: str, text: str, title_attr: str, container_text: str) -> None:
+        self.href = href
+        self.text = text
+        self.title_attr = title_attr
+        self.container_text = container_text
+
+
+class _HtmlListParser(HTMLParser):
+    """Extract links along with enclosing list item/row/sibling text for reliable date parsing."""
+
+    CONTAINER_TAGS = {"li", "tr", "article", "dd", "p"}
+    SKIP_TAGS = {"script", "style", "noscript"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.records: list[_HtmlLinkRecord] = []
+        self._skip_depth = 0
+        self._container_stack: list[dict[str, Any]] = []
+        self._in_anchor = False
+        self._anchor_href = ""
+        self._anchor_title = ""
+        self._anchor_buf: list[str] = []
+        self._last_uncontained: _HtmlLinkRecord | None = None
+        self._trailing_budget = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        if t in self.SKIP_TAGS:
+            self._skip_depth += 1
+            return
+        if self._skip_depth > 0:
+            return
+        attr_map = {k.lower(): (v or "") for k, v in attrs}
+        if t in self.CONTAINER_TAGS:
+            self._container_stack.append({"tag": t, "text": [], "links": []})
+        if t == "a":
+            self._last_uncontained = None
+            self._trailing_budget = 0
+            href = attr_map.get("href", "").strip()
+            if href and not href.lower().startswith(("javascript:", "mailto:", "tel:", "#")):
+                self._in_anchor = True
+                self._anchor_href = href
+                self._anchor_title = attr_map.get("title", "").strip()
+                self._anchor_buf = []
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth > 0:
+            return
+        if self._container_stack:
+            self._container_stack[-1]["text"].append(data)
+        if self._in_anchor:
+            self._anchor_buf.append(data)
+        elif self._last_uncontained is not None and self._trailing_budget > 0:
+            snippet = data[: self._trailing_budget]
+            self._last_uncontained.container_text += " " + snippet
+            self._trailing_budget -= len(snippet)
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t in self.SKIP_TAGS:
+            if self._skip_depth > 0:
+                self._skip_depth -= 1
+            return
+        if self._skip_depth > 0:
+            return
+        if t == "a" and self._in_anchor:
+            text = " ".join("".join(self._anchor_buf).split())
+            title_attr = " ".join(self._anchor_title.split())
+            if self._container_stack:
+                self._container_stack[-1]["links"].append((self._anchor_href, text, title_attr))
+            else:
+                rec = _HtmlLinkRecord(self._anchor_href, text, title_attr, text)
+                self.records.append(rec)
+                self._last_uncontained = rec
+                self._trailing_budget = 80
+            self._in_anchor = False
+            self._anchor_href = ""
+            self._anchor_title = ""
+            self._anchor_buf = []
+        if t in self.CONTAINER_TAGS and self._container_stack:
+            # Pop matching container (tolerates slightly malformed HTML)
+            for idx in range(len(self._container_stack) - 1, -1, -1):
+                if self._container_stack[idx]["tag"] == t:
+                    ctx = self._container_stack.pop(idx)
+                    block_text = " ".join("".join(ctx["text"]).split())
+                    for href, text, title_attr in ctx["links"]:
+                        self.records.append(_HtmlLinkRecord(href, text, title_attr, block_text))
+                    break
+
+    def flush(self) -> None:
+        while self._container_stack:
+            ctx = self._container_stack.pop()
+            block_text = " ".join("".join(ctx["text"]).split())
+            for href, text, title_attr in ctx["links"]:
+                self.records.append(_HtmlLinkRecord(href, text, title_attr, block_text))
+
+
+_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+
+
+def _choose_anchor_title(text: str, title_attr: str, *, prefer_title_attr: bool = False) -> str:
+    clean_visible = clean_text(text)
+    clean_attr = clean_text(title_attr)
+    if prefer_title_attr and clean_attr and len(clean_attr) >= 4:
+        return clean_attr
+    if not clean_visible:
+        return clean_attr
+    if not clean_attr:
+        return clean_visible
+    # Gov sites commonly truncate visible text with '...' and put full title in title=""
+    if (
+        clean_visible.endswith(("...", "…"))
+        or (len(clean_attr) > len(clean_visible) and clean_visible[:6] in clean_attr)
+    ):
+        return clean_attr
+    return clean_visible
+
+
+def _compile_patterns(value: Any) -> list[re.Pattern[str]]:
+    if not value:
+        return []
+    raw_list = [value] if isinstance(value, str) else list(value)
+    compiled: list[re.Pattern[str]] = []
+    for pat in raw_list:
+        if isinstance(pat, str) and pat.strip():
+            try:
+                compiled.append(re.compile(pat, re.IGNORECASE))
+            except re.error:
+                continue
+    return compiled
+
+
+@register_adapter("html_list")
+def fetch_html_list(
+    source: SourceConfig,
+    fetcher: Fetcher = http_fetch,
+    enrich_details: bool = False,
+) -> AdapterResult:
+    del enrich_details
+    params = source.params
+    timeout = int(params.get("timeout", 20))
+    headers = dict(params.get("headers") or {})
+    min_title_len = int(params.get("min_title_len", 6))
+    max_items = int(params.get("max_items", 100))
+    default_status = str(params.get("default_status") or "")
+    default_level = str(params.get("default_level") or source.level)
+    default_org = str(params.get("default_org") or source.name)
+    same_domain_only = bool(params.get("same_domain_only", False))
+    prefer_title_attr = bool(params.get("prefer_title_attr", False))
+    json_html_path = params.get("json_html_path")
+
+    allow_res = _compile_patterns(
+        params.get("link_include_regex")
+        or params.get("allow_url_regex")
+        or params.get("url_allow_patterns")
+    )
+    deny_res = _compile_patterns(
+        params.get("link_exclude_regex")
+        or params.get("deny_url_regex")
+        or params.get("url_deny_patterns")
+    )
+    date_re_str = params.get("date_regex")
+    date_re = re.compile(str(date_re_str)) if date_re_str else None
+    item_regex_str = params.get("item_regex")
+    embedded_json_regex_str = params.get("embedded_json_regex")
+
+    urls_to_fetch = [source.url]
+    extra_urls = params.get("extra_urls") or params.get("pages") or []
+    if isinstance(extra_urls, list):
+        for u in extra_urls:
+            if isinstance(u, str) and u.strip():
+                urls_to_fetch.append(u.strip())
+
+    source_host = urllib.parse.urlsplit(source.url).hostname or ""
+    total_latency = 0
+    last_http_status: int | None = None
+    items: list[RawItem] = []
+    seen_urls: set[str] = set()
+    errors: list[str] = []
+    success_calls = 0
+
+    for page_url in urls_to_fetch:
+        try:
+            resp = fetcher(
+                page_url,
+                method="GET",
+                params=params.get("query_params"),
+                headers=headers,
+                timeout=timeout,
+                encoding=params.get("encoding"),
+            )
+        except HttpFetchError as exc:
+            total_latency += exc.latency_ms
+            if exc.http_status is not None:
+                last_http_status = exc.http_status
+            errors.append(str(exc))
+            continue
+
+        total_latency += resp.latency_ms
+        last_http_status = resp.status_code
+        success_calls += 1
+        page_html = resp.text
+
+        # Unwrap JSON-embedded HTML fragment (e.g., MIIT/SAMR/SAC JPAAS "data.html")
+        if json_html_path:
+            try:
+                wrapper = json.loads(page_html)
+                extracted = _get_nested(wrapper, str(json_html_path))
+                if not isinstance(extracted, str):
+                    errors.append(f"Missing string at json_html_path={json_html_path}")
+                    continue
+                page_html = extracted
+            except json.JSONDecodeError as exc:
+                errors.append(f"Invalid JPAAS JSON response: {exc}")
+                continue
+
+        # Strip HTML comments to avoid duplicate/template links (e.g., Shanghai Gov)
+        page_html = _HTML_COMMENT_RE.sub("", page_html)
+        base_url = str(params.get("base_url") or resp.url or page_url)
+
+        # Optional Mode A: Embedded JSON inside <script>
+        if embedded_json_regex_str:
+            m = re.search(str(embedded_json_regex_str), page_html, re.DOTALL)
+            if m:
+                try:
+                    raw_json = m.group(1) if m.lastindex else m.group(0)
+                    payload = json.loads(raw_json)
+                    for rec in _find_json_records(payload, params.get("items_path")):
+                        mapped = _map_json_record(rec, source, params)
+                        if mapped and mapped.url not in seen_urls:
+                            seen_urls.add(mapped.url)
+                            items.append(mapped)
+                            if len(items) >= max_items:
+                                break
+                    continue
+                except (json.JSONDecodeError, IndexError):
+                    pass
+
+        # Optional Mode B: Custom named-group item_regex (for inline JS lists / special markup)
+        if item_regex_str:
+            for m in re.finditer(str(item_regex_str), page_html, re.DOTALL | re.IGNORECASE):
+                gd = m.groupdict()
+                raw_href = html.unescape((gd.get("url") or "").strip())
+                title = clean_text(gd.get("title"))
+                if not raw_href or len(title) < min_title_len:
+                    continue
+                abs_url = safe_url(urllib.parse.urljoin(base_url, raw_href))
+                if not abs_url or abs_url in seen_urls:
+                    continue
+                if allow_res and not any(r.search(abs_url) for r in allow_res):
+                    continue
+                if deny_res and any(r.search(abs_url) for r in deny_res):
+                    continue
+                pub_date = parse_date(gd.get("date")) or parse_date(abs_url)
+                summary = clean_text(gd.get("summary"), max_len=360)
+                seen_urls.add(abs_url)
+                items.append(
+                    RawItem(
+                        source_id=source.id,
+                        source_name=source.name,
+                        track=source.track,
+                        level=default_level,
+                        title=title,
+                        url=abs_url,
+                        summary=summary,
+                        published_at=pub_date,
+                        status=default_status,
+                        org=default_org,
+                        raw_payload={"matched_via": "item_regex"},
+                    )
+                )
+                if len(items) >= max_items:
+                    break
+            continue
+
+        # Standard Mode C: Container-aware HTMLParser extraction
+        parser = _HtmlListParser()
+        parser.feed(page_html)
+        parser.flush()
+
+        for rec in parser.records:
+            title = _choose_anchor_title(rec.text, rec.title_attr, prefer_title_attr=prefer_title_attr)
+            if len(title) < min_title_len:
+                continue
+            abs_url = safe_url(urllib.parse.urljoin(base_url, rec.href))
+            if not abs_url or abs_url in seen_urls:
+                continue
+            if same_domain_only and source_host:
+                cand_host = urllib.parse.urlsplit(abs_url).hostname or ""
+                if cand_host != source_host and not cand_host.endswith("." + source_host):
+                    continue
+            if allow_res and not any(r.search(abs_url) for r in allow_res):
+                continue
+            if deny_res and any(r.search(abs_url) for r in deny_res):
+                continue
+
+            pub_date: str | None = None
+            if date_re:
+                dm = date_re.search(rec.container_text) or date_re.search(abs_url)
+                if dm:
+                    pub_date = parse_date(dm.group(0))
+            if not pub_date:
+                pub_date = parse_date(rec.container_text) or parse_date(abs_url)
+
+            seen_urls.add(abs_url)
+            items.append(
+                RawItem(
+                    source_id=source.id,
+                    source_name=source.name,
+                    track=source.track,
+                    level=default_level,
+                    title=title,
+                    url=abs_url,
+                    summary="",
+                    published_at=pub_date,
+                    status=default_status,
+                    org=default_org,
+                    raw_payload={"container_text": rec.container_text[:300]},
+                )
+            )
+            if len(items) >= max_items:
+                break
+
+    if success_calls == 0 and errors:
+        return AdapterResult(
+            items=[],
+            http_status=last_http_status,
+            latency_ms=total_latency,
+            error="; ".join(errors[:3]),
+            fetched_count=0,
+        )
+
+    return AdapterResult(
+        items=items,
+        http_status=last_http_status,
+        latency_ms=total_latency,
+        error=None,
+        fetched_count=len(items),
+    )
+
+
+def fetch_source(
+    source: SourceConfig,
+    *,
+    fetcher: Fetcher | None = None,
+    enrich_details: bool = False,
+) -> AdapterResult:
+    """Dispatch source fetch to the registered adapter."""
+    adapter_fn = ADAPTER_REGISTRY.get(source.adapter)
+    if adapter_fn is None:
+        return AdapterResult(
+            items=[],
+            http_status=None,
+            latency_ms=0,
+            error=f"Unknown adapter: {source.adapter}",
+            fetched_count=0,
+        )
+    active_fetcher = fetcher if fetcher is not None else http_fetch
+    try:
+        return adapter_fn(source, active_fetcher, enrich_details)
+    except Exception as exc:  # pragma: no cover - defensive guard
+        return AdapterResult(
+            items=[],
+            http_status=None,
+            latency_ms=0,
+            error=f"Adapter exception ({source.adapter}): {exc}",
+            fetched_count=0,
+        )
