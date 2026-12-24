@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.0",
-  "updated_at": "2026-12-16",
+  "schema_version": "2.0",
+  "updated_at": "2026-12-24",
   "filtering": {
     "core_keywords": [
       "人形机器人",
@@ -9,17 +9,30 @@
       "灵巧手",
       "双足机器人",
       "足式机器人",
+      "四足机器人",
       "仿生机器人",
       "具身大模型",
       "具身操作",
       "物理人工智能",
+      "物理AI",
       "通用机器人",
       "人形机器人与具身智能",
+      "世界模型",
+      "触觉传感",
+      "六维力",
+      "行星滚柱丝杠",
+      "人工智能安全治理",
+      "智能体系统",
       "TC591/SC5",
       "TC28/WG41",
       "MIIT TC8",
+      "FG-EAI",
       "humanoid",
+      "humanoid robot",
+      "bipedal robot",
+      "quadruped robot",
       "embodied ai",
+      "embodied artificial intelligence",
       "embodied intelligence",
       "embodied agent",
       "vision-language-action",
@@ -36,6 +49,12 @@
       "whole-body control",
       "teleoperation",
       "physical ai",
+      "world model",
+      "robot foundation model",
+      "robot policy",
+      "robot policies",
+      "robot learning",
+      "visuomotor",
       "sim-to-real",
       "sim2real",
       "lerobot",
@@ -44,12 +63,66 @@
       "gr00t",
       "mujoco",
       "gemini robotics",
-      "nvidia cosmos"
+      "nvidia cosmos",
+      "ai office",
+      "ai act",
+      "宇树",
+      "宇树科技",
+      "智元",
+      "智元机器人",
+      "银河通用",
+      "优必选",
+      "傅利叶",
+      "傅利叶智能",
+      "北京人形",
+      "天工",
+      "天轶",
+      "慧思开物",
+      "逐际动力",
+      "众擎机器人",
+      "星海图",
+      "星动纪元",
+      "智平方",
+      "自变量机器人",
+      "千寻智能",
+      "乐聚机器人",
+      "魔法原子",
+      "Figure AI",
+      "Figure 02",
+      "Figure 03",
+      "1X Technologies",
+      "1X NEO",
+      "Agility Robotics",
+      "Digit humanoid",
+      "Digit robot",
+      "Digit 5",
+      "Unitree",
+      "AgiBot",
+      "Galbot",
+      "UBTECH",
+      "Fourier",
+      "X-Humanoid",
+      "LimX Dynamics",
+      "Physical Intelligence",
+      "Apptronik",
+      "Sanctuary AI",
+      "Skild AI",
+      "Boston Dynamics",
+      "Tesla Optimus",
+      "Optimus robot",
+      "Optimus humanoid",
+      "Neura Robotics",
+      "Agile Robots",
+      "Field AI",
+      "Dyna Robotics"
     ],
     "related_keywords": [
       "机器人",
+      "具身",
       "智能体",
       "人工智能",
+      "人工智能+",
+      "高质量数据集",
       "大模型",
       "多模态",
       "仿真测试",
@@ -58,8 +131,10 @@
       "人工智能标准化技术委员会",
       "机器人标准化技术委员会",
       "信息技术标准化技术委员会",
+      "网络安全标准化技术委员会",
       "robotics",
       "robot",
+      "robot safety",
       "ai standard",
       "ai standards",
       "ai risk",
@@ -68,8 +143,170 @@
       "ai testing",
       "artificial intelligence",
       "iso/tc 299",
-      "jtc 1/sc 42"
+      "jtc 1/sc 42",
+      "iso/iec"
     ],
+    "industry_tag_keywords": {
+      "融资": [
+        "融资",
+        "领投",
+        "跟投",
+        "天使轮",
+        "种子轮",
+        "A轮",
+        "B轮",
+        "C轮",
+        "D轮",
+        "E轮",
+        "F轮",
+        "Pre-A",
+        "亿元融资",
+        "估值",
+        "增资",
+        "注资",
+        "raises",
+        "raised",
+        "funding",
+        "series a",
+        "series b",
+        "series c",
+        "series d",
+        "series e",
+        "series f",
+        "seed round",
+        "valuation",
+        "venture round",
+        "fundraise",
+        "capital raise",
+        "backed by"
+      ],
+      "并购": [
+        "并购",
+        "收购",
+        "兼并",
+        "控股",
+        "战略入股",
+        "acquires",
+        "acquired",
+        "acquisition",
+        "merger",
+        "merges",
+        "buyout",
+        "takeover",
+        "business combination"
+      ],
+      "IPO": [
+        "IPO",
+        "上市",
+        "招股书",
+        "港交所",
+        "科创板",
+        "创业板",
+        "纳斯达克",
+        "挂牌",
+        "递表",
+        "第一股",
+        "publicly listed",
+        "nasdaq",
+        "nyse",
+        "s-1",
+        "spac",
+        "goes public",
+        "public company",
+        "registration statement"
+      ],
+      "量产": [
+        "量产",
+        "下线",
+        "产能",
+        "产线",
+        "工厂",
+        "出货",
+        "交付",
+        "千台",
+        "万台",
+        "中试",
+        "mass production",
+        "ramping production",
+        "factory",
+        "manufacturing",
+        "shipments",
+        "volume production",
+        "production line",
+        "assembly"
+      ],
+      "商业化": [
+        "商业化",
+        "商用",
+        "落地",
+        "订单",
+        "中标",
+        "采购",
+        "签约",
+        "部署",
+        "实景实训",
+        "复购",
+        "合同",
+        "战略合作",
+        "commercial",
+        "deployment",
+        "deployed",
+        "contract",
+        "partnership",
+        "pilot",
+        "customer",
+        "fleet",
+        "real-world",
+        "orders"
+      ],
+      "供应链": [
+        "供应链",
+        "零部件",
+        "减速器",
+        "减速机",
+        "丝杠",
+        "行星滚柱丝杠",
+        "空心杯",
+        "关节模组",
+        "执行器",
+        "灵巧手",
+        "传感器",
+        "六维力",
+        "激光雷达",
+        "电池",
+        "芯片",
+        "算力",
+        "supply chain",
+        "actuator",
+        "sensor",
+        "lidar",
+        "semiconductor",
+        "component",
+        "hardware",
+        "datacenter",
+        "foundry"
+      ],
+      "新品发布": [
+        "新品",
+        "发布",
+        "推出",
+        "上新",
+        "开源",
+        "首发",
+        "新一代",
+        "重磅",
+        "launches",
+        "launched",
+        "unveils",
+        "introduces",
+        "introducing",
+        "announces",
+        "next-generation",
+        "release",
+        "open-source",
+        "open source"
+      ]
+    },
     "stage_keywords": {
       "拟立项": [
         "拟立项",
@@ -89,6 +326,7 @@
         "报批稿",
         "seeks public comment",
         "public comment",
+        "consultation",
         "draft"
       ],
       "正在审批": [
@@ -128,6 +366,7 @@
       "cnis\\.ac\\.cn",
       "beian\\.miit\\.gov\\.cn",
       "beian\\.gov\\.cn",
+      "beian\\.mps\\.gov\\.cn",
       "12377\\.cn",
       "gov\\.cn/yaowen/",
       "^javascript:",
@@ -139,7 +378,14 @@
       "政府网站工作年度报表",
       "京公网安备|公网安备|ICP备",
       "^Video Friday:",
-      "^\\s*$"
+      "^\\s*$",
+      "跳舞|街舞|扭秧歌|转手绢|翻跟头",
+      "整活|春晚|舞台表演|达人秀|脱口秀",
+      "网红|甲亢哥|恶搞|吐槽|搞笑|爆笑|花絮|名场面",
+      "视频合集|盘点视频|趣味视频",
+      "Happy holidays|viral video|prank|gossip|funny robot|cute robot|hilarious|dancing robot|robot dance|backflip video",
+      "TechCrunch Founder Summit|TechCrunch Disrupt.*Ticket|Skip the small talk",
+      "^WEBINAR\\b|\\bWebinar:\\b|Sponsored Post|Negligent Parties|Injury Lawyer|Personal Injury"
     ]
   },
   "sources": [
@@ -293,6 +539,49 @@
       },
       "cadence": "daily",
       "notes": "全国机器人标委会（含人形机器人分委会 SC5）归口最新国标计划；因 cmif.org.cn 与 cria.mei.net.cn 均返回 502，直接通过 SAMR 官方接口按 std_p16=TC591 权威抓取"
+    },
+    {
+      "id": "tc260-news",
+      "name": "全国网安标委（SAC/TC260）动态与通知公告",
+      "track": "committee",
+      "level": "标委会",
+      "adapter": "html_list",
+      "url": "https://www.tc260.org.cn/tc260/tzgg/list.shtml",
+      "homepage": "https://www.tc260.org.cn/tc260/tzgg/list.shtml",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "extra_urls": [
+          "https://www.tc260.org.cn/tc260/xwdt1/list.shtml"
+        ],
+        "base_url": "https://www.tc260.org.cn",
+        "item_regex": "<div\\s+class=\"item\">\\s*<a\\s+href=\"(?P<url>/tc260/(?:tzgg|xwdt1)/\\d{6}/[a-f0-9]+\\.shtml)\"[^>]*title=['\"](?P<title>[^'\"]+)['\"][^>]*>.*?</a>\\s*<span\\s+class=\"date\">\\s*(?P<date>\\d{4}-\\d{2}-\\d{2})\\s*</span>",
+        "default_level": "标委会",
+        "default_org": "全国网络安全标准化技术委员会（SAC/TC260）"
+      },
+      "cadence": "daily",
+      "notes": "原 /front/postList.html 已重定向至首页；改用官方静态栏目 /tc260/tzgg/list.shtml（通知公告）与 /tc260/xwdt1/list.shtml（新闻动态），覆盖《人工智能安全治理框架3.0》及智能体/AI安全实践指南"
+    },
+    {
+      "id": "itu-fgeai-deliverables",
+      "name": "ITU-T 具身智能焦点组（FG-EAI）批准交付件",
+      "track": "committee",
+      "level": "国际",
+      "adapter": "html_list",
+      "url": "https://www.itu.int/en/ITU-T/focusgroups/eai/Pages/deliverables.aspx",
+      "homepage": "https://www.itu.int/en/ITU-T/focusgroups/eai/Pages/default.aspx",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://www.itu.int",
+        "item_regex": "<td[^>]*>[^<]*(?P<title>FG-EAI-D[^<]+?(?:<br\\s*/?>\\s*)?</td>\\s*<td[^>]*>.*?)</td>\\s*<td[^>]*>\\s*<a\\s+href=\"(?P<url>https?(?:&#58;|:)//handle\\.itu\\.int/[^\"]+)\"[^>]*>.*?</td>\\s*<td[^>]*>(?P<date>.*?)</td>",
+        "default_relevance": "core",
+        "default_level": "国际",
+        "default_status": "现行",
+        "default_org": "ITU-T FG-EAI"
+      },
+      "cadence": "weekly",
+      "notes": "ITU-T 具身智能焦点组（FG-EAI）官方批准交付件列表（直接从 default.aspx 链接进入 deliverables.aspx，提取 FG-EAI-D2.1/D2.2 等具身标准 PDF handle 与 DD Month YYYY 批准日期）"
     },
     {
       "id": "ieee-ras-news",
@@ -534,9 +823,7 @@
         },
         "json_html_path": "data.html",
         "base_url": "https://www.sac.gov.cn",
-        "link_include_regex": "/art/\\d{4}/art_[a-f0-9]+\\.html",
-        "prefer_title_attr": true,
-        "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "item_regex": "<div\\s+class=\"ll\">\\s*<a\\s+href=\"(?P<url>/xw/zqyj/art/\\d{4}/art_[a-f0-9]+\\.html)\"[^>]*title=\"(?P<title>[^\"]+)\"[^>]*>.*?</a>\\s*</div>\\s*<div\\s+class=\"lr\">\\s*(?P<date>\\d{4}-\\d{2}-\\d{2})\\s*</div>",
         "default_level": "国标",
         "default_org": "国家标准化管理委员会（SAC）"
       },
@@ -563,6 +850,41 @@
       },
       "cadence": "daily",
       "notes": "TC28 公开征求意见稿与参编征集列表，覆盖人工智能大模型与具身智能国标草案"
+    },
+    {
+      "id": "tc260-zqyj",
+      "name": "全国网安标委（SAC/TC260）标准征求意见",
+      "track": "standard",
+      "level": "国标",
+      "adapter": "json_api",
+      "url": "https://www.tc260.org.cn/tc260-webapp/api/projectOpinion/list",
+      "homepage": "https://www.tc260.org.cn/tc260/bzzqyj/yjzj_list.shtml",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "query_params": {
+          "pageNum": 1,
+          "pageSize": 40
+        },
+        "headers": {
+          "Referer": "https://www.tc260.org.cn/tc260/bzzqyj/yjzj_list.shtml"
+        },
+        "items_path": "data.rows",
+        "max_items": 40,
+        "default_level": "国标",
+        "default_status": "征求意见",
+        "default_org": "全国网络安全标准化技术委员会（SAC/TC260）",
+        "field_map": {
+          "id": "projectId",
+          "title": "title",
+          "url_template": "https://www.tc260.org.cn/tc260/bzzqyj/bzkdetail.shtml?id={id}&type=gjbzjh",
+          "published_at": "createTime",
+          "org": "dept",
+          "summary": "remark"
+        }
+      },
+      "cadence": "daily",
+      "notes": "原 /front/bzzqyjList.html 已重定向；从官方新页 /tc260/bzzqyj/yjzj_list.shtml 逆向验证真实 REST JSON 接口 /tc260-webapp/api/projectOpinion/list，覆盖大模型安全网关、稳健性测评、AI语料库安全等国标与技术文件征求意见"
     },
     {
       "id": "iso-tc299-standards",
@@ -764,6 +1086,27 @@
       "notes": "国务院政策文件库官方纯 JSON 数据源，零 WAF 拦截，稳定覆盖“人工智能+”等国家顶层政策"
     },
     {
+      "id": "nda-policy",
+      "name": "国家数据局 · 政策发布",
+      "track": "policy",
+      "level": "部委",
+      "adapter": "html_list",
+      "url": "https://www.nda.gov.cn/sjj/zwgk/zcfb/list/index_pc_1.html",
+      "homepage": "https://www.nda.gov.cn/sjj/zwgk/zcfb/list/index_pc_1.html",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "base_url": "https://www.nda.gov.cn",
+        "link_include_regex": "/sjj/zwgk/zcfb/\\d{4}/\\d+_pc\\.html",
+        "prefer_title_attr": true,
+        "date_regex": "(\\d{4}\\.\\d{2}\\.\\d{2})",
+        "default_level": "部委",
+        "default_org": "国家数据局"
+      },
+      "cadence": "daily",
+      "notes": "替代海外 GitHub Actions 不可达的 guangdong-gdii-policy；与 gov.cn 共用全球可达 CDN（211.100.18.215/218），重点覆盖《“人工智能+制造”专项行动实施意见》与行业高质量数据集建设政策"
+    },
+    {
       "id": "beijing-jxj-policy",
       "name": "北京市经信局 · 政策文件",
       "track": "policy",
@@ -807,13 +1150,13 @@
     },
     {
       "id": "guangdong-gdii-policy",
-      "name": "广东省工信厅 · 通知公告",
+      "name": "广东省工信厅 · 通知公告（海外 CI 不可达，已停用）",
       "track": "policy",
       "level": "地方",
       "adapter": "html_list",
       "url": "https://gdii.gd.gov.cn/zwgk/tzgg1011/index.html",
       "homepage": "https://gdii.gd.gov.cn/zwgk/tzgg1011/index.html",
-      "enabled": true,
+      "enabled": false,
       "require_domain_match": true,
       "params": {
         "base_url": "https://gdii.gd.gov.cn",
@@ -824,7 +1167,7 @@
         "default_org": "广东省工业和信息化厅"
       },
       "cadence": "daily",
-      "notes": "粤港澳大湾区机器人与人工智能产业政策发布源（替代存在 SSL/521 故障的深圳局站点）"
+      "notes": "已于 2026-12-24 停用（Issue #1）：本地国内网络 HTTP 200，但广东政务云 103.116.93.0/24 自 2026-12-19 起从 GitHub Actions 海外 Runner 连续 15 次报 Errno 101 Network is unreachable（同网段 www.gd.gov.cn 同理）；已由全球可达的 nda-policy 与 eu-digital-strategy 替代补充"
     },
     {
       "id": "nist-news",
@@ -843,6 +1186,401 @@
       },
       "cadence": "daily",
       "notes": "美国国家标准与技术研究院官方 RSS，跟踪 AI 风险管理框架（AI RMF）与机器人评测基准政策"
+    },
+    {
+      "id": "eu-digital-strategy",
+      "name": "欧盟数字战略 / EU AI Office 官方动态",
+      "track": "policy",
+      "level": "国际",
+      "adapter": "atom_rss",
+      "url": "https://digital-strategy.ec.europa.eu/en/rss.xml",
+      "homepage": "https://digital-strategy.ec.europa.eu/en",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 20,
+        "min_relevance": "core",
+        "default_level": "国际",
+        "default_org": "European Commission / EU AI Office"
+      },
+      "cadence": "daily",
+      "notes": "欧盟委员会数字战略与 AI Office 官方 RSS，以 core 阈值聚焦 EU AI Act 监管细则、禁止实践指南与具身/机器人治理政策"
+    },
+    {
+      "id": "import-ai",
+      "name": "Import AI · 全球 AI 政策与前沿趋势周报",
+      "track": "policy",
+      "level": "Newsletter",
+      "adapter": "atom_rss",
+      "url": "https://importai.substack.com/feed",
+      "homepage": "https://importai.substack.com/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 20,
+        "min_relevance": "core",
+        "default_level": "Newsletter",
+        "default_org": "Import AI (Jack Clark)"
+      },
+      "cadence": "weekly",
+      "notes": "Jack Clark 主笔的硬核 AI 政策与前沿研究周报，设 min_relevance=core 精准触发具身/世界模型/AI治理核心议题"
+    },
+    {
+      "id": "a3-robotics-news",
+      "name": "A3 自动化推进协会 · 机器人产业与标准动态",
+      "track": "industry",
+      "level": "协会",
+      "adapter": "html_list",
+      "url": "https://www.automate.org/robotics/news",
+      "homepage": "https://www.automate.org/robotics/news",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "base_url": "https://www.automate.org",
+        "item_regex": "<h3><a\\s+href=\"(?P<url>https://www\\.automate\\.org/robotics/news/[^\"]+)\"[^>]*>(?P<title>.*?)</a></h3>\\s*<p\\s+class=\"memberCompanyName\">\\s*(?P<date>\\d{1,2}/\\d{1,2}/20\\d{2})[^<]*</p>\\s*(?:<p\\s+class=\"articleCopy\">(?P<summary>.*?)</p>)?",
+        "max_items": 25,
+        "default_level": "协会",
+        "default_org": "A3 (Association for Advancing Automation)"
+      },
+      "cadence": "daily",
+      "notes": "北美核心机器人与自动化行业协会（主导 ANSI/A3 R15.06 等机器人安全标准），覆盖融资周报、北美订单统计、ISO 安全标准与人形/物理AI动态；日期为美式 MM/DD/YYYY"
+    },
+    {
+      "id": "ifr-press-releases",
+      "name": "IFR 国际机器人联合会 · 官方新闻与全球统计",
+      "track": "industry",
+      "level": "协会",
+      "adapter": "html_list",
+      "url": "https://ifr.org/ifr-press-releases/",
+      "homepage": "https://ifr.org/ifr-press-releases/",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://ifr.org",
+        "item_regex": "<li>\\s*<i>\\s*(?P<date>(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?\\s+\\d{1,2},?\\s+20\\d{2})[^<]*</i>\\s*<br\\s*/?>\\s*<a\\s+href=\"(?P<url>/ifr-press-releases/news/[^\"]+)\"[^>]*>\\s*<h3[^>]*>(?P<title>.*?)</h3>\\s*</a>(?P<summary>.*?)</li>",
+        "default_relevance": "core",
+        "default_level": "协会",
+        "default_org": "International Federation of Robotics (IFR)"
+      },
+      "cadence": "weekly",
+      "notes": "国际机器人联合会官方新闻稿与 World Robotics 全球装机/密度统计（精准解析底部带英文月份日期的 li 列表，跳过顶部无日期滚动条）"
+    },
+    {
+      "id": "oem-figure-ai",
+      "name": "Figure AI · 官方新闻室",
+      "track": "industry",
+      "level": "本体企业",
+      "adapter": "html_list",
+      "url": "https://www.figure.ai/news",
+      "homepage": "https://www.figure.ai/news",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://www.figure.ai",
+        "embedded_json_regex": "<script[^>]+id=[\"']__NEXT_DATA__[\"'][^>]*>(.*?)</script>",
+        "items_path": "props.pageProps.page.sectionsCollection.items.0.articlePageCollection.items",
+        "max_items": 25,
+        "default_relevance": "core",
+        "default_level": "本体企业",
+        "default_org": "Figure AI",
+        "field_map": {
+          "id": "slug",
+          "title": "articleTitle",
+          "url": "externalArticleUrl",
+          "url_template": "https://www.figure.ai/news/{id}",
+          "published_at": "publicationDate"
+        }
+      },
+      "cadence": "daily",
+      "notes": "通过 Next.js __NEXT_DATA__ 直接结构化提取全部 25 篇官方新闻（含 Helix、Figure 03、BMW 量产部署与融资公告），标题纯净无日期前缀，ISO 精确发布日期"
+    },
+    {
+      "id": "oem-1x-tech",
+      "name": "1X Technologies · 官方 Discover",
+      "track": "industry",
+      "level": "本体企业",
+      "adapter": "html_list",
+      "url": "https://www.1x.tech/discover",
+      "homepage": "https://www.1x.tech/discover",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://www.1x.tech",
+        "embedded_json_regex": "<script[^>]+id=[\"']__NEXT_DATA__[\"'][^>]*>(.*?)</script>",
+        "items_path": "props.pageProps.discoverHomePage.latestPosts",
+        "max_items": 20,
+        "default_relevance": "core",
+        "default_level": "本体企业",
+        "default_org": "1X Technologies",
+        "field_map": {
+          "id": "slug.current",
+          "title": "title",
+          "url_template": "https://www.1x.tech/discover/{id}",
+          "published_at": "date",
+          "summary": "excerpt"
+        }
+      },
+      "cadence": "daily",
+      "notes": "通过 Next.js __NEXT_DATA__ 结构化提取 NEO 灵巧手、1X World Model Lab、工厂建设与核心人事任命，含 ISO 日期与官方摘要"
+    },
+    {
+      "id": "oem-agility-robotics",
+      "name": "Agility Robotics · 官方新闻稿",
+      "track": "industry",
+      "level": "本体企业",
+      "adapter": "html_list",
+      "url": "https://www.agilityrobotics.com/press-releases",
+      "homepage": "https://www.agilityrobotics.com/news",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://www.agilityrobotics.com",
+        "item_regex": "<a[^>]+href=\"(?P<url>/content/[^\"]+)\"[^>]*class=\"blog-tile[^\"]*\"[^>]*>.*?<h3[^>]*class=\"blog-tease-title\"[^>]*>(?P<title>.*?)</h3>.*?(?P<date>(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+\\d{1,2},?\\s+20\\d{2})\\s*</p>",
+        "max_items": 20,
+        "default_relevance": "core",
+        "default_level": "本体企业",
+        "default_org": "Agility Robotics"
+      },
+      "cadence": "daily",
+      "notes": "/news 301 跳转至 /press-releases；直接解析 Webflow 卡片，覆盖 Digit 5、纳斯达克上市（AGLT）与商业部署新闻稿；日期为英文月份 Month DD, YYYY"
+    },
+    {
+      "id": "oem-unitree",
+      "name": "宇树科技 Unitree · 官方新闻中心",
+      "track": "industry",
+      "level": "本体企业",
+      "adapter": "html_list",
+      "url": "https://www.unitree.com/cn/news/",
+      "homepage": "https://www.unitree.com/cn/news/",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://www.unitree.com",
+        "item_regex": "<a\\s+href=\"(?P<url>/cn/news/\\d+)\"[^>]*>.*?<p\\s+class=\"title\"[^>]*>(?P<title>.*?)</p>.*?<p\\s+class=\"date\"[^>]*>(?P<date>\\d{4}-\\d{2}-\\d{2})</p>",
+        "max_items": 25,
+        "default_relevance": "core",
+        "default_level": "本体企业",
+        "default_org": "宇树科技 Unitree"
+      },
+      "cadence": "daily",
+      "notes": "Nuxt SSR 官方新闻列表，精准分离标题与 YYYY-MM-DD 日期，配合全局反水文规则自动过滤春晚/达人秀等娱乐报道"
+    },
+    {
+      "id": "oem-agibot",
+      "name": "智元机器人 AgiBot · 官方新闻室",
+      "track": "industry",
+      "level": "本体企业",
+      "adapter": "html_list",
+      "url": "https://www.agibot.com/news",
+      "homepage": "https://www.agibot.com/news",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://www.agibot.com",
+        "item_regex": "<a\\s+class=\"news-list__(?:featured|card)\"\\s+href=\"(?P<url>/news/[^\"]+)\"[^>]*>.*?<h3\\s+class=\"news-list__(?:featured-)?title\"[^>]*>(?P<title>.*?)</h3>.*?<(?:time|div)\\s+class=\"news-list__meta[^\"]*\"[^>]*>(?P<date>\\d{4}-\\d{2}-\\d{2})</(?:time|div)>",
+        "max_items": 20,
+        "default_relevance": "core",
+        "default_level": "本体企业",
+        "default_org": "智元机器人 AgiBot"
+      },
+      "cadence": "daily",
+      "notes": "官方 SSR 新闻室（兼容置顶 featured 与列表 card），覆盖智元出货量排名、海外合作与商业落地试运行"
+    },
+    {
+      "id": "oem-xhumanoid",
+      "name": "北京人形机器人创新中心（X-Humanoid）· 官方资讯",
+      "track": "industry",
+      "level": "本体企业",
+      "adapter": "html_list",
+      "url": "https://www.x-humanoid.com/news",
+      "homepage": "https://www.x-humanoid.com/news",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://www.x-humanoid.com",
+        "item_regex": "<a\\s+href=\"(?P<url>/(?:gongsixinwen|chanpinjishu|shengtaidongtai|hangyedongtai|meitibaodao)/\\d+)\"[^>]*title=\"(?P<title>[^\"]+)\"[^>]*>\\s*<time[^>]*>.*?(?P<date>\\d{4}\\.\\d{2}\\.\\d{2})\\s*</time>",
+        "max_items": 25,
+        "default_relevance": "core",
+        "default_level": "本体企业",
+        "default_org": "北京人形机器人创新中心（X-Humanoid）"
+      },
+      "cadence": "daily",
+      "notes": "国地共建具身智能机器人创新中心官方动态，覆盖天工/天轶本体发布、「慧思开物」基础模型评测与生态扶持计划；自动过滤甲亢哥等花边内容"
+    },
+    {
+      "id": "oem-galbot",
+      "name": "银河通用 Galbot · 官方动态",
+      "track": "industry",
+      "level": "本体企业",
+      "adapter": "html_list",
+      "url": "https://www.galbot.com/news/",
+      "homepage": "https://www.galbot.com/news/",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://www.galbot.com",
+        "item_regex": "<a\\s+class=\"news-card\"\\s+href=\"(?P<url>https?://[^\"]+)\"[^>]*>.*?<h3\\s+class=\"card-h\"[^>]*>(?P<title>.*?)</h3>.*?<span\\s+class=\"date\">(?P<date>\\d{4}年\\d{1,2}月\\d{1,2}日)</span>",
+        "max_items": 20,
+        "default_relevance": "core",
+        "default_level": "本体企业",
+        "default_org": "银河通用 Galbot"
+      },
+      "cadence": "daily",
+      "notes": "注意尾斜杠 /news/ 保持 HTTPS 不降级跳转；提取官方微信新闻卡片及中文年月日发布日期，覆盖灵巧操作、CES 获奖与央国企战略合作"
+    },
+    {
+      "id": "techcrunch-robotics",
+      "name": "TechCrunch · Robotics 产业与融资频道",
+      "track": "industry",
+      "level": "媒体",
+      "adapter": "atom_rss",
+      "url": "https://techcrunch.com/category/robotics/feed/",
+      "homepage": "https://techcrunch.com/category/robotics/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 25,
+        "default_level": "媒体",
+        "default_org": "TechCrunch Robotics"
+      },
+      "cadence": "daily",
+      "notes": "全球机器人创业融资、IPO 与 Physical AI 商业化核心一手媒体源，配合反水文规则剔除 Founder Summit 活动广告"
+    },
+    {
+      "id": "techcrunch-venture",
+      "name": "TechCrunch · Venture 投融资频道（具身精选）",
+      "track": "industry",
+      "level": "媒体",
+      "adapter": "atom_rss",
+      "url": "https://techcrunch.com/category/venture/feed/",
+      "homepage": "https://techcrunch.com/category/venture/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 25,
+        "min_relevance": "core",
+        "default_level": "媒体",
+        "default_org": "TechCrunch Venture"
+      },
+      "cadence": "daily",
+      "notes": "仅保留匹配具身/人形/物理AI/头部本体企业 core_keywords 的硅谷投融资重磅交易报道"
+    },
+    {
+      "id": "crunchbase-news",
+      "name": "Crunchbase News · 全球创投数据与交易（具身精选）",
+      "track": "industry",
+      "level": "媒体",
+      "adapter": "atom_rss",
+      "url": "https://news.crunchbase.com/feed/",
+      "homepage": "https://news.crunchbase.com/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 20,
+        "min_relevance": "core",
+        "default_level": "媒体",
+        "default_org": "Crunchbase News"
+      },
+      "cadence": "daily",
+      "notes": "全球风险投资与并购统计权威源，设 min_relevance=core 仅捕获具身智能、人形机器人与物理 AI 融资趋势"
+    },
+    {
+      "id": "qbitai-rss",
+      "name": "量子位 QbitAI（具身与人形精选）",
+      "track": "industry",
+      "level": "媒体",
+      "adapter": "atom_rss",
+      "url": "https://www.qbitai.com/feed",
+      "homepage": "https://www.qbitai.com/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 20,
+        "min_relevance": "core",
+        "default_level": "媒体",
+        "default_org": "量子位"
+      },
+      "cadence": "daily",
+      "notes": "国内一线 AI 产业与科研媒体 RSS，设 min_relevance=core 聚焦物理 AI 基础设施、具身模型与本体企业融资动态"
+    },
+    {
+      "id": "tmtpost-rss",
+      "name": "钛媒体 TMTPost（具身与产业资本精选）",
+      "track": "industry",
+      "level": "媒体",
+      "adapter": "atom_rss",
+      "url": "https://www.tmtpost.com/rss.xml",
+      "homepage": "https://www.tmtpost.com/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 25,
+        "min_relevance": "core",
+        "default_level": "媒体",
+        "default_org": "钛媒体"
+      },
+      "cadence": "daily",
+      "notes": "国内硬科技与资本深度报道源，设 min_relevance=core 精准追踪宇树/智元/具身智能供应链与商业化拐点"
+    },
+    {
+      "id": "robot-china-news",
+      "name": "中国机器人网 / 机器人大讲堂 · 行业资讯",
+      "track": "industry",
+      "level": "媒体",
+      "adapter": "html_list",
+      "url": "https://www.robot-china.com/news/list-937.html",
+      "homepage": "https://www.robot-china.com/news/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "base_url": "https://www.robot-china.com",
+        "link_include_regex": "/news/202[5-9]\\d{2}/\\d{2}/\\d+\\.html",
+        "prefer_title_attr": true,
+        "min_relevance": "core",
+        "max_items": 40,
+        "default_level": "媒体",
+        "default_org": "中国机器人网"
+      },
+      "cadence": "daily",
+      "notes": "采用按时间倒序的行业资讯栏目 /news/list-937.html（避开 /news/ 首页 2020-2023 历史侧边栏），正则限定 2025+ 年份并设 min_relevance=core；URL 含 /YYYYMM/DD/ 日期路径"
+    },
+    {
+      "id": "robotics-automation-news",
+      "name": "Robotics & Automation News（具身精选）",
+      "track": "industry",
+      "level": "媒体",
+      "adapter": "atom_rss",
+      "url": "https://roboticsandautomationnews.com/feed/",
+      "homepage": "https://roboticsandautomationnews.com/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 25,
+        "min_relevance": "core",
+        "default_level": "媒体",
+        "default_org": "Robotics & Automation News"
+      },
+      "cadence": "daily",
+      "notes": "全球工业与人形机器人供应链资讯源，设 min_relevance=core 且由反水文规则剔除律师/赞助软文"
+    },
+    {
+      "id": "semianalysis",
+      "name": "SemiAnalysis · 算力芯片与硬科技供应链深度研报",
+      "track": "industry",
+      "level": "研报",
+      "adapter": "atom_rss",
+      "url": "https://newsletter.semianalysis.com/feed",
+      "homepage": "https://www.semianalysis.com/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 20,
+        "min_relevance": "core",
+        "default_level": "研报",
+        "default_org": "SemiAnalysis"
+      },
+      "cadence": "daily",
+      "notes": "实测 www.semianalysis.com/feed 已停更于 2025-09，改用官方实时更新的 Substack Feed newsletter.semianalysis.com/feed（最新 2026-12），设 min_relevance=core 仅触发物理AI/人形/机器人芯片供应链深度报告"
     },
     {
       "id": "arxiv-embodied-humanoid",
@@ -864,6 +1602,47 @@
       },
       "cadence": "6h",
       "notes": "arXiv 官方 Atom API，按提交日期倒序精准检索人形机器人、具身智能、VLA 与灵巧操作前沿论文"
+    },
+    {
+      "id": "hf-daily-papers",
+      "name": "Hugging Face Daily Papers · 具身与世界模型精选论文",
+      "track": "tech",
+      "level": "论文",
+      "adapter": "json_api",
+      "url": "https://huggingface.co/api/daily_papers",
+      "homepage": "https://huggingface.co/papers",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "items_path": "",
+        "max_items": 50,
+        "min_relevance": "core",
+        "default_level": "论文",
+        "default_status": "预印本",
+        "default_org": "Hugging Face Daily Papers",
+        "field_map": {
+          "id": "paper.id",
+          "title": [
+            "paper.title",
+            "title"
+          ],
+          "url_template": "https://huggingface.co/papers/{id}",
+          "published_at": [
+            "paper.publishedAt",
+            "publishedAt"
+          ],
+          "summary": [
+            "paper.summary",
+            "summary"
+          ],
+          "org": [
+            "paper.authors.0.name",
+            "submittedBy.fullname"
+          ]
+        }
+      },
+      "cadence": "6h",
+      "notes": "Hugging Face 官方每日社区高赞论文 JSON API（嵌套字段 paper.id / paper.title / paper.summary / paper.publishedAt），设 min_relevance=core 精准筛选 VLA、世界模型与机器人策略论文"
     },
     {
       "id": "gh-huggingface-lerobot",
@@ -966,6 +1745,101 @@
       "notes": "NVIDIA 开源人形机器人基础大模型 GR00T 官方 Release Atom 源"
     },
     {
+      "id": "weekly-robotics",
+      "name": "Weekly Robotics · 全球硬核机器人工程周报",
+      "track": "tech",
+      "level": "Newsletter",
+      "adapter": "atom_rss",
+      "url": "https://www.weeklyrobotics.com/atom.xml",
+      "homepage": "https://www.weeklyrobotics.com/",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 12,
+        "default_relevance": "core",
+        "default_level": "Newsletter",
+        "default_org": "Weekly Robotics"
+      },
+      "cadence": "weekly",
+      "notes": "feed.xml 301 重定向至 atom.xml；高质量纯工程机器人周刊，每周汇总开源硬件、仿真框架与人形/灵巧操作进展"
+    },
+    {
+      "id": "interconnects-ai",
+      "name": "Interconnects · 大模型与后训练技术周报（具身精选）",
+      "track": "tech",
+      "level": "Newsletter",
+      "adapter": "atom_rss",
+      "url": "https://www.interconnects.ai/feed",
+      "homepage": "https://www.interconnects.ai/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 20,
+        "min_relevance": "core",
+        "default_level": "Newsletter",
+        "default_org": "Interconnects (Nathan Lambert)"
+      },
+      "cadence": "weekly",
+      "notes": "Nathan Lambert 主笔的深度 AI 模型与 RL 后训练分析，设 min_relevance=core 精准捕获机器人 RL、世界模型与开源模型关键突破"
+    },
+    {
+      "id": "mit-tech-review",
+      "name": "MIT Technology Review（具身与人形精选）",
+      "track": "tech",
+      "level": "媒体",
+      "adapter": "atom_rss",
+      "url": "https://www.technologyreview.com/feed/",
+      "homepage": "https://www.technologyreview.com/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 20,
+        "min_relevance": "core",
+        "default_level": "媒体",
+        "default_org": "MIT Technology Review"
+      },
+      "cadence": "daily",
+      "notes": "麻省理工科技评论官方 RSS，设 min_relevance=core 仅保留具身智能、人形机器人与物理 AI 深度特稿"
+    },
+    {
+      "id": "ros-discourse",
+      "name": "ROS Discourse · Projects & Announcements（具身精选）",
+      "track": "tech",
+      "level": "社区",
+      "adapter": "atom_rss",
+      "url": "https://discourse.openrobotics.org/c/projects/10.rss",
+      "homepage": "https://discourse.openrobotics.org/c/projects/10",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 25,
+        "min_relevance": "core",
+        "default_level": "社区",
+        "default_org": "Open Robotics / ROS Discourse"
+      },
+      "cadence": "daily",
+      "notes": "/c/general/10.rss 已 301 重定向至 /c/projects/10.rss；涵盖 ROS 2 足式/人形控制栈、MuJoCo 集成、灵巧手遥操作与宇树开源工具链"
+    },
+    {
+      "id": "robohub",
+      "name": "Robohub · 全球机器人学术与工程社区（具身精选）",
+      "track": "tech",
+      "level": "社区",
+      "adapter": "atom_rss",
+      "url": "https://robohub.org/feed/",
+      "homepage": "https://robohub.org/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 40,
+        "min_relevance": "core",
+        "default_level": "社区",
+        "default_org": "Robohub"
+      },
+      "cadence": "daily",
+      "notes": "全球非营利机器人学者社区官方 RSS，设 min_relevance=core 聚焦 Humanoids、灵巧操作与具身基准，自动过滤节日趣味视频"
+    },
+    {
       "id": "ieee-spectrum-robotics",
       "name": "IEEE Spectrum Robotics",
       "track": "tech",
@@ -1059,6 +1933,25 @@
       },
       "cadence": "weekly",
       "notes": "伯克利 AI 实验室官方博客 RSS，聚焦机器人灵巧操作与具身学习核心进展"
+    },
+    {
+      "id": "synced-review",
+      "name": "Synced Review（机器之心英文版，已停更）",
+      "track": "tech",
+      "level": "媒体",
+      "adapter": "atom_rss",
+      "url": "https://syncedreview.com/feed/",
+      "homepage": "https://syncedreview.com/",
+      "enabled": false,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 20,
+        "min_relevance": "core",
+        "default_level": "媒体",
+        "default_org": "Synced Review"
+      },
+      "cadence": "weekly",
+      "notes": "实测 HTTP 200 且 XML 合法，但官网与 RSS 均停更于 2025-08-14（2026 年 0 更新），暂置 enabled: false 避免陈旧源占位"
     }
   ]
 }

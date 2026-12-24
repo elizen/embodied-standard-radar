@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-24T11:24:17+08:00",
+  "generated_at": "2026-12-24T11:24:17+08:00",
+  "stats": {
+    "up_count": 0,
+    "down_count": 0,
+    "total_votes": 0
+  },
+  "source_weights": {},
+  "tag_weights": {},
+  "downweighted_patterns": [],
+  "reason_counts": {},
+  "summary_lines": [
+    "暂无偏好反馈记录，当前所有信源与条目按默认权重排序。"
+  ],
+  "recent_votes": []
+}

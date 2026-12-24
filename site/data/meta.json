@@ -1,17 +1,31 @@
 {
-  "generated_at": "2026-12-16T15:19:06+08:00",
-  "run_id": 1,
-  "total_items": 385,
-  "total_projects": 360,
-  "new_items_count": 360,
+  "generated_at": "2026-12-24T11:24:17+08:00",
+  "run_id": 3,
+  "total_items": 623,
+  "total_projects": 595,
+  "new_items_count": 0,
   "status_changes_count": 0,
-  "healthy_sources": 37,
+  "healthy_sources": 65,
   "degraded_sources": 0,
   "error_sources": 0,
   "tracks": {
-    "committee": 80,
-    "standard": 167,
-    "policy": 20,
-    "tech": 93
+    "committee": 91,
+    "standard": 177,
+    "policy": 31,
+    "industry": 135,
+    "tech": 161
+  },
+  "feedback_summary": {
+    "up_count": 0,
+    "down_count": 0,
+    "downweighted_sources": [],
+    "downweighted_patterns_count": 0,
+    "summary_lines": [
+      "暂无偏好反馈记录，当前所有信源与条目按默认权重排序。"
+    ]
+  },
+  "digests_count": {
+    "weekly": 1,
+    "monthly": 1
   }
 }

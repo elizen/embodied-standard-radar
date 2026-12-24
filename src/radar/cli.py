@@ -13,7 +13,9 @@ import urllib.parse
 from pathlib import Path
 from typing import Any, Sequence
 
+from .digest import DEFAULT_LIBRARY_DIR, build_digest, list_digests
 from .exporter import export_all
+from .feedback import DEFAULT_FEEDBACK_PATH, FeedbackEngine
 from .models import TRACKS, UpdateReport
 from .pipeline import DEFAULT_CONFIG_PATH, DEFAULT_OUTPUT_DIR, PROJECT_ROOT, run_update
 from .storage import RadarStorage, resolve_db_path
@@ -24,6 +26,7 @@ TRACK_LABELS: dict[str, str] = {
     "committee": "标委会",
     "standard": "标准",
     "policy": "政策",
+    "industry": "产业资本",
     "tech": "前沿技术",
 }
 
@@ -261,12 +264,17 @@ def create_server(
     site_dir: str | Path = DEFAULT_SITE_DIR,
     db_path: str | Path | None = None,
     config_path: str | Path | None = None,
+    feedback_path: str | Path | None = None,
+    library_dir: str | Path | None = None,
 ) -> http.server.ThreadingHTTPServer:
     site_root = Path(site_dir).resolve()
     output_dir = site_root / "data"
     resolved_db = resolve_db_path(db_path)
     cfg_path = Path(config_path) if config_path else DEFAULT_CONFIG_PATH
+    fb_path = Path(feedback_path) if feedback_path else DEFAULT_FEEDBACK_PATH
+    lib_dir = Path(library_dir) if library_dir else DEFAULT_LIBRARY_DIR
     refresh_lock = threading.Lock()
+    feedback_lock = threading.Lock()
 
     class RadarRequestHandler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -291,6 +299,18 @@ def create_server(
             self.end_headers()
             self.wfile.write(encoded)
 
+        def _read_json_body(self, max_bytes: int = 200_000) -> dict[str, Any]:
+            content_len = int(self.headers.get("Content-Length") or 0)
+            if content_len <= 0:
+                return {}
+            if content_len > max_bytes:
+                raise ValueError("Request body too large")
+            raw_body = self.rfile.read(content_len)
+            data = json.loads(raw_body.decode("utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("JSON body must be an object")
+            return data
+
         def do_GET(self) -> None:
             parsed = urllib.parse.urlsplit(self.path)
             if parsed.path == "/api/health":
@@ -304,10 +324,89 @@ def create_server(
                     },
                 )
                 return
+            if parsed.path == "/api/feedback":
+                with feedback_lock:
+                    engine = FeedbackEngine(feedback_path=fb_path)
+                    profile = engine.compute_profile()
+                    self._send_json(
+                        200,
+                        {
+                            "ok": True,
+                            "votes": dict(engine.votes),
+                            "profile": profile,
+                        },
+                    )
+                return
             super().do_GET()
 
         def do_POST(self) -> None:
             parsed = urllib.parse.urlsplit(self.path)
+            if parsed.path == "/api/feedback":
+                try:
+                    req_data = self._read_json_body()
+                except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    self._send_json(400, {"ok": False, "error": f"Invalid JSON: {exc}"})
+                    return
+
+                project_key = str(req_data.get("project_key") or "").strip()
+                vote = str(req_data.get("vote") or "").strip().lower()
+                if not project_key or vote not in ("up", "down", "clear"):
+                    self._send_json(
+                        400,
+                        {"ok": False, "error": "project_key and vote ('up'|'down'|'clear') are required"},
+                    )
+                    return
+
+                with feedback_lock:
+                    try:
+                        title = str(req_data.get("title") or "")
+                        source_id = str(req_data.get("source_id") or "")
+                        track = str(req_data.get("track") or "")
+                        tags = req_data.get("tags") if isinstance(req_data.get("tags"), list) else None
+                        reason = str(req_data.get("reason") or "")
+
+                        if resolved_db.is_file() and (not title or not source_id):
+                            with RadarStorage(resolved_db) as storage:
+                                proj = storage.get_project(project_key)
+                                if proj:
+                                    title = title or str(proj.get("title") or "")
+                                    source_id = source_id or str(proj.get("source_id") or "")
+                                    track = track or str(proj.get("track") or "")
+                                    if tags is None:
+                                        tags = list(proj.get("tags") or [])
+
+                        engine = FeedbackEngine(feedback_path=fb_path)
+                        votes, profile = engine.record_vote(
+                            project_key,
+                            vote,
+                            reason=reason,
+                            title=title,
+                            source_id=source_id,
+                            track=track,
+                            tags=tags,
+                        )
+                        if resolved_db.is_file():
+                            with RadarStorage(resolved_db) as storage:
+                                export_all(
+                                    storage,
+                                    output_dir,
+                                    feedback_path=fb_path,
+                                    library_dir=lib_dir,
+                                )
+                        self._send_json(
+                            200,
+                            {
+                                "ok": True,
+                                "votes": votes,
+                                "profile": profile,
+                            },
+                        )
+                    except ValueError as exc:
+                        self._send_json(400, {"ok": False, "error": str(exc)})
+                    except Exception as exc:
+                        self._send_json(500, {"ok": False, "error": str(exc)})
+                return
+
             if parsed.path != "/api/refresh":
                 self._send_json(404, {"ok": False, "error": "Not found"})
                 return
@@ -333,6 +432,8 @@ def create_server(
                     db_path=resolved_db,
                     output_dir=output_dir,
                     enrich_details=enrich,
+                    feedback_path=fb_path,
+                    library_dir=lib_dir,
                 )
                 self._send_json(
                     200,
@@ -376,6 +477,8 @@ def _cmd_update(args: argparse.Namespace) -> int:
         source_ids=source_ids,
         enrich_details=args.enrich_details,
         max_workers=args.max_workers,
+        feedback_path=getattr(args, "feedback_path", None),
+        library_dir=getattr(args, "library_dir", None),
     )
 
     with RadarStorage(args.db) as storage:
@@ -488,13 +591,195 @@ def _cmd_search(args: argparse.Namespace) -> int:
 
 def _cmd_export(args: argparse.Namespace) -> int:
     with RadarStorage(args.db) as storage:
-        paths = export_all(storage, args.output_dir)
+        paths = export_all(
+            storage,
+            args.output_dir,
+            feedback_path=getattr(args, "feedback_path", None),
+            library_dir=getattr(args, "library_dir", None),
+        )
         stats = storage.get_stats()
     print(
         f"已导出 {stats['total_projects']} 个项目 ({stats['total_items']} 条证据) 至 {Path(args.output_dir)}"
     )
     for key, p in paths.items():
         print(f"  - {key}: {p}")
+    return 0
+
+
+def _cmd_feedback(args: argparse.Namespace) -> int:
+    fb_path = Path(args.feedback_path) if args.feedback_path else DEFAULT_FEEDBACK_PATH
+    engine = FeedbackEngine(feedback_path=fb_path)
+    action = getattr(args, "fb_action", None)
+
+    if action == "summary" or not action:
+        profile = engine.compute_profile()
+        for line in profile.get("summary_lines") or []:
+            print(line)
+        sw = profile.get("source_weights") or {}
+        if sw:
+            print("\n信源反馈统计:")
+            rows = [
+                [
+                    sid,
+                    str(info["up"]),
+                    str(info["down"]),
+                    f"{info['down_rate'] * 100:.0f}%",
+                    f"{info['weight_delta']:+d}",
+                    info["status"],
+                ]
+                for sid, info in sorted(sw.items(), key=lambda kv: kv[1]["weight_delta"])
+            ]
+            print(format_table(["信源 ID", "赞", "踩", "差评率", "权重调整", "状态"], rows))
+        pats = profile.get("downweighted_patterns") or []
+        if pats:
+            print("\n已提炼负向关键词模式:")
+            p_rows = [
+                [
+                    p["pattern"],
+                    str(p["count"]),
+                    f"{p['weight_delta']:+d}",
+                    "、".join(p.get("reasons") or []) or "-",
+                ]
+                for p in pats[:15]
+            ]
+            print(format_table(["模式", "命中次数", "权重调整", "原因"], p_rows))
+        return 0
+
+    if action == "vote":
+        vote_val = "up" if args.up else "down"
+        title = ""
+        source_id = ""
+        track = ""
+        tags: list[str] | None = None
+        db_p = resolve_db_path(args.db)
+        if db_p.is_file():
+            with RadarStorage(db_p) as storage:
+                proj = storage.get_project(args.project_key)
+                if proj:
+                    title = str(proj.get("title") or "")
+                    source_id = str(proj.get("source_id") or "")
+                    track = str(proj.get("track") or "")
+                    tags = list(proj.get("tags") or [])
+        _, profile = engine.record_vote(
+            args.project_key,
+            vote_val,
+            reason=args.reason or "",
+            title=title,
+            source_id=source_id,
+            track=track,
+            tags=tags,
+        )
+        if db_p.is_file() and args.output_dir:
+            with RadarStorage(db_p) as storage:
+                export_all(
+                    storage,
+                    args.output_dir,
+                    feedback_path=fb_path,
+                    library_dir=args.library_dir,
+                )
+        icon = "👍" if vote_val == "up" else "👎"
+        print(f"已记录 {icon} 反馈: {args.project_key}" + (f" ({args.reason})" if args.reason else ""))
+        for line in profile.get("summary_lines") or []:
+            print(f"  {line}")
+        return 0
+
+    if action == "clear":
+        _, profile = engine.record_vote(args.project_key, "clear")
+        db_p = resolve_db_path(args.db)
+        if db_p.is_file() and args.output_dir:
+            with RadarStorage(db_p) as storage:
+                export_all(
+                    storage,
+                    args.output_dir,
+                    feedback_path=fb_path,
+                    library_dir=args.library_dir,
+                )
+        print(f"已清除反馈记录: {args.project_key}")
+        for line in profile.get("summary_lines") or []:
+            print(f"  {line}")
+        return 0
+
+    if action == "import":
+        src_path = Path(args.json_path)
+        if not src_path.is_file():
+            raise FileNotFoundError(f"Feedback JSON file not found: {src_path}")
+        merged, _, profile = engine.import_votes(src_path)
+        db_p = resolve_db_path(args.db)
+        if db_p.is_file() and args.output_dir:
+            with RadarStorage(db_p) as storage:
+                export_all(
+                    storage,
+                    args.output_dir,
+                    feedback_path=fb_path,
+                    library_dir=args.library_dir,
+                )
+        print(f"已从 {src_path} 合并 {merged} 条反馈至 {fb_path}")
+        for line in profile.get("summary_lines") or []:
+            print(f"  {line}")
+        return 0
+
+    return 0
+
+
+def _cmd_digest(args: argparse.Namespace) -> int:
+    action = getattr(args, "digest_action", None)
+    lib_dir = Path(args.library_dir) if args.library_dir else DEFAULT_LIBRARY_DIR
+
+    if action == "list" or not action:
+        grouped = list_digests(library_dir=lib_dir)
+        rows = []
+        for period in ("weekly", "monthly"):
+            for d in grouped[period]:
+                rows.append(
+                    [
+                        "周报" if period == "weekly" else "月报",
+                        d["key"],
+                        d["date_range"] or "-",
+                        str(d["item_count"]),
+                        str(d["archived_count"]),
+                        d["title"],
+                    ]
+                )
+        print(f"本地研报库 ({lib_dir}) · 周报 {len(grouped['weekly'])} 期 · 月报 {len(grouped['monthly'])} 期")
+        print(format_table(["类型", "期号", "统计周期", "条目", "已归档", "标题"], rows, max_widths=[6, 12, 25, 6, 8, 44]))
+        return 0
+
+    if action == "build":
+        with RadarStorage(args.db) as storage:
+            res = build_digest(
+                storage,
+                period=args.period,
+                key=args.key,
+                limit=args.limit,
+                archive=args.archive,
+                force=args.force,
+                force_report=args.force_report,
+                library_dir=lib_dir,
+                feedback_path=args.feedback_path,
+            )
+            if args.output_dir:
+                export_all(
+                    storage,
+                    args.output_dir,
+                    feedback_path=args.feedback_path,
+                    library_dir=lib_dir,
+                )
+        m = res["manifest"]
+        print(
+            f"已生成 {m['title']} ({m['date_range']}) · 收录 {m['item_count']} 条 · 已归档 {m['archived_count']} 条"
+        )
+        print(f"  - manifest: {res['manifest_path']}")
+        print(f"  - report:   {res['report_path']} ({'已写入基线' if res['report_written'] else '保留已有精编版'})")
+        if res["archive_results"]:
+            via_counts: dict[str, int] = {}
+            pdf_count = 0
+            for ar in res["archive_results"]:
+                via_counts[ar.fetched_via] = via_counts.get(ar.fetched_via, 0) + 1
+                pdf_count += len(ar.local_attachments)
+            via_str = ", ".join(f"{k}={v}" for k, v in sorted(via_counts.items()))
+            print(f"  - sources:  {via_str} | 本地 PDF 附件 {pdf_count} 份")
+        return 0
+
     return 0
 
 
@@ -505,6 +790,8 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         site_dir=args.site_dir,
         db_path=args.db,
         config_path=args.config,
+        feedback_path=args.feedback_path,
+        library_dir=args.library_dir,
     )
     actual_port = server.server_address[1]
     print(f"具身智能与标准动态雷达已启动: http://{args.host}:{actual_port}/")
@@ -535,6 +822,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_upd.add_argument("--enrich-details", action="store_true", help="抓取国标详情页补充起草单位与附件下载链接")
     p_upd.add_argument("--strict", action="store_true", help="严格模式：任一启用信源失败即返回非零退出码")
     p_upd.add_argument("--max-workers", type=int, default=4, help="并发抓取线程数（默认 4）")
+    p_upd.add_argument("--feedback-path", default=None, help="反馈文件路径（默认 config/feedback.json）")
+    p_upd.add_argument("--library-dir", default=None, help="周/月报资料库目录（默认 library/）")
     p_upd.set_defaults(func=_cmd_update)
 
     # status
@@ -569,15 +858,80 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp = sub.add_parser("export", help="从 SQLite 重新导出 site/data/*.json（不发网络请求）")
     p_exp.add_argument("--db", default=None, help="SQLite 数据库路径")
     p_exp.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR), help="静态 JSON 导出目录")
+    p_exp.add_argument("--feedback-path", default=None, help="用户反馈文件路径（默认 config/feedback.json）")
+    p_exp.add_argument("--library-dir", default=None, help="周/月报资料库目录（默认 library/）")
     p_exp.set_defaults(func=_cmd_export)
 
+    # feedback
+    p_fb = sub.add_parser("feedback", help="管理用户 👍/👎 反馈与自适应降权规则")
+    p_fb.add_argument("--feedback-path", default=None, help="反馈文件路径（默认 config/feedback.json）")
+    fb_sub = p_fb.add_subparsers(dest="fb_action", metavar="<action>")
+
+    p_fb_sum = fb_sub.add_parser("summary", help="查看反馈统计、降权信源与提炼的负向模式")
+    p_fb_sum.add_argument("--feedback-path", default=argparse.SUPPRESS, help="反馈文件路径")
+    p_fb_sum.set_defaults(func=_cmd_feedback)
+
+    p_fb_vote = fb_sub.add_parser("vote", help="对指定 project_key 记录赞/踩反馈")
+    p_fb_vote.add_argument("project_key", help="项目唯一键（如 std:GB/T 48316-2026 或 title:...）")
+    vote_grp = p_fb_vote.add_mutually_exclusive_group(required=True)
+    vote_grp.add_argument("--up", action="store_true", help="标记为关注（👍）")
+    vote_grp.add_argument("--down", action="store_true", help="标记为不相关/降权（👎）")
+    p_fb_vote.add_argument("--reason", default="", help="差评原因（如 偏花边水文 / 非关注领域 / 不相关）")
+    p_fb_vote.add_argument("--db", default=None, help="SQLite 数据库路径")
+    p_fb_vote.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR), help="静态 JSON 导出目录")
+    p_fb_vote.add_argument("--feedback-path", default=argparse.SUPPRESS, help="反馈文件路径")
+    p_fb_vote.add_argument("--library-dir", default=None, help="周/月报资料库目录")
+    p_fb_vote.set_defaults(func=_cmd_feedback)
+
+    p_fb_imp = fb_sub.add_parser("import", help="合并从静态页面导出的 feedback.json 并重新导出数据")
+    p_fb_imp.add_argument("json_path", help="待导入的 feedback.json 文件路径")
+    p_fb_imp.add_argument("--db", default=None, help="SQLite 数据库路径")
+    p_fb_imp.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR), help="静态 JSON 导出目录")
+    p_fb_imp.add_argument("--feedback-path", default=argparse.SUPPRESS, help="反馈文件路径")
+    p_fb_imp.add_argument("--library-dir", default=None, help="周/月报资料库目录")
+    p_fb_imp.set_defaults(func=_cmd_feedback)
+
+    p_fb_clr = fb_sub.add_parser("clear", help="清除指定 project_key 的反馈记录")
+    p_fb_clr.add_argument("project_key", help="项目唯一键")
+    p_fb_clr.add_argument("--db", default=None, help="SQLite 数据库路径")
+    p_fb_clr.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR), help="静态 JSON 导出目录")
+    p_fb_clr.add_argument("--feedback-path", default=argparse.SUPPRESS, help="反馈文件路径")
+    p_fb_clr.add_argument("--library-dir", default=None, help="周/月报资料库目录")
+    p_fb_clr.set_defaults(func=_cmd_feedback)
+    p_fb.set_defaults(func=_cmd_feedback)
+
+    # digest
+    p_dig = sub.add_parser("digest", help="构建与管理周报/月报精选清单及 AI 全文归档库")
+    p_dig.add_argument("--library-dir", default=None, help="研报库根目录（默认 library/）")
+    dig_sub = p_dig.add_subparsers(dest="digest_action", metavar="<action>")
+
+    p_dig_build = dig_sub.add_parser("build", help="筛选本期精选条目、生成 manifest 与基线 REPORT.md")
+    p_dig_build.add_argument("--period", choices=["weekly", "monthly"], required=True, help="周期类型")
+    p_dig_build.add_argument("--key", default=None, help="期号（如 2026-W52 或 2026-12，默认当前周期）")
+    p_dig_build.add_argument("--limit", type=int, default=None, help="精选条目数量上限")
+    p_dig_build.add_argument("--archive", action="store_true", help="拉取每条原文全文（Jina/defuddle/直抓+PDF）至 sources/")
+    p_dig_build.add_argument("--force", action="store_true", help="强制重新抓取已归档的原文文件")
+    p_dig_build.add_argument("--force-report", action="store_true", help="强制覆盖已有 REPORT.md（默认保护精编版）")
+    p_dig_build.add_argument("--db", default=None, help="SQLite 数据库路径")
+    p_dig_build.add_argument("--library-dir", default=argparse.SUPPRESS, help="研报库根目录（默认 library/）")
+    p_dig_build.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_DIR), help="同步刷新 site/data/*.json 的目录")
+    p_dig_build.add_argument("--feedback-path", default=None, help="反馈文件路径")
+    p_dig_build.set_defaults(func=_cmd_digest)
+
+    p_dig_list = dig_sub.add_parser("list", help="列出 library/ 中所有已生成的周报与月报")
+    p_dig_list.add_argument("--library-dir", default=argparse.SUPPRESS, help="研报库根目录（默认 library/）")
+    p_dig_list.set_defaults(func=_cmd_digest)
+    p_dig.set_defaults(func=_cmd_digest)
+
     # serve
-    p_srv = sub.add_parser("serve", help="启动本地 Web 服务与 /api/health, /api/refresh 接口")
+    p_srv = sub.add_parser("serve", help="启动本地 Web 服务与 /api/health, /api/refresh, /api/feedback 接口")
     p_srv.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
     p_srv.add_argument("--port", type=int, default=8765, help="监听端口（默认 8765）")
     p_srv.add_argument("--site-dir", default=str(DEFAULT_SITE_DIR), help="前端静态目录（默认 site/）")
     p_srv.add_argument("--db", default=None, help="SQLite 数据库路径")
     p_srv.add_argument("--config", default=str(DEFAULT_CONFIG_PATH), help="信源配置文件路径")
+    p_srv.add_argument("--feedback-path", default=None, help="反馈文件路径")
+    p_srv.add_argument("--library-dir", default=None, help="研报库根目录")
     p_srv.set_defaults(func=_cmd_serve)
 
     return parser

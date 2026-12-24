@@ -199,11 +199,144 @@ class TestCLIAndServer(unittest.TestCase):
 
             # export
             out_dir2 = root / "export2"
+            fb_path = root / "feedback.json"
+            lib_dir = root / "library"
             buf = io.StringIO()
             with redirect_stdout(buf):
-                self.assertEqual(main(["export", "--db", str(db_path), "--output-dir", str(out_dir2)]), 0)
-            for fname in ("meta.json", "radar.json", "sources.json", "changes.json"):
+                self.assertEqual(
+                    main(
+                        [
+                            "export",
+                            "--db",
+                            str(db_path),
+                            "--output-dir",
+                            str(out_dir2),
+                            "--feedback-path",
+                            str(fb_path),
+                            "--library-dir",
+                            str(lib_dir),
+                        ]
+                    ),
+                    0,
+                )
+            for fname in ("meta.json", "radar.json", "sources.json", "changes.json", "feedback_profile.json", "digests.json"):
                 self.assertTrue((out_dir2 / fname).is_file())
+
+            # feedback vote / summary / import / clear
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = main(
+                    [
+                        "feedback",
+                        "vote",
+                        "std:GB/T 50001-2026",
+                        "--up",
+                        "--db",
+                        str(db_path),
+                        "--output-dir",
+                        str(out_dir2),
+                        "--feedback-path",
+                        str(fb_path),
+                        "--library-dir",
+                        str(lib_dir),
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            self.assertIn("std:GB/T 50001-2026", buf.getvalue())
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(main(["feedback", "summary", "--feedback-path", str(fb_path)]), 0)
+            self.assertIn("关注 👍 1 条", buf.getvalue())
+
+            import_file = root / "browser_export.json"
+            import_file.write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "votes": {
+                            "std:GB/T 50002-2026": {
+                                "vote": "down",
+                                "reason": "偏花边水文",
+                                "title": "测试水文条目",
+                                "source_id": "src-ok",
+                                "track": "standard",
+                            }
+                        },
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = main(
+                    [
+                        "feedback",
+                        "import",
+                        str(import_file),
+                        "--db",
+                        str(db_path),
+                        "--output-dir",
+                        str(out_dir2),
+                        "--feedback-path",
+                        str(fb_path),
+                        "--library-dir",
+                        str(lib_dir),
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            self.assertIn("合并 1 条反馈", buf.getvalue())
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = main(
+                    [
+                        "feedback",
+                        "clear",
+                        "std:GB/T 50002-2026",
+                        "--db",
+                        str(db_path),
+                        "--output-dir",
+                        str(out_dir2),
+                        "--feedback-path",
+                        str(fb_path),
+                        "--library-dir",
+                        str(lib_dir),
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            self.assertIn("已清除反馈记录", buf.getvalue())
+
+            # digest build & list
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = main(
+                    [
+                        "digest",
+                        "build",
+                        "--period",
+                        "weekly",
+                        "--key",
+                        "2026-W52",
+                        "--db",
+                        str(db_path),
+                        "--library-dir",
+                        str(lib_dir),
+                        "--output-dir",
+                        str(out_dir2),
+                        "--feedback-path",
+                        str(fb_path),
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            self.assertTrue((lib_dir / "weekly" / "2026-W52" / "manifest.json").is_file())
+            self.assertTrue((lib_dir / "weekly" / "2026-W52" / "REPORT.md").is_file())
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(main(["digest", "list", "--library-dir", str(lib_dir)]), 0)
+            self.assertIn("2026-W52", buf.getvalue())
 
     def test_local_http_server_health_and_refresh(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -221,6 +354,8 @@ class TestCLIAndServer(unittest.TestCase):
                 site_dir=site_dir,
                 db_path=db_path,
                 config_path=cfg_path,
+                feedback_path=root / "feedback.json",
+                library_dir=root / "library",
             )
             port = server.server_address[1]
             thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -261,6 +396,53 @@ class TestCLIAndServer(unittest.TestCase):
                     self.assertEqual(resp.status, 200)
                     radar = json.loads(resp.read().decode("utf-8"))
                     self.assertEqual(len(radar["items"]), 2)
+
+                # 4b. GET & POST /api/feedback
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/feedback", timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    fb_init = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(fb_init["ok"])
+                    self.assertEqual(fb_init["votes"], {})
+
+                vote_payload = json.dumps(
+                    {
+                        "project_key": "std:GB/T 50001-2026",
+                        "vote": "down",
+                        "reason": "偏花边水文",
+                        "title": "机器人舞台花絮",
+                        "source_id": "src-ok",
+                        "track": "standard",
+                    }
+                ).encode("utf-8")
+                fb_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/feedback",
+                    data=vote_payload,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(fb_req, timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    fb_res = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(fb_res["ok"])
+                    self.assertEqual(fb_res["profile"]["stats"]["down_count"], 1)
+
+                # Re-exported radar.json reflects the downvote immediately
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/data/radar.json", timeout=5) as resp:
+                    radar_after = json.loads(resp.read().decode("utf-8"))
+                    voted_item = [x for x in radar_after["items"] if x["project_key"] == "std:GB/T 50001-2026"][0]
+                    self.assertEqual(voted_item["feedback"]["vote"], "down")
+                    self.assertLess(voted_item["weight_delta"], 0)
+
+                # Clear vote via POST /api/feedback
+                clear_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/feedback",
+                    data=json.dumps({"project_key": "std:GB/T 50001-2026", "vote": "clear"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(clear_req, timeout=5) as resp:
+                    fb_clr = json.loads(resp.read().decode("utf-8"))
+                    self.assertEqual(fb_clr["votes"], {})
 
                 # 5. Unknown POST path returns 404
                 bad_req = urllib.request.Request(

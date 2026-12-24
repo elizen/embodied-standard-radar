@@ -6,6 +6,12 @@ import { fileURLToPath } from 'node:url';
 
 import {
   PAGE_SIZE,
+  TRACK_META,
+  TRACK_ORDER,
+  CAPITAL_TAGS,
+  DOWNVOTE_REASONS,
+  PROTECTED_CORE_TERMS,
+  isLocalHostname,
   safeExternalUrl,
   escapeHtml,
   formatDateShort,
@@ -14,8 +20,17 @@ import {
   normalizeLevel,
   normalizeStatusMeta,
   normalizeDraftingOrgs,
+  getCapitalTags,
+  getFeedbackKey,
   normalizeItem,
   normalizeSource,
+  normalizeFeedbackProfile,
+  mergeFeedbackVotes,
+  extractDownweightTokens,
+  computeClientFeedbackProfile,
+  applyFeedbackToItem,
+  buildFeedbackExportPayload,
+  buildGitHubFeedbackSyncUrl,
   resolveDefaultRelevance,
   computeTrackCounts,
   computeRelevanceCounts,
@@ -28,6 +43,12 @@ import {
   sortSources,
   paginateItems,
   findItemForChange,
+  normalizeDigestsPayload,
+  parseInlineMarkdown,
+  parseMarkdownToAst,
+  renderMarkdownToFragment,
+  prepareDigestDisplay,
+  renderAstToFragment,
 } from '../site/assets/app.js';
 
 const MOCK_RAW_ITEMS = [
@@ -157,13 +178,103 @@ const MOCK_RAW_ITEMS = [
     is_new: false,
     events: [],
   },
+  {
+    id: '6',
+    project_key: 'industry-unitree-series-c',
+    track: 'industry',
+    relevance: 'core',
+    level: '产业',
+    std_code: '',
+    plan_code: '',
+    status: '融资',
+    title: '宇树科技完成新一轮战略融资，加速人形机器人量产交付',
+    summary: '聚焦核心关节供应链与规模化商业部署。',
+    org: '宇树科技',
+    drafting_orgs: [],
+    published_at: '2026-12-16',
+    first_seen: '2026-12-16T09:00:00+08:00',
+    last_seen: '2026-12-16T14:00:00+08:00',
+    source_id: 'qbitai-rss',
+    source_name: '量子位',
+    url: 'https://www.qbitai.com/2026/12/unitree-funding.html',
+    attachments: [],
+    tags: ['人形机器人', '融资', '量产', '供应链'],
+    is_new: true,
+    events: [],
+  },
 ];
 
 const NORMALIZED_ITEMS = MOCK_RAW_ITEMS.map(normalizeItem);
 
 /* ==========================================================================
-   1. URL Safety & XSS Escaping Tests
+   Helper: Minimal Fake DOM for Testing Strictly XSS-Safe Markdown Rendering
    ========================================================================== */
+
+function createFakeDoc() {
+  class FakeNode {
+    constructor(nodeType, tagName = null, text = '') {
+      this.nodeType = nodeType;
+      this.tagName = tagName ? tagName.toLowerCase() : null;
+      this.childNodes = [];
+      this.style = {};
+      this.className = '';
+      this.href = '';
+      this.target = '';
+      this.rel = '';
+      this._text = text;
+    }
+
+    appendChild(child) {
+      if (child.nodeType === 11) {
+        for (const c of child.childNodes) this.childNodes.push(c);
+        child.childNodes = [];
+      } else {
+        this.childNodes.push(child);
+      }
+      return child;
+    }
+
+    set textContent(val) {
+      this.childNodes = [];
+      this._text = String(val ?? '');
+    }
+
+    get textContent() {
+      if (this.nodeType === 3) return this._text;
+      if (this.childNodes.length === 0) return this._text;
+      return this.childNodes.map((c) => c.textContent).join('');
+    }
+  }
+
+  return {
+    createDocumentFragment: () => new FakeNode(11),
+    createElement: (tag) => new FakeNode(1, tag),
+    createTextNode: (text) => new FakeNode(3, null, String(text ?? '')),
+  };
+}
+
+function collectNodes(root, predicate, acc = []) {
+  if (!root) return acc;
+  if (predicate(root)) acc.push(root);
+  for (const ch of root.childNodes || []) {
+    collectNodes(ch, predicate, acc);
+  }
+  return acc;
+}
+
+/* ==========================================================================
+   1. URL Safety, Hostname Check & XSS Escaping Tests
+   ========================================================================== */
+
+test('isLocalHostname matches only localhost and 127.0.0.1 to prevent remote API 404 probes', () => {
+  assert.equal(isLocalHostname('localhost'), true);
+  assert.equal(isLocalHostname('127.0.0.1'), true);
+  assert.equal(isLocalHostname('LOCALHOST'), true);
+  assert.equal(isLocalHostname('elizen.github.io'), false);
+  assert.equal(isLocalHostname('radar.example.com'), false);
+  assert.equal(isLocalHostname(''), false);
+  assert.equal(isLocalHostname(null), false);
+});
 
 test('safeExternalUrl accepts valid http and https URLs', () => {
   assert.equal(
@@ -220,13 +331,12 @@ test('escapeHtml escapes all critical HTML characters safely', () => {
 });
 
 /* ==========================================================================
-   2. Formatting & Normalization Tests
+   2. Formatting & Normalization Tests (Including 5th Track `industry`)
    ========================================================================== */
 
 test('formatDateShort preserves plain dates and converts ISO timestamps to CST', () => {
   assert.equal(formatDateShort('2026-12-10'), '2026-12-10');
   assert.equal(formatDateShort('2026/1/5'), '2026-01-05');
-  // 18:30 UTC is 02:30 next day in CST (+08:00)
   assert.equal(formatDateShort('2026-12-16T18:30:00Z'), '2026-12-17');
   assert.equal(formatDateShort('2026-12-16T14:12:22+08:00'), '2026-12-16');
   assert.equal(formatDateShort(''), '');
@@ -258,13 +368,15 @@ test('normalizeLevel maps aliases to canonical Chinese standard levels', () => {
   assert.equal(normalizeLevel('论文'), '论文');
 });
 
-test('normalizeStatusMeta maps standard lifecycle stages to semantic tones', () => {
+test('normalizeStatusMeta maps standard & industry lifecycle stages to semantic tones', () => {
   assert.equal(normalizeStatusMeta('现行').tone, 'active');
   assert.equal(normalizeStatusMeta('政策发布').tone, 'active');
   assert.equal(normalizeStatusMeta('版本发布').tone, 'active');
+  assert.equal(normalizeStatusMeta('新品发布').tone, 'active');
   assert.equal(normalizeStatusMeta('即将实施').tone, 'upcoming');
   assert.equal(normalizeStatusMeta('征求意见').tone, 'review');
   assert.equal(normalizeStatusMeta('正在审批').tone, 'review');
+  assert.equal(normalizeStatusMeta('融资').tone, 'review');
   assert.equal(normalizeStatusMeta('拟立项').tone, 'draft');
   assert.equal(normalizeStatusMeta('废止').tone, 'deprecated');
   assert.equal(normalizeStatusMeta('预印本').tone, 'neutral');
@@ -283,6 +395,18 @@ test('normalizeDraftingOrgs parses both arrays and delimited strings without dup
   assert.deepEqual(normalizeDraftingOrgs(null), []);
 });
 
+test('5th track industry and capital sub-tags are normalized cleanly', () => {
+  assert.deepEqual(TRACK_ORDER, ['committee', 'standard', 'policy', 'industry', 'tech']);
+  assert.equal(TRACK_META.industry.label, '产业与资本');
+  assert.equal(TRACK_META.industry.short, '产业');
+  assert.deepEqual(CAPITAL_TAGS, ['融资', '并购', 'IPO', '量产', '商业化', '供应链', '新品发布']);
+
+  const industryItem = NORMALIZED_ITEMS[5];
+  assert.equal(industryItem.track, 'industry');
+  assert.deepEqual(industryItem.capital_tags, ['融资', '量产', '供应链']);
+  assert.deepEqual(getCapitalTags({ tags: ['ipo', '新品发布', '其他'] }), ['IPO', '新品发布']);
+});
+
 test('normalizeItem normalizes events descending and derives effective_date', () => {
   const item1 = NORMALIZED_ITEMS[0];
   assert.equal(item1.level_canonical, '国标');
@@ -290,40 +414,41 @@ test('normalizeItem normalizes events descending and derives effective_date', ()
   assert.equal(item1.events[0].date, '2026-12-10');
   assert.equal(item1.events[1].date, '2026-08-01');
 
-  // Item 3 has empty published_at, falls back to first_seen date
   const item3 = NORMALIZED_ITEMS[2];
   assert.equal(item3.effective_date, '2026-12-15');
 });
 
 /* ==========================================================================
-   3. Track Counting & Source Health Summary Tests
+   3. 5-Track Counting & Source Health Summary Tests
    ========================================================================== */
 
-test('computeTrackCounts and computeRelevanceCounts return exact per-track numbers', () => {
+test('computeTrackCounts and computeRelevanceCounts return exact per-track numbers across all 5 tracks', () => {
   const allCounts = computeTrackCounts(NORMALIZED_ITEMS, { relevance: 'all' });
   assert.deepEqual(allCounts, {
-    all: 5,
+    all: 6,
     committee: 1,
     standard: 2,
     policy: 1,
+    industry: 1,
     tech: 1,
   });
 
   const coreCounts = computeTrackCounts(NORMALIZED_ITEMS, { relevance: 'core' });
   assert.deepEqual(coreCounts, {
-    all: 4,
+    all: 5,
     committee: 1,
     standard: 2,
     policy: 0,
+    industry: 1,
     tech: 1,
   });
 
   assert.deepEqual(computeRelevanceCounts(NORMALIZED_ITEMS, { track: 'all' }), {
-    core: 4,
-    all: 5,
+    core: 5,
+    all: 6,
   });
-  assert.deepEqual(computeRelevanceCounts(NORMALIZED_ITEMS, { track: 'policy' }), {
-    core: 0,
+  assert.deepEqual(computeRelevanceCounts(NORMALIZED_ITEMS, { track: 'industry' }), {
+    core: 1,
     all: 1,
   });
 });
@@ -358,7 +483,6 @@ test('computeSourceHealthSummary calculates healthy, degraded, error states clea
   assert.equal(sErr.error, 1);
   assert.equal(sErr.pillLabel, '1/3 正常 · 1 降级 · 1 异常');
 
-  // Fallback to meta when sources array is empty
   const fromMeta = computeSourceHealthSummary([], {
     healthy_sources: 10,
     degraded_sources: 2,
@@ -376,12 +500,14 @@ test('matchesQuery performs multi-token case-insensitive search across all field
   assert.equal(matchesQuery(NORMALIZED_ITEMS[0], '48316 宇树'), true);
   assert.equal(matchesQuery(NORMALIZED_ITEMS[0], '20263154-t-604'), true);
   assert.equal(matchesQuery(NORMALIZED_ITEMS[4], 'vla 灵巧手'), true);
+  assert.equal(matchesQuery(NORMALIZED_ITEMS[5], '融资 供应链'), true);
   assert.equal(matchesQuery(NORMALIZED_ITEMS[0], '48316 不存在关键词'), false);
 });
 
-test('filterItems combines track, relevance, level, status, source, onlyNew, and query', () => {
+test('filterItems combines 5-track industry filter, relevance, level, status, source, onlyNew, hideDownvoted, and query', () => {
+  assert.equal(filterItems(NORMALIZED_ITEMS, { track: 'industry', relevance: 'core' }).length, 1);
   assert.equal(filterItems(NORMALIZED_ITEMS, { track: 'standard', level: '国标' }).length, 2);
-  assert.equal(filterItems(NORMALIZED_ITEMS, { relevance: 'core', onlyNew: true }).length, 2);
+  assert.equal(filterItems(NORMALIZED_ITEMS, { relevance: 'core', onlyNew: true }).length, 3);
   assert.equal(
     filterItems(NORMALIZED_ITEMS, { track: 'all', status: '正在审批', relevance: 'all' }).length,
     1,
@@ -401,24 +527,33 @@ test('compareStandardCodes sorts naturally and ranks coded items before uncoded 
   assert.equal(compareStandardCodes('', ''), 0);
 });
 
-test('sortItems supports published_at (core tie-breaker), first_seen, and std_code without mutating input', () => {
+test('sortItems supports published_at, recommended, first_seen, and std_code without mutating input', () => {
   const snapshotIds = NORMALIZED_ITEMS.map((i) => i.id);
 
-  // published_at: 2026-12-15 (id 3) -> 2026-12-14 (id 5) -> 2026-12-10 ties (core id 1, id 2 ahead of related id 4)
+  // published_at: 2026-12-16 (6) -> 2026-12-15 (3) -> 2026-12-14 (5) -> 2026-12-10 ties (core 1, 2 ahead of related 4)
   const byPub = sortItems(NORMALIZED_ITEMS, 'published_at');
   assert.deepEqual(
     byPub.map((i) => i.id),
-    ['3', '5', '1', '2', '4'],
+    ['6', '3', '5', '1', '2', '4'],
   );
 
-  // std_code: plan/std codes sorted naturally ahead of empty codes
   const byCode = sortItems(NORMALIZED_ITEMS, 'std_code');
   assert.deepEqual(
     byCode.slice(0, 3).map((i) => i.id),
     ['4', '2', '1'],
   );
 
-  // Input array must remain untouched
+  // recommended sort orders by effective_score DESC
+  const scored = [
+    { ...NORMALIZED_ITEMS[0], effective_score: 55 },
+    { ...NORMALIZED_ITEMS[5], effective_score: 92 },
+    { ...NORMALIZED_ITEMS[4], effective_score: 30 },
+  ];
+  assert.deepEqual(
+    sortItems(scored, 'recommended').map((i) => i.id),
+    ['6', '1', '5'],
+  );
+
   assert.deepEqual(NORMALIZED_ITEMS.map((i) => i.id), snapshotIds);
 });
 
@@ -469,7 +604,430 @@ test('findItemForChange resolves existing radar items and builds safe fallback w
   assert.equal(synthetic.events[0].type, '拟立项 → 征求意见');
 });
 
-test('live site/data JSON snapshot (when present) satisfies UI contract and URL safety', () => {
+/* ==========================================================================
+   5. Feedback Merging, Client-Side Downweighting & Export Schema Tests
+   ========================================================================== */
+
+test('mergeFeedbackVotes merges item feedback, server votes, and localStorage overrides/clears', () => {
+  const itemsWithEmbedded = [
+    normalizeItem({
+      project_key: 'k-server-down',
+      title: 'Server Downvoted Item',
+      source_id: 'src-a',
+      track: 'industry',
+      feedback: { vote: 'down', reason: '不相关' },
+    }),
+    normalizeItem({
+      project_key: 'k-cleared',
+      title: 'Item User Cleared Locally',
+      source_id: 'src-b',
+      track: 'tech',
+      feedback: { vote: 'down', reason: '级别太低' },
+    }),
+  ];
+
+  const serverVotes = {
+    'k-server-up': {
+      vote: 'up',
+      reason: '',
+      title: 'Important GB Standard',
+      source_id: 'samr-gb-std',
+      track: 'standard',
+      tags: ['国家标准'],
+      voted_at: '2026-12-20T08:00:00Z',
+    },
+  };
+
+  const localStore = {
+    version: 1,
+    updated_at: '2026-12-24T10:00:00Z',
+    votes: {
+      'k-local-down': {
+        vote: 'down',
+        reason: '偏花边水文',
+        title: '人形机器人春晚热舞花絮大合集',
+        source_id: 'fluff-blog',
+        track: 'industry',
+        tags: ['人形机器人', '八卦'],
+        voted_at: '2026-12-24T10:00:00Z',
+      },
+    },
+    cleared: {
+      'k-cleared': '2026-12-24T10:01:00Z',
+    },
+  };
+
+  const merged = mergeFeedbackVotes(serverVotes, itemsWithEmbedded, localStore);
+  assert.equal(merged['k-server-down'].vote, 'down');
+  assert.equal(merged['k-server-up'].vote, 'up');
+  assert.equal(merged['k-local-down'].vote, 'down');
+  assert.equal(merged['k-local-down'].reason, '偏花边水文');
+  assert.equal(merged['k-cleared'], undefined);
+});
+
+test('computeClientFeedbackProfile & applyFeedbackToItem downweight noisy sources/patterns while protecting core terms', () => {
+  assert.deepEqual(DOWNVOTE_REASONS, ['不相关', '偏花边水文', '重复转载', '级别太低', '非关注领域']);
+
+  const votes = {
+    'fluff-1': {
+      vote: 'down',
+      reason: '偏花边水文',
+      title: '人形机器人跨年晚会热舞花絮引热议',
+      source_id: 'tabloid-feed',
+      track: 'industry',
+      tags: ['人形机器人', '花絮'],
+      voted_at: '2026-12-24T01:00:00Z',
+    },
+    'fluff-2': {
+      vote: 'down',
+      reason: '偏花边水文',
+      title: '某明星带货机器人热舞花絮刷屏',
+      source_id: 'tabloid-feed',
+      track: 'industry',
+      tags: ['花絮'],
+      voted_at: '2026-12-24T02:00:00Z',
+    },
+    'good-1': {
+      vote: 'up',
+      reason: '',
+      title: 'GB/T 人形机器人安全国标正式发布',
+      source_id: 'samr-gb-std',
+      track: 'standard',
+      tags: ['国家标准', '人形机器人'],
+      voted_at: '2026-12-24T03:00:00Z',
+    },
+    'good-2': {
+      vote: 'up',
+      reason: '',
+      title: '具身智能分级评价国家标准征求意见',
+      source_id: 'samr-gb-std',
+      track: 'standard',
+      tags: ['国家标准', '具身智能'],
+      voted_at: '2026-12-24T04:00:00Z',
+    },
+  };
+
+  const profile = computeClientFeedbackProfile(votes);
+  assert.equal(profile.stats.up_count, 2);
+  assert.equal(profile.stats.down_count, 2);
+
+  // Source downweighting & boosting
+  assert.equal(profile.source_weights['tabloid-feed'].status, 'downweighted');
+  assert.ok(profile.source_weights['tabloid-feed'].weight_delta <= -15);
+  assert.equal(profile.source_weights['samr-gb-std'].status, 'boosted');
+  assert.equal(profile.source_weights['samr-gb-std'].weight_delta, 8);
+
+  // Core terms must NEVER appear in tag_weights or downweighted_patterns
+  for (const term of PROTECTED_CORE_TERMS) {
+    assert.equal(profile.tag_weights[term], undefined, `Protected tag penalized: ${term}`);
+    assert.equal(
+      profile.downweighted_patterns.some((p) => p.pattern.toLowerCase() === term.toLowerCase()),
+      false,
+      `Protected pattern penalized: ${term}`,
+    );
+  }
+  assert.ok(profile.downweighted_patterns.some((p) => p.pattern.includes('热舞') || p.pattern.includes('花絮')));
+
+  // Unvoted item from the same noisy source/pattern gets automatically downweighted live!
+  const unvotedNoisy = normalizeItem({
+    project_key: 'fluff-3',
+    title: '另一条机器人热舞花絮短视频',
+    source_id: 'tabloid-feed',
+    source_name: '某娱乐号',
+    track: 'industry',
+    relevance: 'core',
+    tags: ['花絮'],
+  });
+  const enrichedNoisy = applyFeedbackToItem(unvotedNoisy, votes, profile);
+  assert.equal(enrichedNoisy.is_downvoted, false);
+  assert.equal(enrichedNoisy.is_auto_downweighted, true);
+  assert.ok(enrichedNoisy.effective_weight_delta < 0);
+  assert.ok(enrichedNoisy.effective_downweight_reasons.length >= 2);
+
+  // Explicitly downvoted item can be hidden with hideDownvoted filter
+  const explicitlyDown = applyFeedbackToItem(
+    normalizeItem({ project_key: 'fluff-1', title: 'fluff 1', source_id: 'tabloid-feed', track: 'industry', relevance: 'core' }),
+    votes,
+    profile,
+  );
+  assert.equal(explicitlyDown.is_downvoted, true);
+  assert.equal(filterItems([explicitlyDown, enrichedNoisy], { hideDownvoted: true }).length, 1);
+
+  // Protected tokens check on extractor
+  const toks = extractDownweightTokens('人形机器人 国家标准 强标 娱乐八卦');
+  assert.equal(toks.includes('人形机器人'), false);
+  assert.equal(toks.includes('国家标准'), false);
+  assert.equal(toks.includes('强标'), false);
+});
+
+test('buildFeedbackExportPayload produces valid config/feedback.json v1 schema and safe GitHub sync URL', () => {
+  const votes = {
+    'GB/T 48316-2026': {
+      vote: 'up',
+      reason: '',
+      title: '人形机器人 通用安全技术要求',
+      source_id: 'samr-gb-std',
+      track: 'standard',
+      tags: ['人形机器人'],
+      voted_at: '2026-12-24T08:00:00Z',
+    },
+    'noise-1': {
+      vote: 'down',
+      reason: '偏花边水文',
+      title: '某娱乐花边视频',
+      source_id: 'noise-src',
+      track: 'industry',
+      tags: [],
+      voted_at: '2026-12-24T08:05:00Z',
+    },
+    'invalid-entry': {
+      vote: 'maybe',
+      title: 'should be stripped',
+    },
+  };
+
+  const payload = buildFeedbackExportPayload(votes);
+  assert.equal(payload.version, 1);
+  assert.ok(typeof payload.updated_at === 'string' && payload.updated_at.length > 10);
+  assert.deepEqual(Object.keys(payload.votes).sort(), ['GB/T 48316-2026', 'noise-1']);
+  assert.equal(payload.votes['noise-1'].reason, '偏花边水文');
+  assert.equal(payload.votes['invalid-entry'], undefined);
+
+  const profile = computeClientFeedbackProfile(payload.votes);
+  const ghUrl = buildGitHubFeedbackSyncUrl(payload.votes, profile);
+  assert.ok(safeExternalUrl(ghUrl), 'GitHub sync URL must pass safeExternalUrl');
+  assert.ok(ghUrl.startsWith('https://github.com/elizen/embodied-standard-radar/issues/new?'));
+  assert.ok(ghUrl.includes('feedback-sync'));
+});
+
+test('normalizeFeedbackProfile handles both array and object forms for patterns/tags', () => {
+  const norm = normalizeFeedbackProfile({
+    stats: { up_count: 3, down_count: 4 },
+    source_weights: { s1: { up: 0, down: 3, down_rate: 1, weight_delta: -20, status: 'downweighted' } },
+    tag_weights: { 花边: -10, 标准: { up: 2, down: 0, weight_delta: 5 } },
+    downweighted_patterns: { 娱乐: -15, 搞笑: { count: 2, weight_delta: -12, reason: '偏花边水文' } },
+    summary_lines: ['已降权 1 个信源'],
+  });
+  assert.equal(norm.stats.up_count, 3);
+  assert.equal(norm.tag_weights['花边'].weight_delta, -10);
+  assert.equal(norm.tag_weights['标准'].weight_delta, 5);
+  assert.equal(norm.downweighted_patterns.length, 2);
+});
+
+/* ==========================================================================
+   6. Digests Normalization & Strictly XSS-Safe Markdown Renderer Tests
+   ========================================================================== */
+
+test('normalizeDigestsPayload handles weekly/monthly items, section tags, Jina & PDF badges', () => {
+  const parsed = normalizeDigestsPayload({
+    generated_at: '2026-12-24T12:00:00Z',
+    weekly: [
+      {
+        key: '2026-W52',
+        period: 'weekly',
+        title: '具身智能与标准动态周报 (2026-W52)',
+        date_range: '2026-12-18 ~ 2026-12-24',
+        item_count: 2,
+        archived_count: 2,
+        summary: '本周聚焦人形机器人安全国标与头部企业量产融资。',
+        markdown: '# 周报\n\n正文段落。',
+        items: [
+          {
+            rank: 1,
+            project_key: 'GB/T 48316-2026',
+            title: '人形机器人安全国标征求意见',
+            track: 'standard',
+            section: 'core',
+            fetched_via: 'jina',
+            local_attachments: ['sources/01_draft.pdf'],
+            url: 'https://std.samr.gov.cn/gb/1',
+          },
+          {
+            rank: 2,
+            project_key: 'iso-tc299-1',
+            title: 'ISO/TC 299 隐秘工作组动态',
+            track: 'committee',
+            section: 'under_the_radar',
+            fetched_via: 'defuddle',
+            local_attachments: [],
+            url: 'https://www.iso.org/committee/5915511.html',
+          },
+        ],
+      },
+    ],
+    monthly: [],
+  });
+
+  assert.equal(parsed.weekly.length, 1);
+  assert.equal(parsed.monthly.length, 0);
+  assert.equal(parsed.weekly[0].items[0].section, 'must_read');
+  assert.equal(parsed.weekly[0].items[0].archive_badge, '已归档 · Jina');
+  assert.equal(parsed.weekly[0].items[0].has_pdf, true);
+  assert.equal(parsed.weekly[0].items[1].section, 'under_the_radar');
+  assert.equal(parsed.weekly[0].items[1].archive_badge, '已归档 · Defuddle');
+  assert.equal(parsed.weekly[0].items[1].has_pdf, false);
+
+  // Graceful null handling
+  const empty = normalizeDigestsPayload(null);
+  assert.deepEqual(empty, { generated_at: '', weekly: [], monthly: [] });
+});
+
+test('parseMarkdownToAst and renderMarkdownToFragment render rich editorial Markdown safely', () => {
+  const md = [
+    '# 主标题',
+    '',
+    '## 二级标题',
+    '',
+    '这是包含 **粗体**、*斜体*、`行内代码` 以及 [官方标准链接](https://std.samr.gov.cn/gb/1) 的段落。',
+    '',
+    '> 关键判断：**国标安全红线** 已进入实质征求意见阶段。',
+    '',
+    '- 要点一',
+    '  - 嵌套子说明',
+    '- 要点二',
+    '',
+    '1. 第一步',
+    '2. 第二步',
+    '',
+    '| 赛道 | 数量 | 趋势 |',
+    '| --- | ---: | :---: |',
+    '| 标准 | 12 | 上升 |',
+    '| 产业 | 8 | 活跃 |',
+    '',
+    '---',
+    '',
+    '```json',
+    '{"ok": true}',
+    '```',
+  ].join('\n');
+
+  const ast = parseMarkdownToAst(md);
+  assert.deepEqual(
+    ast.map((b) => b.type),
+    ['heading', 'heading', 'paragraph', 'blockquote', 'list', 'list', 'table', 'hr', 'code_block'],
+  );
+
+  const fakeDoc = createFakeDoc();
+  const frag = renderMarkdownToFragment(md, fakeDoc);
+
+  const headings = collectNodes(frag, (n) => /^h[1-4]$/.test(n.tagName || ''));
+  assert.deepEqual(headings.map((h) => h.tagName), ['h1', 'h2']);
+  assert.equal(headings[0].textContent, '主标题');
+
+  const links = collectNodes(frag, (n) => n.tagName === 'a');
+  assert.equal(links.length, 1);
+  assert.equal(links[0].href, 'https://std.samr.gov.cn/gb/1');
+  assert.equal(links[0].target, '_blank');
+  assert.equal(links[0].rel, 'noopener noreferrer');
+
+  const tables = collectNodes(frag, (n) => n.tagName === 'table');
+  assert.equal(tables.length, 1);
+  const ths = collectNodes(tables[0], (n) => n.tagName === 'th');
+  assert.equal(ths.length, 3);
+  assert.equal(ths[1].style.textAlign, 'right');
+  assert.equal(ths[2].style.textAlign, 'center');
+
+  const hrs = collectNodes(frag, (n) => n.tagName === 'hr');
+  assert.equal(hrs.length, 1);
+
+  const sublists = collectNodes(frag, (n) => n.tagName === 'ul' && n.className === 'md-sublist');
+  assert.equal(sublists.length, 1);
+  assert.equal(sublists[0].textContent, '嵌套子说明');
+});
+
+test('prepareDigestDisplay strips duplicate leading H1 and hides redundant header summary', () => {
+  const dupDigest = {
+    title: '具身智能与标准动态周报 · 2026年第52周',
+    summary: '**主编寄语**：本周呈现三重结构性共振。',
+    markdown: '# 具身智能与标准动态周报 · 2026年第52周\n\n> **主编寄语**：本周呈现三重结构性共振。\n\n## 一、核心必读\n\n正文。',
+  };
+  const prepared = prepareDigestDisplay(dupDigest);
+  assert.equal(prepared.showHeaderSummary, false);
+  assert.equal(prepared.blocks[0].type, 'blockquote');
+  assert.equal(prepared.blocks.some((b) => b.type === 'heading' && b.level === 1), false);
+
+  const frag = renderAstToFragment(prepared.blocks, createFakeDoc());
+  assert.equal(collectNodes(frag, (n) => n.tagName === 'h1').length, 0);
+  assert.equal(collectNodes(frag, (n) => n.tagName === 'blockquote').length, 1);
+
+  // When markdown is absent or summary differs from opening block, keep header summary visible
+  const noMdPrepared = prepareDigestDisplay({
+    title: '月报',
+    summary: '独立摘要内容',
+    markdown: '',
+  });
+  assert.equal(noMdPrepared.showHeaderSummary, true);
+  assert.equal(noMdPrepared.blocks.length, 0);
+});
+
+test('Markdown renderer strictly neutralizes XSS payloads (<script>, <img>, javascript:, data:, vbscript:)', () => {
+  const xssMd = [
+    '# <script>alert("xss-heading")</script> 报告',
+    '',
+    '<img src=x onerror=alert(1)> 正常文字 [点我触发](javascript:alert(1)) 和 **[数据协议](data:text/html,<script>alert(2)</script>)**',
+    '',
+    '> [VBScript](vbscript:msgbox(1)) 以及 ![恶意图](javascript:void(0))',
+    '',
+    '| 列 | 载荷 |',
+    '| --- | --- |',
+    '| XSS | <iframe src="javascript:alert(3)"></iframe> [坏链](javascript:alert(4)) |',
+  ].join('\n');
+
+  const fakeDoc = createFakeDoc();
+  const frag = renderMarkdownToFragment(xssMd, fakeDoc);
+
+  // ZERO executable tags or untrusted links may be created
+  const forbiddenTags = collectNodes(frag, (n) =>
+    ['script', 'img', 'iframe', 'svg', 'object', 'embed', 'style'].includes(n.tagName || ''),
+  );
+  assert.equal(forbiddenTags.length, 0, 'Must never create raw HTML tags from Markdown');
+
+  const links = collectNodes(frag, (n) => n.tagName === 'a');
+  assert.equal(links.length, 0, 'All javascript:/data:/vbscript: links must be neutralized');
+
+  // Inline tokenizer also drops unsafe link nodes
+  const inlineToks = parseInlineMarkdown('[evil](javascript:alert(1)) [ok](https://example.com)');
+  assert.equal(inlineToks.filter((t) => t.type === 'link').length, 1);
+  assert.equal(inlineToks.find((t) => t.type === 'link').href, 'https://example.com/');
+
+  // Raw HTML stays harmless plain text
+  assert.ok(frag.textContent.includes('<script>alert("xss-heading")</script>'));
+  assert.ok(frag.textContent.includes('点我触发'));
+});
+
+test('site/assets/app.js never calls innerHTML, outerHTML, insertAdjacentHTML, or document.write', () => {
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const appJsSource = fs.readFileSync(path.join(rootDir, 'site', 'assets', 'app.js'), 'utf8');
+  const stripped = appJsSource
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+  assert.equal(/\b(innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b/.test(stripped), false);
+});
+
+test('every document.getElementById in site/assets/app.js exists in site/index.html', () => {
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const appJsSource = fs.readFileSync(path.join(rootDir, 'site', 'assets', 'app.js'), 'utf8');
+  const htmlSource = fs.readFileSync(path.join(rootDir, 'site', 'index.html'), 'utf8');
+
+  const idsInJs = new Set();
+  for (const m of appJsSource.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)) {
+    idsInJs.add(m[1]);
+  }
+  assert.ok(idsInJs.size > 30, 'Expected substantial DOM bindings in app.js');
+
+  for (const id of idsInJs) {
+    assert.ok(
+      htmlSource.includes(`id="${id}"`),
+      `DOM id="${id}" referenced in app.js is missing from site/index.html`,
+    );
+  }
+});
+
+/* ==========================================================================
+   7. Live Snapshot Contract Verification (v1 & v2 Compatible)
+   ========================================================================== */
+
+test('live site/data JSON snapshot (when present) satisfies v2 UI contract and URL safety', () => {
   const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const dataDir = path.join(rootDir, 'site', 'data');
   const radarPath = path.join(dataDir, 'radar.json');
@@ -495,12 +1053,16 @@ test('live site/data JSON snapshot (when present) satisfies UI contract and URL 
     assert.equal(counts.standard, meta.tracks.standard);
     assert.equal(counts.policy, meta.tracks.policy);
     assert.equal(counts.tech, meta.tracks.tech);
+    if (typeof meta.tracks.industry === 'number') {
+      assert.equal(counts.industry, meta.tracks.industry);
+    }
   }
 
   const health = computeSourceHealthSummary(normSources, meta);
   assert.equal(health.total, normSources.length);
 
   for (const item of items) {
+    assert.ok(getFeedbackKey(item), 'Every item must have a feedback key');
     if (item.url) {
       assert.ok(safeExternalUrl(item.url), `Invalid item URL: ${item.url}`);
     }
@@ -511,6 +1073,47 @@ test('live site/data JSON snapshot (when present) satisfies UI contract and URL 
   for (const src of normSources) {
     if (src.homepage) {
       assert.ok(safeExternalUrl(src.homepage), `Invalid source homepage: ${src.homepage}`);
+    }
+  }
+
+  // Optional v2 feedback_profile.json contract check
+  const fbProfilePath = path.join(dataDir, 'feedback_profile.json');
+  if (fs.existsSync(fbProfilePath)) {
+    const rawProfile = JSON.parse(fs.readFileSync(fbProfilePath, 'utf8'));
+    const normProfile = normalizeFeedbackProfile(rawProfile);
+    assert.ok(typeof normProfile.stats.up_count === 'number');
+    assert.ok(typeof normProfile.stats.down_count === 'number');
+  }
+
+  // Optional v2 digests.json contract check
+  const digestsPath = path.join(dataDir, 'digests.json');
+  if (fs.existsSync(digestsPath)) {
+    const rawDigests = JSON.parse(fs.readFileSync(digestsPath, 'utf8'));
+    const normDigests = normalizeDigestsPayload(rawDigests);
+    const fakeDoc = createFakeDoc();
+    for (const d of [...normDigests.weekly, ...normDigests.monthly]) {
+      assert.ok(d.key, 'Every digest must have a key');
+      assert.ok(Array.isArray(d.items), 'Every digest must have an items array');
+      if (d.markdown) {
+        const prepared = prepareDigestDisplay(d);
+        assert.equal(
+          prepared.blocks[0]?.type === 'heading' && prepared.blocks[0]?.level === 1,
+          false,
+          `Digest ${d.key} should deduplicate matching leading H1`,
+        );
+        const frag = renderAstToFragment(prepared.blocks, fakeDoc);
+        assert.ok(frag.childNodes.length > 0, `Digest ${d.key} markdown must render blocks`);
+        const forbidden = collectNodes(frag, (n) => ['script', 'img', 'iframe'].includes(n.tagName || ''));
+        assert.equal(forbidden.length, 0, `Digest ${d.key} must contain zero unsafe tags`);
+      }
+      for (const di of d.items) {
+        if (di.url) {
+          assert.ok(safeExternalUrl(di.url), `Invalid digest item URL: ${di.url}`);
+        }
+        if (di.pdf_url) {
+          assert.ok(safeExternalUrl(di.pdf_url), `Invalid digest PDF URL: ${di.pdf_url}`);
+        }
+      }
     }
   }
 });

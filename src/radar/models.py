@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-TRACKS = ("committee", "standard", "policy", "tech")
+TRACKS = ("committee", "standard", "policy", "industry", "tech")
 
 STAGE_RANK: dict[str, int] = {
     "": 0,
@@ -20,6 +20,10 @@ STAGE_RANK: dict[str, int] = {
     "标委会动态": 1,
     "标准动态": 1,
     "政策发布": 1,
+    "产业动态": 1,
+    "融资动态": 1,
+    "商业化": 1,
+    "新品发布": 1,
     "论文": 1,
     "预印本": 1,
     "版本发布": 1,
@@ -101,10 +105,47 @@ _PLAN_CODE_RE = re.compile(
 # Date parsing patterns
 _ISO_DATE_RE = re.compile(r"(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})")
 _CN_DATE_RE = re.compile(r"(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?")
+_EN_MONTHS: dict[str, int] = {
+    "jan": 1,
+    "january": 1,
+    "feb": 2,
+    "february": 2,
+    "mar": 3,
+    "march": 3,
+    "apr": 4,
+    "april": 4,
+    "may": 5,
+    "jun": 6,
+    "june": 6,
+    "jul": 7,
+    "july": 7,
+    "aug": 8,
+    "august": 8,
+    "sep": 9,
+    "sept": 9,
+    "september": 9,
+    "oct": 10,
+    "october": 10,
+    "nov": 11,
+    "november": 11,
+    "dec": 12,
+    "december": 12,
+}
+_EN_MONTH_ALT = "|".join(sorted(_EN_MONTHS.keys(), key=len, reverse=True))
+_EN_MDY_RE = re.compile(
+    rf"\b({_EN_MONTH_ALT})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?\s*,?\s*(20\d{{2}})\b",
+    re.IGNORECASE,
+)
+_EN_DMY_RE = re.compile(
+    rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({_EN_MONTH_ALT})\.?\s*,?\s*(20\d{{2}})\b",
+    re.IGNORECASE,
+)
 _COMPACT_URL_DATE_RE = re.compile(
     r"(?:^|[/_\-t])(20[123]\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?=[/_\-.]|$)"
 )
 _SLASH_YEAR_MONTH_RE = re.compile(r"/(20[123]\d)/(0?[1-9]|1[0-2])/(\d{1,2})/")
+_URL_YM_D_RE = re.compile(r"/(20[123]\d)(0[1-9]|1[0-2])/(0?[1-9]|[12]\d|3[01])(?:/|$)")
+_US_MDY_RE = re.compile(r"(?<!\d)(0?[1-9]|1[0-2])/(0?[1-9]|[12]\d|3[01])/(20[123]\d)(?!\d)")
 
 
 @dataclass
@@ -342,7 +383,7 @@ def normalize_title_key(title: str | None) -> str:
 def normalize_status(status: str | None) -> str:
     """Map raw status text to canonical Chinese lifecycle stage label."""
     text = strip_html(status)
-    if not text:
+    if not text or text.isdigit():
         return ""
     if text in STATUS_NORMALIZATION:
         return STATUS_NORMALIZATION[text]
@@ -451,10 +492,41 @@ def parse_date(value: Any) -> str | None:
         except (TypeError, ValueError, IndexError):
             pass
 
+    # English Month Day, Year (e.g., "December 22, 2026", "Dec. 22, 2026")
+    if any(ch.isalpha() for ch in text):
+        m = _EN_MDY_RE.search(text)
+        if m:
+            month = _EN_MONTHS.get(m.group(1).lower())
+            if month:
+                parsed = _valid_ymd(int(m.group(3)), month, int(m.group(2)))
+                if parsed:
+                    return parsed
+        m = _EN_DMY_RE.search(text)
+        if m:
+            month = _EN_MONTHS.get(m.group(2).lower())
+            if month:
+                parsed = _valid_ymd(int(m.group(3)), month, int(m.group(1)))
+                if parsed:
+                    return parsed
+
     # Slash URL date /2026/03/15/
     m = _SLASH_YEAR_MONTH_RE.search(text)
     if m:
         parsed = _valid_ymd(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        if parsed:
+            return parsed
+
+    # Slash URL date /202612/24/
+    m = _URL_YM_D_RE.search(text)
+    if m:
+        parsed = _valid_ymd(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        if parsed:
+            return parsed
+
+    # US numeric date MM/DD/YYYY (e.g., 12/23/2026)
+    m = _US_MDY_RE.search(text)
+    if m:
+        parsed = _valid_ymd(int(m.group(3)), int(m.group(1)), int(m.group(2)))
         if parsed:
             return parsed
 

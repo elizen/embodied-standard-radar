@@ -494,6 +494,103 @@ class TestAdapters(unittest.TestCase):
         self.assertEqual(tc1_res.items[0].url, "https://miittc1.caict.ac.cn/standardDetail?id=42")
         self.assertEqual(tc1_res.items[0].drafting_orgs, ["中国信通院", "智元机器人"])
 
+    def test_json_api_dot_paths_hf_daily_papers_and_templates(self) -> None:
+        hf_payload = [
+            {
+                "publishedAt": "2026-12-22T09:15:00.000Z",
+                "paper": {
+                    "id": "2612.11223",
+                    "title": "DexHumanoid: Whole-Body Vision-Language-Action Control",
+                    "summary": "A unified VLA foundation model for dexterous humanoid robots.",
+                    "authors": [
+                        {"name": "Jane Doe"},
+                        {"name": "John Smith"},
+                        {"name": "Li Wei"},
+                        {"name": "Chen Yu"},
+                    ],
+                    "ai_keywords": ["humanoid", "VLA"],
+                },
+            }
+        ]
+        src = SourceConfig(
+            id="hf-daily-papers",
+            name="Hugging Face Daily Papers",
+            track="tech",
+            adapter="json_api",
+            url="https://huggingface.co/api/daily_papers",
+            homepage="https://huggingface.co/papers",
+            params={
+                "default_level": "论文",
+                "field_map": {
+                    "id": "paper.id",
+                    "title": "paper.title",
+                    "summary": "paper.summary",
+                    "published_at": "publishedAt",
+                    "org": "paper.authors",
+                    "tags": "paper.ai_keywords",
+                    "url_template": "https://huggingface.co/papers/{paper.id}",
+                    "pdf_url_template": "https://arxiv.org/pdf/{paper.id}",
+                },
+            },
+        )
+        res = fetch_source(src, fetcher=lambda url, **kw: _mock_resp(url, json.dumps(hf_payload)))
+        self.assertIsNone(res.error)
+        self.assertEqual(len(res.items), 1)
+        it = res.items[0]
+        self.assertEqual(it.title, "DexHumanoid: Whole-Body Vision-Language-Action Control")
+        self.assertEqual(it.url, "https://huggingface.co/papers/2612.11223")
+        self.assertEqual(it.published_at, "2026-12-22")
+        self.assertEqual(it.org, "Jane Doe, John Smith, Li Wei et al.")
+        self.assertIn("humanoid", it.tags)
+        self.assertEqual(it.attachments[0]["url"], "https://arxiv.org/pdf/2612.11223")
+
+    def test_english_month_dates_html_cards_and_iso8859_gb18030_fallback(self) -> None:
+        from radar.models import parse_date
+
+        self.assertEqual(parse_date("December 22, 2026"), "2026-12-22")
+        self.assertEqual(parse_date("Dec. 5, 2026"), "2026-12-05")
+        self.assertEqual(parse_date("22 December 2026"), "2026-12-22")
+        self.assertEqual(parse_date("Sept 3rd, 2026"), "2026-09-03")
+        self.assertEqual(parse_date("12/23/2026"), "2026-12-23")
+        self.assertEqual(parse_date("https://www.robot-china.com/news/202612/24/97862.html"), "2026-12-24")
+
+        card_html = """
+        <html><body>
+          <div class="news-card">
+            <time datetime="2026-12-21T08:00:00Z">December 21, 2026</time>
+            <a href="/news/figure-03-mass-production">Figure unveils Figure 03 humanoid factory line</a>
+          </div>
+          <div class="news-card">
+            <span>Dec 19, 2026</span>
+            <a href="/news/agility-digit-deploy">Agility Robotics expands Digit commercial deployment</a>
+          </div>
+        </body></html>
+        """
+        src = SourceConfig(
+            id="oem-news",
+            name="OEM News",
+            track="industry",
+            adapter="html_list",
+            url="https://www.example.com/news",
+            params={"link_include_regex": r"/news/"},
+        )
+        res = fetch_source(src, fetcher=lambda url, **kw: _mock_resp(url, card_html))
+        self.assertIsNone(res.error)
+        self.assertEqual(len(res.items), 2)
+        self.assertEqual(res.items[0].published_at, "2026-12-21")
+        self.assertEqual(res.items[1].published_at, "2026-12-19")
+
+        # Server mislabels GB18030 bytes with weak ISO-8859-1 Content-Type header
+        raw_gb = "<html><body>机器人大讲堂：人形机器人量产突破</body></html>".encode("gb18030")
+        decoded = _decode_bytes(raw_gb, header_charset="ISO-8859-1")
+        self.assertIn("人形机器人量产突破", decoded)
+
+        # Numeric status enums (e.g. TC260 status: 2) should normalize to "" so default_status applies
+        from radar.models import normalize_status
+
+        self.assertEqual(normalize_status("2"), "")
+        self.assertEqual(normalize_status("征求意见"), "征求意见")
+
 
 if __name__ == "__main__":
     unittest.main()

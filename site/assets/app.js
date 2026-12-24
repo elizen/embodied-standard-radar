@@ -1,5 +1,5 @@
 /**
- * 具身智能与标准动态雷达 — Core Business Logic & Interactive UI
+ * 具身智能与标准动态雷达 — Core Business Logic & Interactive UI (v2)
  * Pure modular vanilla ES module (zero runtime dependencies, works in browser & Node tests)
  */
 
@@ -9,8 +9,17 @@ export const TRACK_META = Object.freeze({
   committee: { label: '标委会', short: '标委会' },
   standard: { label: '标准追踪', short: '标准' },
   policy: { label: '政策法规', short: '政策' },
+  industry: { label: '产业与资本', short: '产业' },
   tech: { label: '前沿技术', short: '技术' },
 });
+
+export const TRACK_ORDER = Object.freeze([
+  'committee',
+  'standard',
+  'policy',
+  'industry',
+  'tech',
+]);
 
 export const CANONICAL_LEVELS = Object.freeze(['国标', '行标', '团标', '国际']);
 
@@ -23,9 +32,79 @@ export const CANONICAL_STATUSES = Object.freeze([
   '废止',
 ]);
 
+export const CAPITAL_TAGS = Object.freeze([
+  '融资',
+  '并购',
+  'IPO',
+  '量产',
+  '商业化',
+  '供应链',
+  '新品发布',
+]);
+
+const CAPITAL_FINANCE_SET = new Set(['融资', '并购', 'IPO']);
+
+export const DOWNVOTE_REASONS = Object.freeze([
+  '不相关',
+  '偏花边水文',
+  '重复转载',
+  '级别太低',
+  '非关注领域',
+]);
+
+export const FEEDBACK_STORAGE_KEY = 'eai_radar_feedback_v1';
+const GITHUB_FEEDBACK_REPO = 'elizen/embodied-standard-radar';
+
+export const PROTECTED_CORE_TERMS = new Set([
+  '人形机器人',
+  '具身智能',
+  '具身智能体',
+  '国家标准',
+  '行业标准',
+  '强标',
+  '国标',
+  '标准',
+  '灵巧手',
+  '机器人',
+  '人工智能',
+  'humanoid',
+  'humanoids',
+  'embodied',
+  'robotics',
+  'robot',
+  'robots',
+  'standard',
+  'standards',
+]);
+
+const STOPWORDS_EN = new Set([
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'over', 'about',
+  'new', 'how', 'why', 'what', 'when', 'more', 'most', 'your', 'their', 'our',
+  'are', 'was', 'were', 'has', 'have', 'had', 'will', 'can', 'not', 'but', 'all',
+  'out', 'off', 'one', 'two', 'first', 'next', 'after', 'before', 'via', 'now',
+  'using', 'based', 'towards', 'toward', 'paper', 'news', 'update', 'release',
+]);
+
+const STOPWORDS_ZH = new Set([
+  '关于', '发布', '通知', '公告', '工作', '推进', '加强', '开展', '印发', '组织',
+  '召开', '举行', '正式', '最新', '今日', '今年', '中国', '国家', '全国', '行业',
+  '发展', '建设', '技术', '应用', '系统', '平台', '中心', '公司', '科技', '智能',
+  '相关', '领域', '产品', '服务', '消息', '报道', '我们', '如何', '为什么', '什么',
+]);
+
 /* ==========================================================================
-   1. Security & Formatting Utilities (Pure, Exported for Unit Tests)
+   1. Security, Environment & Formatting Utilities (Pure, Exported)
    ========================================================================== */
+
+/**
+ * Check whether the current hostname is a local development server.
+ * Used to avoid probing /api/health on public static hosts (zero DevTools 404s).
+ */
+export function isLocalHostname(hostname) {
+  if (typeof hostname !== 'string') return false;
+  const h = hostname.trim().toLowerCase();
+  return h === 'localhost' || h === '127.0.0.1';
+}
 
 /**
  * Strictly validate an external URL for safe navigation.
@@ -208,6 +287,9 @@ export function normalizeStatusMeta(rawStatus) {
     label.includes('正式发布') ||
     label.includes('政策发布') ||
     label.includes('版本发布') ||
+    label.includes('新品发布') ||
+    label.includes('商业化') ||
+    label.includes('量产') ||
     label === '发布'
   ) {
     return { label, tone: 'active' };
@@ -217,7 +299,10 @@ export function normalizeStatusMeta(rawStatus) {
     label.includes('正在审批') ||
     label.includes('报批') ||
     label.includes('公示') ||
-    label.includes('审查')
+    label.includes('审查') ||
+    label.includes('融资') ||
+    label.includes('并购') ||
+    label.includes('IPO')
   ) {
     return { label, tone: 'review' };
   }
@@ -254,6 +339,23 @@ export function normalizeDraftingOrgs(raw) {
   return out;
 }
 
+export function getCapitalTags(item) {
+  if (!item || !Array.isArray(item.tags)) return [];
+  const tagSet = new Set(item.tags.map((t) => String(t || '').trim().toUpperCase()));
+  const matched = [];
+  for (const cap of CAPITAL_TAGS) {
+    if (tagSet.has(cap.toUpperCase())) {
+      matched.push(cap);
+    }
+  }
+  return matched;
+}
+
+export function getFeedbackKey(item) {
+  if (!item || typeof item !== 'object') return '';
+  return String(item.project_key || item.id || item.url || '').trim();
+}
+
 export function normalizeItem(raw = {}) {
   const publishedAt = formatDateShort(raw.published_at || '');
   const firstSeen = typeof raw.first_seen === 'string' ? raw.first_seen.trim() : '';
@@ -287,7 +389,28 @@ export function normalizeItem(raw = {}) {
   const rawLevel = typeof raw.level === 'string' ? raw.level.trim() : '';
   const track = typeof raw.track === 'string' && TRACK_META[raw.track] ? raw.track : 'standard';
 
-  return {
+  const scoreNum = raw.score != null && raw.score !== '' && Number.isFinite(Number(raw.score))
+    ? Number(raw.score)
+    : null;
+  const weightDeltaNum = raw.weight_delta != null && raw.weight_delta !== '' && Number.isFinite(Number(raw.weight_delta))
+    ? Number(raw.weight_delta)
+    : 0;
+  const downweightReasons = Array.isArray(raw.downweight_reasons)
+    ? raw.downweight_reasons.map((r) => String(r || '').trim()).filter(Boolean)
+    : [];
+
+  let feedback = null;
+  if (raw.feedback && typeof raw.feedback === 'object') {
+    const v = String(raw.feedback.vote || '').trim().toLowerCase();
+    if (v === 'up' || v === 'down') {
+      feedback = {
+        vote: v,
+        reason: typeof raw.feedback.reason === 'string' ? raw.feedback.reason.trim() : '',
+      };
+    }
+  }
+
+  const normalized = {
     id: raw.id != null ? String(raw.id) : '',
     project_key: typeof raw.project_key === 'string' ? raw.project_key.trim() : '',
     track,
@@ -310,9 +433,15 @@ export function normalizeItem(raw = {}) {
     url: typeof raw.url === 'string' ? raw.url.trim() : '',
     attachments,
     tags,
+    capital_tags: getCapitalTags({ tags }),
     is_new: Boolean(raw.is_new),
     events,
+    score: scoreNum,
+    weight_delta: weightDeltaNum,
+    downweight_reasons: downweightReasons,
+    feedback,
   };
+  return normalized;
 }
 
 export function normalizeSource(raw = {}) {
@@ -344,7 +473,578 @@ export function normalizeSource(raw = {}) {
 }
 
 /* ==========================================================================
-   3. Filtering, Sorting, Counting & Pagination (Pure, Exported)
+   3. Feedback Engine & Client-Side Adaptive Downweighting (Pure, Exported)
+   ========================================================================== */
+
+export function normalizeFeedbackVoteRecord(raw = {}) {
+  if (!raw || typeof raw !== 'object') return null;
+  const vote = String(raw.vote || '').trim().toLowerCase();
+  if (vote !== 'up' && vote !== 'down') return null;
+  return {
+    vote,
+    reason: typeof raw.reason === 'string' ? raw.reason.trim() : '',
+    title: typeof raw.title === 'string' ? raw.title.trim() : '',
+    source_id: typeof raw.source_id === 'string' ? raw.source_id.trim() : '',
+    track: typeof raw.track === 'string' ? raw.track.trim() : '',
+    tags: Array.isArray(raw.tags)
+      ? raw.tags.map((t) => String(t || '').trim()).filter(Boolean)
+      : [],
+    voted_at: typeof raw.voted_at === 'string' ? raw.voted_at.trim() : '',
+  };
+}
+
+export function normalizeFeedbackProfile(raw = null) {
+  const empty = {
+    updated_at: '',
+    stats: { up_count: 0, down_count: 0 },
+    source_weights: {},
+    tag_weights: {},
+    downweighted_patterns: [],
+    summary_lines: [],
+  };
+  if (!raw || typeof raw !== 'object') return empty;
+
+  const sourceWeights = {};
+  if (raw.source_weights && typeof raw.source_weights === 'object') {
+    for (const [sid, info] of Object.entries(raw.source_weights)) {
+      if (!sid || !info || typeof info !== 'object') continue;
+      const delta = Number(info.weight_delta) || 0;
+      const status = typeof info.status === 'string'
+        ? info.status
+        : delta < 0 ? 'downweighted' : delta > 0 ? 'boosted' : 'normal';
+      sourceWeights[sid] = {
+        up: Number(info.up) || 0,
+        down: Number(info.down) || 0,
+        down_rate: Number(info.down_rate) || 0,
+        weight_delta: delta,
+        status,
+      };
+    }
+  }
+
+  const tagWeights = {};
+  if (raw.tag_weights && typeof raw.tag_weights === 'object') {
+    for (const [tag, info] of Object.entries(raw.tag_weights)) {
+      if (!tag) continue;
+      if (typeof info === 'number') {
+        tagWeights[tag] = { up: 0, down: 0, weight_delta: info };
+      } else if (info && typeof info === 'object') {
+        tagWeights[tag] = {
+          up: Number(info.up) || 0,
+          down: Number(info.down) || 0,
+          weight_delta: Number(info.weight_delta) || 0,
+        };
+      }
+    }
+  }
+
+  const patterns = [];
+  if (Array.isArray(raw.downweighted_patterns)) {
+    for (const p of raw.downweighted_patterns) {
+      if (!p) continue;
+      if (typeof p === 'string') {
+        patterns.push({ pattern: p.trim(), down_count: 1, up_count: 0, weight_delta: -12, reason: '' });
+      } else if (typeof p === 'object') {
+        const pat = String(p.pattern || p.token || p.keyword || '').trim();
+        if (!pat) continue;
+        patterns.push({
+          pattern: pat,
+          down_count: Number(p.down_count ?? p.count) || 1,
+          up_count: Number(p.up_count) || 0,
+          weight_delta: Number(p.weight_delta) || -12,
+          reason: typeof p.reason === 'string' ? p.reason.trim() : '',
+        });
+      }
+    }
+  } else if (raw.downweighted_patterns && typeof raw.downweighted_patterns === 'object') {
+    for (const [pat, info] of Object.entries(raw.downweighted_patterns)) {
+      if (!pat) continue;
+      if (typeof info === 'number') {
+        patterns.push({ pattern: pat, down_count: 1, up_count: 0, weight_delta: info, reason: '' });
+      } else if (info && typeof info === 'object') {
+        patterns.push({
+          pattern: pat,
+          down_count: Number(info.down_count ?? info.count) || 1,
+          up_count: Number(info.up_count) || 0,
+          weight_delta: Number(info.weight_delta) || -12,
+          reason: typeof info.reason === 'string' ? info.reason.trim() : '',
+        });
+      }
+    }
+  }
+
+  return {
+    updated_at: typeof raw.updated_at === 'string' ? raw.updated_at.trim() : '',
+    stats: {
+      up_count: Number(raw.stats?.up_count) || 0,
+      down_count: Number(raw.stats?.down_count) || 0,
+    },
+    source_weights: sourceWeights,
+    tag_weights: tagWeights,
+    downweighted_patterns: patterns,
+    summary_lines: Array.isArray(raw.summary_lines)
+      ? raw.summary_lines.map((s) => String(s || '').trim()).filter(Boolean)
+      : [],
+  };
+}
+
+/**
+ * Merge server-side votes, item-embedded .feedback, and browser localStorage overrides.
+ * localStore shape: { version: 1, updated_at, votes: {...}, cleared: { [key]: iso } }
+ */
+export function mergeFeedbackVotes(serverVotes = null, items = [], localStore = null) {
+  const merged = {};
+
+  // 1. Item-embedded votes from radar.json
+  if (Array.isArray(items)) {
+    for (const item of items) {
+      if (!item || !item.feedback) continue;
+      const key = getFeedbackKey(item);
+      if (!key) continue;
+      const rec = normalizeFeedbackVoteRecord({
+        vote: item.feedback.vote,
+        reason: item.feedback.reason || '',
+        title: item.title,
+        source_id: item.source_id,
+        track: item.track,
+        tags: item.tags,
+        voted_at: item.feedback.voted_at || '',
+      });
+      if (rec) merged[key] = rec;
+    }
+  }
+
+  // 2. Explicit server votes map (e.g. GET /api/feedback or profile.votes)
+  if (serverVotes && typeof serverVotes === 'object') {
+    for (const [key, rawRec] of Object.entries(serverVotes)) {
+      const rec = normalizeFeedbackVoteRecord(rawRec);
+      if (key && rec) merged[key] = rec;
+    }
+  }
+
+  // 3. Browser localStorage overrides & clears (for static hosting)
+  if (localStore && typeof localStore === 'object') {
+    const localVotes = localStore.votes && typeof localStore.votes === 'object' ? localStore.votes : {};
+    const localCleared = localStore.cleared && typeof localStore.cleared === 'object' ? localStore.cleared : {};
+
+    for (const [key, clearedAt] of Object.entries(localCleared)) {
+      if (!key || !merged[key]) continue;
+      const serverTime = parseTimestampMs(merged[key].voted_at || '');
+      const clearTime = parseTimestampMs(String(clearedAt || ''));
+      if (!Number.isFinite(serverTime) || !Number.isFinite(clearTime) || clearTime >= serverTime) {
+        delete merged[key];
+      }
+    }
+
+    for (const [key, rawRec] of Object.entries(localVotes)) {
+      const rec = normalizeFeedbackVoteRecord(rawRec);
+      if (!key || !rec) continue;
+      const existing = merged[key];
+      if (!existing) {
+        merged[key] = rec;
+      } else {
+        const localTime = parseTimestampMs(rec.voted_at || '');
+        const serverTime = parseTimestampMs(existing.voted_at || '');
+        if (!Number.isFinite(serverTime) || !Number.isFinite(localTime) || localTime >= serverTime) {
+          merged[key] = { ...existing, ...rec };
+        }
+      }
+    }
+  }
+
+  return merged;
+}
+
+/**
+ * Extract meaningful CJK 2-4 char tokens & English words from a title for pattern downweighting.
+ * Never returns stopwords or PROTECTED_CORE_TERMS.
+ */
+export function extractDownweightTokens(title) {
+  if (typeof title !== 'string' || !title.trim()) return [];
+  const tokens = new Set();
+
+  // English words (3+ chars)
+  const enMatches = title.toLowerCase().match(/[a-z][a-z0-9-]{2,}/g) || [];
+  for (const w of enMatches) {
+    if (STOPWORDS_EN.has(w) || PROTECTED_CORE_TERMS.has(w)) continue;
+    tokens.add(w);
+  }
+
+  // CJK segments split by punctuation/spaces/numbers
+  const cjkSegments = title.match(/[\u4e00-\u9fff]{2,}/g) || [];
+  for (const seg of cjkSegments) {
+    if (seg.length <= 4) {
+      if (!STOPWORDS_ZH.has(seg) && !PROTECTED_CORE_TERMS.has(seg)) {
+        tokens.add(seg);
+      }
+    } else {
+      // Extract non-overlapping / sliding 2-4 char distinctive chunks while skipping protected core substrings
+      let cleaned = seg;
+      for (const core of PROTECTED_CORE_TERMS) {
+        if (/[\u4e00-\u9fff]/.test(core)) {
+          cleaned = cleaned.replaceAll(core, '|');
+        }
+      }
+      const parts = cleaned.split('|').filter((p) => p.length >= 2);
+      for (const p of parts) {
+        if (p.length <= 4) {
+          if (!STOPWORDS_ZH.has(p) && !PROTECTED_CORE_TERMS.has(p)) {
+            tokens.add(p);
+          }
+        } else {
+          // Take leading & trailing 2-3 char phrases and bigrams
+          for (let n = 2; n <= 3; n += 1) {
+            for (let i = 0; i <= p.length - n; i += 1) {
+              const sub = p.slice(i, i + n);
+              if (!STOPWORDS_ZH.has(sub) && !PROTECTED_CORE_TERMS.has(sub)) {
+                tokens.add(sub);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return Array.from(tokens);
+}
+
+/**
+ * Compute live feedback profile (stats, source_weights, tag_weights, downweighted_patterns, summary_lines)
+ * from merged votes and optional backend base profile.
+ */
+export function computeClientFeedbackProfile(votes = {}, baseProfileRaw = null) {
+  const base = normalizeFeedbackProfile(baseProfileRaw);
+  const voteEntries = Object.entries(votes || {}).filter(([, v]) => v && (v.vote === 'up' || v.vote === 'down'));
+
+  let upCount = 0;
+  let downCount = 0;
+  const sourceStats = new Map();
+  const tagStats = new Map();
+  const tokenStats = new Map();
+
+  for (const [, rec] of voteEntries) {
+    const isUp = rec.vote === 'up';
+    if (isUp) upCount += 1;
+    else downCount += 1;
+
+    if (rec.source_id) {
+      const s = sourceStats.get(rec.source_id) || { up: 0, down: 0 };
+      if (isUp) s.up += 1;
+      else s.down += 1;
+      sourceStats.set(rec.source_id, s);
+    }
+
+    if (Array.isArray(rec.tags)) {
+      for (const rawTag of rec.tags) {
+        const tag = String(rawTag || '').trim();
+        if (!tag || PROTECTED_CORE_TERMS.has(tag) || PROTECTED_CORE_TERMS.has(tag.toLowerCase())) continue;
+        const t = tagStats.get(tag) || { up: 0, down: 0 };
+        if (isUp) t.up += 1;
+        else t.down += 1;
+        tagStats.set(tag, t);
+      }
+    }
+
+    if (rec.title) {
+      const toks = extractDownweightTokens(rec.title);
+      const isStrongNegativeReason = rec.reason === '偏花边水文' || rec.reason === '非关注领域';
+      for (const tok of toks) {
+        const st = tokenStats.get(tok) || { up: 0, down: 0, strongNeg: false, reason: '' };
+        if (isUp) {
+          st.up += 1;
+        } else {
+          st.down += 1;
+          if (isStrongNegativeReason) {
+            st.strongNeg = true;
+            st.reason = rec.reason;
+          } else if (rec.reason && !st.reason) {
+            st.reason = rec.reason;
+          }
+        }
+        tokenStats.set(tok, st);
+      }
+    }
+  }
+
+  // Merge source weights (preserve base profile sources not overridden by live votes)
+  const sourceWeights = { ...base.source_weights };
+  for (const [sid, s] of sourceStats.entries()) {
+    const total = s.up + s.down;
+    const downRate = total > 0 ? Number((s.down / total).toFixed(3)) : 0;
+    let delta = 0;
+    let status = 'normal';
+    if (s.down >= 2 && downRate >= 0.4) {
+      delta = -Math.min(30, 15 + (s.down - 2) * 5);
+      status = 'downweighted';
+    } else if (s.up >= 2 && s.down === 0) {
+      delta = 8;
+      status = 'boosted';
+    }
+    sourceWeights[sid] = {
+      up: s.up,
+      down: s.down,
+      down_rate: downRate,
+      weight_delta: delta,
+      status,
+    };
+  }
+
+  // Merge tag weights
+  const tagWeights = { ...base.tag_weights };
+  for (const [tag, t] of tagStats.entries()) {
+    let delta = 0;
+    if (t.down >= 2 && t.up === 0) delta = -10;
+    else if (t.up >= 2 && t.down === 0) delta = 5;
+    if (delta !== 0) {
+      tagWeights[tag] = { up: t.up, down: t.down, weight_delta: delta };
+    }
+  }
+
+  // Merge downweighted patterns
+  const patternMap = new Map();
+  for (const bp of base.downweighted_patterns) {
+    if (bp.pattern) patternMap.set(bp.pattern, { ...bp });
+  }
+  for (const [tok, st] of tokenStats.entries()) {
+    const qualifiesRepeated = st.down >= 2 && (st.up === 0 || st.down >= st.up * 2);
+    const qualifiesStrongReason = st.down >= 1 && st.strongNeg && st.up === 0;
+    if (qualifiesRepeated || qualifiesStrongReason) {
+      const delta = -Math.min(20, 10 + st.down * 3);
+      const prev = patternMap.get(tok);
+      if (!prev || delta < prev.weight_delta) {
+        patternMap.set(tok, {
+          pattern: tok,
+          down_count: st.down,
+          up_count: st.up,
+          weight_delta: delta,
+          reason: st.reason || '高频差评特征',
+        });
+      }
+    }
+  }
+
+  // Deduplicate redundant substrings when a longer pattern with equal count exists, and keep top 20
+  const allPatterns = Array.from(patternMap.values())
+    .filter((p) => !PROTECTED_CORE_TERMS.has(p.pattern) && !PROTECTED_CORE_TERMS.has(p.pattern.toLowerCase()))
+    .sort((a, b) => (a.weight_delta - b.weight_delta) || (b.down_count - a.down_count) || (b.pattern.length - a.pattern.length));
+
+  const prunedPatterns = [];
+  for (const cand of allPatterns) {
+    const coveredByLonger = prunedPatterns.some(
+      (kept) => kept.pattern.length > cand.pattern.length && kept.pattern.includes(cand.pattern) && kept.down_count >= cand.down_count,
+    );
+    if (!coveredByLonger) {
+      prunedPatterns.push(cand);
+    }
+    if (prunedPatterns.length >= 20) break;
+  }
+
+  const downweightedSourceIds = Object.entries(sourceWeights)
+    .filter(([, w]) => w.weight_delta < 0)
+    .map(([sid]) => sid);
+  const boostedSourceIds = Object.entries(sourceWeights)
+    .filter(([, w]) => w.weight_delta > 0)
+    .map(([sid]) => sid);
+
+  const summaryLines = [];
+  if (upCount > 0 || downCount > 0) {
+    summaryLines.push(`累计已标注 ${upCount + downCount} 条动态（👍 ${upCount} · 👎 ${downCount}）`);
+  }
+  if (downweightedSourceIds.length > 0) {
+    summaryLines.push(`已自动降权 ${downweightedSourceIds.length} 个高差评信源`);
+  }
+  if (boostedSourceIds.length > 0) {
+    summaryLines.push(`已优先加权 ${boostedSourceIds.length} 个高关注信源`);
+  }
+  if (prunedPatterns.length > 0) {
+    const sample = prunedPatterns.slice(0, 4).map((p) => `「${p.pattern}」`).join('、');
+    summaryLines.push(`已总结 ${prunedPatterns.length} 项负向特征词（如 ${sample}）`);
+  }
+  if (summaryLines.length === 0 && base.summary_lines.length > 0) {
+    summaryLines.push(...base.summary_lines);
+  }
+
+  return {
+    updated_at: new Date().toISOString(),
+    stats: {
+      up_count: voteEntries.length > 0 ? upCount : base.stats.up_count,
+      down_count: voteEntries.length > 0 ? downCount : base.stats.down_count,
+    },
+    source_weights: sourceWeights,
+    tag_weights: tagWeights,
+    downweighted_patterns: prunedPatterns,
+    summary_lines: summaryLines,
+  };
+}
+
+function estimateBaseScore(item) {
+  if (item.score != null && Number.isFinite(item.score)) {
+    return item.score - (Number(item.weight_delta) || 0);
+  }
+  let base = item.relevance === 'core' ? 75 : 50;
+  if (item.is_new) base += 6;
+  if (item.track === 'standard' || item.track === 'committee') base += 4;
+  return base;
+}
+
+/**
+ * Apply merged feedback votes + profile to an item to compute live effective score,
+ * weight delta, downweight reasons, and user vote state.
+ */
+export function applyFeedbackToItem(item, votes = {}, profile = null) {
+  const key = getFeedbackKey(item);
+  const voteRec = key && votes && votes[key] ? votes[key] : null;
+  const feedback = voteRec
+    ? { vote: voteRec.vote, reason: voteRec.reason || '' }
+    : null;
+
+  const baseScore = estimateBaseScore(item);
+  let delta = 0;
+  const reasons = [];
+
+  if (feedback?.vote === 'down') {
+    delta -= 40;
+    reasons.push(feedback.reason ? `已标记差评（${feedback.reason}）` : '已标记差评');
+  } else if (feedback?.vote === 'up') {
+    delta += 15;
+  }
+
+  if (profile && typeof profile === 'object') {
+    const srcWeight = item.source_id ? profile.source_weights?.[item.source_id] : null;
+    if (srcWeight && Number(srcWeight.weight_delta)) {
+      delta += Number(srcWeight.weight_delta);
+      if (srcWeight.weight_delta < 0) {
+        reasons.push(`信源降权: ${item.source_name || item.source_id} (${srcWeight.weight_delta})`);
+      }
+    }
+
+    if (profile.tag_weights && Array.isArray(item.tags)) {
+      for (const tag of item.tags) {
+        const tw = profile.tag_weights[tag];
+        const td = tw && typeof tw === 'object' ? Number(tw.weight_delta) : Number(tw);
+        if (Number.isFinite(td) && td !== 0) {
+          delta += td;
+          if (td < 0) reasons.push(`标签降权: ${tag} (${td})`);
+        }
+      }
+    }
+
+    if (Array.isArray(profile.downweighted_patterns) && profile.downweighted_patterns.length > 0) {
+      const text = `${item.title || ''} ${item.summary || ''}`.toLowerCase();
+      let patternPenaltyTotal = 0;
+      for (const pat of profile.downweighted_patterns) {
+        const kw = String(pat.pattern || '').trim();
+        if (!kw) continue;
+        if (text.includes(kw.toLowerCase())) {
+          const pd = Number(pat.weight_delta) || -12;
+          patternPenaltyTotal += pd;
+          reasons.push(`特征降权: 「${kw}」 (${pd})`);
+          if (patternPenaltyTotal <= -25) break;
+        }
+      }
+      delta += Math.max(-25, patternPenaltyTotal);
+    }
+  }
+
+  // Fallback to backend-computed downweight reasons if client had none for this item
+  if (reasons.length === 0 && feedback?.vote !== 'up' && item.weight_delta < 0) {
+    delta = item.weight_delta;
+    if (Array.isArray(item.downweight_reasons) && item.downweight_reasons.length > 0) {
+      reasons.push(...item.downweight_reasons);
+    } else {
+      reasons.push(`规则降权 (${item.weight_delta})`);
+    }
+  }
+
+  const effectiveScore = Math.max(0, Math.min(100, Math.round(baseScore + delta)));
+  const isDownvoted = feedback?.vote === 'down';
+  const isAutoDownweighted = !isDownvoted && delta < 0;
+
+  return {
+    ...item,
+    feedback,
+    effective_score: effectiveScore,
+    effective_weight_delta: delta,
+    effective_downweight_reasons: reasons,
+    is_downvoted: isDownvoted,
+    is_auto_downweighted: isAutoDownweighted,
+  };
+}
+
+/**
+ * Build strict `config/feedback.json` (version 1) export payload compatible with
+ * `python3 tracker.py feedback import feedback.json`.
+ */
+export function buildFeedbackExportPayload(votes = {}) {
+  const cleanVotes = {};
+  for (const [key, rawRec] of Object.entries(votes || {})) {
+    const rec = normalizeFeedbackVoteRecord(rawRec);
+    if (!key || !rec) continue;
+    cleanVotes[key] = {
+      vote: rec.vote,
+      reason: rec.reason || '',
+      title: rec.title || '',
+      source_id: rec.source_id || '',
+      track: rec.track || '',
+      tags: Array.isArray(rec.tags) ? rec.tags : [],
+      voted_at: rec.voted_at || new Date().toISOString(),
+    };
+  }
+  return {
+    version: 1,
+    updated_at: new Date().toISOString(),
+    votes: cleanVotes,
+  };
+}
+
+/**
+ * Build a pre-filled GitHub Issue URL for one-click feedback sync on static Pages.
+ */
+export function buildGitHubFeedbackSyncUrl(votes = {}, profile = null, repo = GITHUB_FEEDBACK_REPO) {
+  const payload = buildFeedbackExportPayload(votes);
+  const voteEntries = Object.values(payload.votes);
+  const up = voteEntries.filter((v) => v.vote === 'up').length;
+  const down = voteEntries.filter((v) => v.vote === 'down').length;
+
+  const title = `[Feedback Sync] 偏好与降权同步 (👍${up} / 👎${down})`;
+  const summaryLines = Array.isArray(profile?.summary_lines) && profile.summary_lines.length > 0
+    ? profile.summary_lines.map((l) => `- ${l}`).join('\n')
+    : `- 👍 关注: ${up} 条\n- 👎 差评: ${down} 条`;
+
+  let jsonText = JSON.stringify(payload, null, 2);
+  let truncatedNote = '';
+  if (jsonText.length > 4200) {
+    // Keep URL safely within browser & GitHub query limits
+    const trimmedVotes = {};
+    const recentKeys = Object.entries(payload.votes)
+      .sort((a, b) => String(b[1].voted_at || '').localeCompare(String(a[1].voted_at || '')))
+      .slice(0, 12);
+    for (const [k, v] of recentKeys) trimmedVotes[k] = v;
+    jsonText = JSON.stringify({ ...payload, votes: trimmedVotes }, null, 2);
+    truncatedNote = '\n> 注：因记录较多，此处仅附最近 12 条摘要；完整配置请使用「导出 feedback.json」后执行 `python3 tracker.py feedback import feedback.json`。\n';
+  }
+
+  const body = [
+    '### 具身智能与标准动态雷达 — 偏好反馈同步',
+    '',
+    summaryLines,
+    truncatedNote,
+    '```json',
+    jsonText,
+    '```',
+  ].join('\n');
+
+  const params = new URLSearchParams({
+    title,
+    body,
+    labels: 'feedback-sync',
+  });
+  return `https://github.com/${repo}/issues/new?${params.toString()}`;
+}
+
+/* ==========================================================================
+   4. Filtering, Sorting, Counting & Pagination (Pure, Exported)
    ========================================================================== */
 
 export function resolveDefaultRelevance(items) {
@@ -352,13 +1052,14 @@ export function resolveDefaultRelevance(items) {
   return items.some((it) => it && it.relevance === 'core') ? 'core' : 'all';
 }
 
-export function computeTrackCounts(items, { relevance = 'all' } = {}) {
-  const counts = { all: 0, committee: 0, standard: 0, policy: 0, tech: 0 };
+export function computeTrackCounts(items, { relevance = 'all', hideDownvoted = false } = {}) {
+  const counts = { all: 0, committee: 0, standard: 0, policy: 0, industry: 0, tech: 0 };
   if (!Array.isArray(items)) return counts;
 
   for (const item of items) {
     if (!item) continue;
     if (relevance === 'core' && item.relevance !== 'core') continue;
+    if (hideDownvoted && (item.is_downvoted || item.feedback?.vote === 'down')) continue;
     counts.all += 1;
     if (Object.prototype.hasOwnProperty.call(counts, item.track)) {
       counts[item.track] += 1;
@@ -367,14 +1068,17 @@ export function computeTrackCounts(items, { relevance = 'all' } = {}) {
   return counts;
 }
 
-export function computeRelevanceCounts(items, { track = 'all' } = {}) {
+export function computeRelevanceCounts(items, { track = 'all', hideDownvoted = false } = {}) {
   let core = 0;
   let all = 0;
   if (!Array.isArray(items)) return { core, all };
 
   for (const item of items) {
     if (!item) continue;
-    if (track && track !== 'all' && item.track !== track) continue;
+    if (track && track !== 'all' && track !== 'sources' && track !== 'digests' && item.track !== track) {
+      continue;
+    }
+    if (hideDownvoted && (item.is_downvoted || item.feedback?.vote === 'down')) continue;
     all += 1;
     if (item.relevance === 'core') core += 1;
   }
@@ -468,6 +1172,7 @@ export function filterItems(items, filters = {}) {
     status = '',
     sourceId = '',
     onlyNew = false,
+    hideDownvoted = false,
     query = '',
   } = filters;
 
@@ -475,8 +1180,11 @@ export function filterItems(items, filters = {}) {
 
   return items.filter((item) => {
     if (!item) return false;
-    if (track && track !== 'all' && track !== 'sources' && item.track !== track) return false;
+    if (track && track !== 'all' && track !== 'sources' && track !== 'digests' && item.track !== track) {
+      return false;
+    }
     if (relevance === 'core' && item.relevance !== 'core') return false;
+    if (hideDownvoted && (item.is_downvoted || item.feedback?.vote === 'down')) return false;
     if (normalizedFilterLevel) {
       const itemCanon = item.level_canonical || normalizeLevel(item.level || '');
       if (itemCanon !== normalizedFilterLevel && item.level !== level) return false;
@@ -529,8 +1237,23 @@ export function sortItems(items, sortBy = 'published_at') {
 
   const dateKey = (it) => it.effective_date || formatDateShort(it.published_at || '') || formatDateShort(it.first_seen || '');
   const relRank = (it) => (it.relevance === 'core' ? 0 : 1);
+  const recScore = (it) => {
+    if (Number.isFinite(it.effective_score)) return it.effective_score;
+    if (Number.isFinite(it.score)) return it.score;
+    return estimateBaseScore(it) + (Number(it.weight_delta) || 0);
+  };
 
   copy.sort((a, b) => {
+    if (sortBy === 'recommended') {
+      const sDiff = recScore(b) - recScore(a);
+      if (sDiff !== 0) return sDiff;
+      const dCmp = dateKey(b).localeCompare(dateKey(a));
+      if (dCmp !== 0) return dCmp;
+      const rCmp = relRank(a) - relRank(b);
+      if (rCmp !== 0) return rCmp;
+      return (a.title || '').localeCompare(b.title || '', 'zh-CN');
+    }
+
     if (sortBy === 'first_seen') {
       const fsCmp = (b.first_seen || '').localeCompare(a.first_seen || '');
       if (fsCmp !== 0) return fsCmp;
@@ -615,7 +1338,6 @@ export function findItemForChange(items, change) {
     if (byTitle) return byTitle;
   }
 
-  // Graceful synthetic item for changes not present in radar.json
   return normalizeItem({
     project_key: change.project_key || '',
     title: change.title || '(状态变更记录)',
@@ -640,7 +1362,569 @@ export function findItemForChange(items, change) {
 }
 
 /* ==========================================================================
-   4. Safe DOM Builders & Interactive Application Controller (Browser Only)
+   5. Digests Normalization & Strictly XSS-Safe Vanilla Markdown Engine
+   ========================================================================== */
+
+export function normalizeDigestItem(raw = {}) {
+  const track = typeof raw.track === 'string' && TRACK_META[raw.track] ? raw.track : 'standard';
+  const rawSection = String(raw.section || raw.category || '').trim().toLowerCase();
+  const isUnderRadar = rawSection === 'under_the_radar' || rawSection === 'blindspot' || raw.is_under_the_radar === true;
+  const section = isUnderRadar ? 'under_the_radar' : 'must_read';
+
+  const viaRaw = String(raw.fetched_via || raw.archived_via || raw.archive_method || '').trim().toLowerCase();
+  let archiveBadge = '';
+  if (viaRaw.includes('jina')) archiveBadge = '已归档 · Jina';
+  else if (viaRaw.includes('defuddle')) archiveBadge = '已归档 · Defuddle';
+  else if (viaRaw.includes('samr')) archiveBadge = '已归档 · SAMR';
+  else if (viaRaw.includes('direct') || viaRaw.includes('html')) archiveBadge = '已归档 · 原文';
+  else if (viaRaw) archiveBadge = `已归档 · ${raw.fetched_via || viaRaw}`;
+  else if (raw.archived_file || raw.source_file || raw.archived === true) archiveBadge = '已归档';
+
+  const localAttachments = Array.isArray(raw.local_attachments)
+    ? raw.local_attachments.map((x) => (typeof x === 'string' ? x : String(x?.path || x?.file || ''))).filter(Boolean)
+    : [];
+  const pdfUrl = typeof raw.pdf_url === 'string' ? raw.pdf_url.trim() : '';
+  const hasPdf = Boolean(
+    raw.has_pdf ||
+    pdfUrl ||
+    localAttachments.some((f) => f.toLowerCase().endsWith('.pdf')) ||
+    (Array.isArray(raw.attachments) && raw.attachments.some((a) => String(a?.url || '').toLowerCase().includes('.pdf'))),
+  );
+
+  return {
+    rank: Number.isFinite(Number(raw.rank)) ? Number(raw.rank) : 0,
+    project_key: typeof raw.project_key === 'string' ? raw.project_key.trim() : '',
+    title: typeof raw.title === 'string' ? raw.title.trim() : '(未命名条目)',
+    track,
+    section,
+    status: typeof raw.status === 'string' ? raw.status.trim() : '',
+    source_name: typeof raw.source_name === 'string' ? raw.source_name.trim() : '',
+    published_at: formatDateShort(raw.published_at || ''),
+    url: typeof raw.url === 'string' ? raw.url.trim() : '',
+    pdf_url: pdfUrl,
+    fetched_via: viaRaw,
+    archive_badge: archiveBadge,
+    archived_file: typeof raw.archived_file === 'string' ? raw.archived_file.trim() : '',
+    local_attachments: localAttachments,
+    has_pdf: hasPdf,
+  };
+}
+
+export function normalizeDigest(raw = {}, fallbackPeriod = 'weekly') {
+  const period = raw.period === 'monthly' ? 'monthly' : (raw.period === 'weekly' ? 'weekly' : fallbackPeriod);
+  const items = Array.isArray(raw.items) ? raw.items.map(normalizeDigestItem) : [];
+  const archivedCount = Number.isFinite(Number(raw.archived_count))
+    ? Number(raw.archived_count)
+    : items.filter((i) => Boolean(i.archive_badge)).length;
+
+  return {
+    key: typeof raw.key === 'string' ? raw.key.trim() : '',
+    period,
+    title: typeof raw.title === 'string' && raw.title.trim()
+      ? raw.title.trim()
+      : `${raw.key || ''} ${period === 'monthly' ? '月度深度研报' : '每周深度简报'}`.trim(),
+    date_range: typeof raw.date_range === 'string' ? raw.date_range.trim() : '',
+    item_count: Number.isFinite(Number(raw.item_count)) ? Number(raw.item_count) : items.length,
+    archived_count: archivedCount,
+    summary: typeof raw.summary === 'string' ? raw.summary.trim() : '',
+    markdown: typeof raw.markdown === 'string' ? raw.markdown : '',
+    items,
+  };
+}
+
+export function normalizeDigestsPayload(raw = null) {
+  if (!raw || typeof raw !== 'object') {
+    return { generated_at: '', weekly: [], monthly: [] };
+  }
+  const weekly = Array.isArray(raw.weekly)
+    ? raw.weekly.filter(Boolean).map((d) => normalizeDigest(d, 'weekly'))
+    : [];
+  const monthly = Array.isArray(raw.monthly)
+    ? raw.monthly.filter(Boolean).map((d) => normalizeDigest(d, 'monthly'))
+    : [];
+  return {
+    generated_at: typeof raw.generated_at === 'string' ? raw.generated_at.trim() : '',
+    weekly,
+    monthly,
+  };
+}
+
+/**
+ * Pure inline Markdown tokenizer (strictly XSS-safe: produces AST tokens only,
+ * validates every link URL via safeExternalUrl).
+ * Supports: `code`, [label](url), **bold**, __bold__, *italic*, _italic_.
+ */
+export function parseInlineMarkdown(text) {
+  if (typeof text !== 'string' || !text) return [];
+  const tokens = [];
+  let i = 0;
+  const len = text.length;
+
+  const pushText = (chunk) => {
+    if (!chunk) return;
+    const prev = tokens[tokens.length - 1];
+    if (prev && prev.type === 'text') {
+      prev.value += chunk;
+    } else {
+      tokens.push({ type: 'text', value: chunk });
+    }
+  };
+
+  while (i < len) {
+    // 1. Inline code `...`
+    if (text[i] === '`') {
+      const end = text.indexOf('`', i + 1);
+      if (end > i + 1) {
+        tokens.push({ type: 'code', value: text.slice(i + 1, end) });
+        i = end + 1;
+        continue;
+      }
+    }
+
+    // 2. Links [label](url) & Images ![alt](url) (rendered strictly as safe external link or plain text, never untrusted <img>)
+    const isImageSyntax = text[i] === '!' && text[i + 1] === '[';
+    if (text[i] === '[' || isImageSyntax) {
+      const bracketStart = isImageSyntax ? i + 1 : i;
+      const closeBracket = text.indexOf(']', bracketStart + 1);
+      if (closeBracket > bracketStart && text[closeBracket + 1] === '(') {
+        let depth = 1;
+        let j = closeBracket + 2;
+        while (j < len && depth > 0) {
+          if (text[j] === '(') depth += 1;
+          else if (text[j] === ')') depth -= 1;
+          if (depth > 0) j += 1;
+        }
+        if (depth === 0) {
+          const label = text.slice(bracketStart + 1, closeBracket);
+          const rawUrl = text.slice(closeBracket + 2, j).trim().split(/\s+/)[0] || '';
+          const safeHref = safeExternalUrl(rawUrl);
+          if (safeHref) {
+            tokens.push({
+              type: 'link',
+              href: safeHref,
+              children: parseInlineMarkdown(label || (isImageSyntax ? '图片链接' : safeHref)),
+            });
+          } else {
+            const fallbackChildren = parseInlineMarkdown(label);
+            for (const ch of fallbackChildren) {
+              if (ch.type === 'text') pushText(ch.value);
+              else tokens.push(ch);
+            }
+          }
+          i = j + 1;
+          continue;
+        }
+      }
+    }
+
+    // 3. Bold **...** or __...__
+    if ((text[i] === '*' && text[i + 1] === '*') || (text[i] === '_' && text[i + 1] === '_')) {
+      const delim = text.slice(i, i + 2);
+      const end = text.indexOf(delim, i + 2);
+      if (end > i + 2) {
+        tokens.push({
+          type: 'strong',
+          children: parseInlineMarkdown(text.slice(i + 2, end)),
+        });
+        i = end + 2;
+        continue;
+      }
+    }
+
+    // 4. Italic *...* or _..._ (avoid breaking snake_case words)
+    if (text[i] === '*' || (text[i] === '_' && (i === 0 || !/[a-zA-Z0-9]/.test(text[i - 1])))) {
+      const delim = text[i];
+      if (text[i + 1] !== ' ' && text[i + 1] !== delim) {
+        const end = text.indexOf(delim, i + 1);
+        if (end > i + 1 && text[end - 1] !== ' ') {
+          tokens.push({
+            type: 'em',
+            children: parseInlineMarkdown(text.slice(i + 1, end)),
+          });
+          i = end + 1;
+          continue;
+        }
+      }
+    }
+
+    pushText(text[i]);
+    i += 1;
+  }
+
+  return tokens;
+}
+
+function splitTableRow(line) {
+  let trimmed = line.trim();
+  if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
+  if (trimmed.endsWith('|')) trimmed = trimmed.slice(0, -1);
+  return trimmed.split('|').map((cell) => cell.trim());
+}
+
+function parseTableAlignments(sepLine) {
+  if (!sepLine || !sepLine.includes('-')) return null;
+  const cells = splitTableRow(sepLine);
+  if (cells.length === 0) return null;
+  const aligns = [];
+  for (const c of cells) {
+    if (!/^:?-{2,}:?$/.test(c)) return null;
+    if (c.startsWith(':') && c.endsWith(':')) aligns.push('center');
+    else if (c.endsWith(':')) aligns.push('right');
+    else aligns.push('left');
+  }
+  return aligns;
+}
+
+function isHorizontalRule(line) {
+  return /^(\s*)([-*_])(\s*\2){2,}\s*$/.test(line);
+}
+
+/**
+ * Pure block-level Markdown AST parser (no raw HTML injection!).
+ * Supports h1-h4, paragraphs, bold/italic/inline code, links, blockquotes,
+ * ul/ol lists, hairline tables, horizontal rules, and fenced code blocks.
+ */
+export function parseMarkdownToAst(markdown) {
+  if (typeof markdown !== 'string' || !markdown.trim()) return [];
+  const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
+  const blocks = [];
+  let idx = 0;
+
+  while (idx < lines.length) {
+    const line = lines[idx];
+    const trimmed = line.trim();
+
+    // Blank line
+    if (!trimmed) {
+      idx += 1;
+      continue;
+    }
+
+    // Fenced code block ```
+    if (/^```/.test(trimmed)) {
+      const lang = trimmed.slice(3).trim();
+      const codeLines = [];
+      idx += 1;
+      while (idx < lines.length && !/^```\s*$/.test(lines[idx].trim())) {
+        codeLines.push(lines[idx]);
+        idx += 1;
+      }
+      if (idx < lines.length) idx += 1;
+      blocks.push({ type: 'code_block', lang, value: codeLines.join('\n') });
+      continue;
+    }
+
+    // Headings # .. #### (clamp h5/h6 to h4)
+    const headingMatch = trimmed.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+    if (headingMatch) {
+      const level = Math.min(4, headingMatch[1].length);
+      blocks.push({
+        type: 'heading',
+        level,
+        children: parseInlineMarkdown(headingMatch[2]),
+      });
+      idx += 1;
+      continue;
+    }
+
+    // Horizontal rule
+    if (isHorizontalRule(trimmed)) {
+      blocks.push({ type: 'hr' });
+      idx += 1;
+      continue;
+    }
+
+    // Markdown Table (header + separator row)
+    if (trimmed.includes('|') && idx + 1 < lines.length) {
+      const aligns = parseTableAlignments(lines[idx + 1].trim());
+      if (aligns) {
+        const headerCells = splitTableRow(trimmed).map((c) => parseInlineMarkdown(c));
+        const rows = [];
+        idx += 2;
+        while (idx < lines.length && lines[idx].trim() && lines[idx].includes('|')) {
+          rows.push(splitTableRow(lines[idx]).map((c) => parseInlineMarkdown(c)));
+          idx += 1;
+        }
+        blocks.push({
+          type: 'table',
+          aligns,
+          headers: headerCells,
+          rows,
+        });
+        continue;
+      }
+    }
+
+    // Blockquote > ...
+    if (/^>\s?/.test(trimmed)) {
+      const quoteLines = [];
+      while (idx < lines.length && /^>\s?/.test(lines[idx].trim())) {
+        quoteLines.push(lines[idx].trim().replace(/^>\s?/, ''));
+        idx += 1;
+      }
+      blocks.push({
+        type: 'blockquote',
+        blocks: parseMarkdownToAst(quoteLines.join('\n')),
+      });
+      continue;
+    }
+
+    // Unordered list - / * / + (supports indented nested sub-bullets)
+    if (/^[-*+]\s+/.test(trimmed)) {
+      const items = [];
+      const baseIndent = line.match(/^\s*/)[0].length;
+      while (idx < lines.length && /^\s*[-*+]\s+/.test(lines[idx])) {
+        const curIndent = lines[idx].match(/^\s*/)[0].length;
+        const content = lines[idx].replace(/^\s*[-*+]\s+/, '').trim();
+        const tokens = parseInlineMarkdown(content);
+        if (curIndent >= baseIndent + 2 && items.length > 0) {
+          items[items.length - 1].subItems.push(tokens);
+        } else {
+          items.push({ tokens, subItems: [] });
+        }
+        idx += 1;
+      }
+      blocks.push({ type: 'list', ordered: false, items });
+      continue;
+    }
+
+    // Ordered list 1. / 2. (supports indented nested sub-bullets)
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items = [];
+      const baseIndent = line.match(/^\s*/)[0].length;
+      while (idx < lines.length && (/^\s*\d+\.\s+/.test(lines[idx]) || /^\s{2,}[-*+]\s+/.test(lines[idx]))) {
+        const curIndent = lines[idx].match(/^\s*/)[0].length;
+        if (curIndent >= baseIndent + 2 && /^\s*[-*+]\s+/.test(lines[idx]) && items.length > 0) {
+          const content = lines[idx].replace(/^\s*[-*+]\s+/, '').trim();
+          items[items.length - 1].subItems.push(parseInlineMarkdown(content));
+        } else {
+          const content = lines[idx].replace(/^\s*\d+\.\s+/, '').trim();
+          items.push({ tokens: parseInlineMarkdown(content), subItems: [] });
+        }
+        idx += 1;
+      }
+      blocks.push({ type: 'list', ordered: true, items });
+      continue;
+    }
+
+    // Paragraph (absorb consecutive plain lines)
+    const paraLines = [trimmed];
+    idx += 1;
+    while (idx < lines.length) {
+      const nextTrimmed = lines[idx].trim();
+      if (
+        !nextTrimmed ||
+        /^```/.test(nextTrimmed) ||
+        /^#{1,6}\s+/.test(nextTrimmed) ||
+        isHorizontalRule(nextTrimmed) ||
+        /^>\s?/.test(nextTrimmed) ||
+        /^[-*+]\s+/.test(nextTrimmed) ||
+        /^\d+\.\s+/.test(nextTrimmed) ||
+        (nextTrimmed.includes('|') && idx + 1 < lines.length && parseTableAlignments(lines[idx + 1].trim()))
+      ) {
+        break;
+      }
+      paraLines.push(nextTrimmed);
+      idx += 1;
+    }
+    blocks.push({
+      type: 'paragraph',
+      children: parseInlineMarkdown(paraLines.join(' ')),
+    });
+  }
+
+  return blocks;
+}
+
+function renderInlineTokensToDom(tokens, doc, parent) {
+  for (const tok of tokens) {
+    if (tok.type === 'text') {
+      parent.appendChild(doc.createTextNode(tok.value));
+    } else if (tok.type === 'code') {
+      const code = doc.createElement('code');
+      code.textContent = tok.value;
+      parent.appendChild(code);
+    } else if (tok.type === 'strong') {
+      const strong = doc.createElement('strong');
+      renderInlineTokensToDom(tok.children || [], doc, strong);
+      parent.appendChild(strong);
+    } else if (tok.type === 'em') {
+      const em = doc.createElement('em');
+      renderInlineTokensToDom(tok.children || [], doc, em);
+      parent.appendChild(em);
+    } else if (tok.type === 'link') {
+      const safeHref = safeExternalUrl(tok.href);
+      if (safeHref) {
+        const a = doc.createElement('a');
+        a.href = safeHref;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        renderInlineTokensToDom(tok.children || [], doc, a);
+        parent.appendChild(a);
+      } else {
+        renderInlineTokensToDom(tok.children || [], doc, parent);
+      }
+    }
+  }
+}
+
+function renderBlocksToDom(blocks, doc, container) {
+  for (const block of blocks) {
+    if (block.type === 'heading') {
+      const tag = `h${Math.max(1, Math.min(4, block.level || 2))}`;
+      const h = doc.createElement(tag);
+      renderInlineTokensToDom(block.children || [], doc, h);
+      container.appendChild(h);
+    } else if (block.type === 'paragraph') {
+      const p = doc.createElement('p');
+      renderInlineTokensToDom(block.children || [], doc, p);
+      container.appendChild(p);
+    } else if (block.type === 'hr') {
+      container.appendChild(doc.createElement('hr'));
+    } else if (block.type === 'code_block') {
+      const pre = doc.createElement('pre');
+      const code = doc.createElement('code');
+      code.textContent = block.value || '';
+      pre.appendChild(code);
+      container.appendChild(pre);
+    } else if (block.type === 'blockquote') {
+      const bq = doc.createElement('blockquote');
+      renderBlocksToDom(block.blocks || [], doc, bq);
+      container.appendChild(bq);
+    } else if (block.type === 'list') {
+      const list = doc.createElement(block.ordered ? 'ol' : 'ul');
+      for (const entry of block.items || []) {
+        const li = doc.createElement('li');
+        const tokens = Array.isArray(entry) ? entry : (entry?.tokens || []);
+        renderInlineTokensToDom(tokens, doc, li);
+        const subItems = !Array.isArray(entry) && Array.isArray(entry?.subItems) ? entry.subItems : [];
+        if (subItems.length > 0) {
+          const subUl = doc.createElement('ul');
+          subUl.className = 'md-sublist';
+          for (const subToks of subItems) {
+            const subLi = doc.createElement('li');
+            renderInlineTokensToDom(subToks, doc, subLi);
+            subUl.appendChild(subLi);
+          }
+          li.appendChild(subUl);
+        }
+        list.appendChild(li);
+      }
+      container.appendChild(list);
+    } else if (block.type === 'table') {
+      const wrap = doc.createElement('div');
+      wrap.className = 'md-table-wrap';
+      const table = doc.createElement('table');
+      table.className = 'md-table';
+
+      const thead = doc.createElement('thead');
+      const hTr = doc.createElement('tr');
+      const colCount = Math.max(block.headers.length, block.aligns.length);
+      for (let c = 0; c < colCount; c += 1) {
+        const th = doc.createElement('th');
+        const align = block.aligns[c];
+        if (align && align !== 'left') th.style.textAlign = align;
+        renderInlineTokensToDom(block.headers[c] || [], doc, th);
+        hTr.appendChild(th);
+      }
+      thead.appendChild(hTr);
+      table.appendChild(thead);
+
+      const tbody = doc.createElement('tbody');
+      for (const row of block.rows || []) {
+        const tr = doc.createElement('tr');
+        for (let c = 0; c < colCount; c += 1) {
+          const td = doc.createElement('td');
+          const align = block.aligns[c];
+          if (align && align !== 'left') td.style.textAlign = align;
+          renderInlineTokensToDom(row[c] || [], doc, td);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      container.appendChild(wrap);
+    }
+  }
+}
+
+/**
+ * Render Markdown strictly to safe DOM nodes (ZERO innerHTML).
+ * Accepts an optional document-like object for Node unit testing.
+ */
+export function renderMarkdownToFragment(markdown, doc = typeof document !== 'undefined' ? document : null) {
+  if (!doc) return null;
+  const frag = doc.createDocumentFragment();
+  const ast = parseMarkdownToAst(markdown);
+  renderBlocksToDom(ast, doc, frag);
+  return frag;
+}
+
+function extractInlinePlainText(tokens) {
+  let out = '';
+  for (const tok of tokens || []) {
+    if (tok.type === 'text' || tok.type === 'code') out += tok.value || '';
+    else if (Array.isArray(tok.children)) out += extractInlinePlainText(tok.children);
+  }
+  return out;
+}
+
+function extractBlockPlainText(block) {
+  if (!block) return '';
+  if (Array.isArray(block.children)) return extractInlinePlainText(block.children);
+  if (Array.isArray(block.blocks)) return block.blocks.map(extractBlockPlainText).join(' ');
+  return block.value || '';
+}
+
+function normalizeCompareText(str) {
+  return String(str || '')
+    .replace(/[`*_>#]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Deduplicate a digest's header metadata against its Markdown body:
+ * - Strips a leading H1 if it duplicates `digest.title`.
+ * - Suppresses `showHeaderSummary` when the body's opening blockquote already
+ *   contains the exact `digest.summary` (so `主编寄语` / `月度主编总评` renders once).
+ */
+export function prepareDigestDisplay(digest) {
+  const title = String(digest?.title || '').trim();
+  const summary = String(digest?.summary || '').trim();
+  const markdown = String(digest?.markdown || '');
+  const blocks = parseMarkdownToAst(markdown);
+
+  if (blocks.length > 0 && blocks[0].type === 'heading' && blocks[0].level === 1) {
+    const h1Text = normalizeCompareText(extractBlockPlainText(blocks[0]));
+    const titleText = normalizeCompareText(title);
+    if (!titleText || h1Text === titleText) {
+      blocks.shift();
+    }
+  }
+
+  let showHeaderSummary = Boolean(summary);
+  if (showHeaderSummary && blocks.length > 0 && blocks[0].type === 'blockquote') {
+    const quoteText = normalizeCompareText(extractBlockPlainText(blocks[0]));
+    const summaryText = normalizeCompareText(extractInlinePlainText(parseInlineMarkdown(summary)));
+    if (quoteText && summaryText && (quoteText === summaryText || quoteText.startsWith(summaryText) || summaryText.startsWith(quoteText))) {
+      showHeaderSummary = false;
+    }
+  }
+
+  return { blocks, showHeaderSummary };
+}
+
+export function renderAstToFragment(blocks, doc = typeof document !== 'undefined' ? document : null) {
+  if (!doc) return null;
+  const frag = doc.createDocumentFragment();
+  renderBlocksToDom(Array.isArray(blocks) ? blocks : [], doc, frag);
+  return frag;
+}
+
+/* ==========================================================================
+   6. Safe DOM Builders & Interactive Application Controller (Browser Only)
    ========================================================================== */
 
 function el(tag, className, text) {
@@ -670,6 +1954,11 @@ function createTrackChip(track) {
   return el('span', `track-chip track-chip--${TRACK_META[track] ? track : 'standard'}`, info.short);
 }
 
+function createCapitalTagChip(tag) {
+  const isFinance = CAPITAL_FINANCE_SET.has(tag);
+  return el('span', `capital-tag ${isFinance ? 'capital-tag--finance' : 'capital-tag--biz'}`, tag);
+}
+
 function createHealthPillBadge(status) {
   const labels = { ok: '健康', degraded: '降级', error: '异常' };
   const pill = el('span', `pill pill--health-${status}`);
@@ -678,9 +1967,38 @@ function createHealthPillBadge(status) {
   return pill;
 }
 
+function readLocalFeedbackStore() {
+  try {
+    const raw = window.localStorage.getItem(FEEDBACK_STORAGE_KEY);
+    if (!raw) return { version: 1, updated_at: '', votes: {}, cleared: {} };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') {
+      return { version: 1, updated_at: '', votes: {}, cleared: {} };
+    }
+    return {
+      version: 1,
+      updated_at: typeof parsed.updated_at === 'string' ? parsed.updated_at : '',
+      votes: parsed.votes && typeof parsed.votes === 'object' ? parsed.votes : {},
+      cleared: parsed.cleared && typeof parsed.cleared === 'object' ? parsed.cleared : {},
+    };
+  } catch {
+    return { version: 1, updated_at: '', votes: {}, cleared: {} };
+  }
+}
+
+function writeLocalFeedbackStore(store) {
+  try {
+    window.localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Ignore storage quota/private-mode errors gracefully
+  }
+}
+
 function initApp() {
   const dom = {
     lastUpdated: document.getElementById('last-updated'),
+    prefsPill: document.getElementById('prefs-pill'),
+    prefsPillText: document.getElementById('prefs-pill-text'),
     healthPill: document.getElementById('health-pill'),
     healthPillText: document.getElementById('health-pill-text'),
     refreshBtn: document.getElementById('refresh-btn'),
@@ -706,7 +2024,9 @@ function initApp() {
       committee: document.getElementById('badge-committee'),
       standard: document.getElementById('badge-standard'),
       policy: document.getElementById('badge-policy'),
+      industry: document.getElementById('badge-industry'),
       tech: document.getElementById('badge-tech'),
+      digests: document.getElementById('badge-digests'),
       sources: document.getElementById('badge-sources'),
     },
 
@@ -719,7 +2039,7 @@ function initApp() {
     radarView: document.getElementById('radar-view'),
     searchInput: document.getElementById('search-input'),
     searchClearBtn: document.getElementById('search-clear-btn'),
-    segButtons: Array.from(document.querySelectorAll('.seg-btn')),
+    segButtons: Array.from(document.querySelectorAll('.seg-btn[data-relevance]')),
     countCore: document.getElementById('count-core'),
     countAll: document.getElementById('count-all'),
     viewButtons: Array.from(document.querySelectorAll('.view-btn')),
@@ -729,6 +2049,7 @@ function initApp() {
     filterSource: document.getElementById('filter-source'),
     filterSort: document.getElementById('filter-sort'),
     filterOnlyNew: document.getElementById('filter-only-new'),
+    filterHideDownvoted: document.getElementById('filter-hide-downvoted'),
     filteredCount: document.getElementById('filtered-count'),
     resetFiltersBtn: document.getElementById('reset-filters-btn'),
 
@@ -740,6 +2061,19 @@ function initApp() {
     paginationBar: document.getElementById('pagination-bar'),
     paginationInfo: document.getElementById('pagination-info'),
     loadMoreBtn: document.getElementById('load-more-btn'),
+
+    digestsView: document.getElementById('digests-view'),
+    digestPeriodButtons: Array.from(document.querySelectorAll('.digest-period-btn')),
+    digestCountWeekly: document.getElementById('digest-count-weekly'),
+    digestCountMonthly: document.getElementById('digest-count-monthly'),
+    digestIssueList: document.getElementById('digest-issue-list'),
+    digestsEmptyState: document.getElementById('digests-empty-state'),
+    digestReaderLayout: document.getElementById('digest-reader-layout'),
+    digestArticleHeader: document.getElementById('digest-article-header'),
+    digestMarkdownBody: document.getElementById('digest-markdown-body'),
+    digestSourcesCount: document.getElementById('digest-sources-count'),
+    digestSrcTabs: Array.from(document.querySelectorAll('.digest-src-tab')),
+    digestSourcesList: document.getElementById('digest-sources-list'),
 
     sourcesView: document.getElementById('sources-view'),
     sourceFilterPills: Array.from(document.querySelectorAll('.source-filter-pill')),
@@ -762,16 +2096,33 @@ function initApp() {
     drawerTitle: document.getElementById('drawer-title'),
     drawerCodes: document.getElementById('drawer-codes'),
     drawerBody: document.getElementById('drawer-body'),
+
+    prefsDrawer: document.getElementById('prefs-drawer'),
+    prefsModeBadge: document.getElementById('prefs-mode-badge'),
+    prefsCloseBtn: document.getElementById('prefs-close-btn'),
+    prefsDrawerBody: document.getElementById('prefs-drawer-body'),
   };
 
   const state = {
     meta: null,
+    rawItems: [],
     items: [],
     sources: [],
     changes: { new_items: [], status_changes: [] },
+    digests: { generated_at: '', weekly: [], monthly: [] },
 
-    activeTab: 'all', // all | committee | standard | policy | tech | sources
-    relevance: 'core', // core | all (auto-resolved after initial load)
+    // Feedback & persistence state
+    isLocalServer: false,
+    localVotesLoaded: false,
+    serverVotes: {},
+    serverProfile: null,
+    localStore: readLocalFeedbackStore(),
+    feedbackVotes: {},
+    feedbackProfile: normalizeFeedbackProfile(null),
+    openReasonKey: null,
+
+    activeTab: 'all', // all | committee | standard | policy | industry | tech | digests | sources
+    relevance: 'core', // core | all
     relevanceTouched: false,
     viewMode: 'table', // table | cards
     query: '',
@@ -779,8 +2130,14 @@ function initApp() {
     status: '',
     sourceId: '',
     onlyNew: false,
+    hideDownvoted: false,
     sortBy: 'published_at',
     visibleCount: PAGE_SIZE,
+
+    // Digest reader state
+    digestPeriod: 'weekly', // weekly | monthly
+    selectedDigestKeys: { weekly: '', monthly: '' },
+    digestSectionFilter: 'all', // all | must_read | under_the_radar
 
     changesCollapsed: false,
     changesExpandedAll: false,
@@ -789,9 +2146,127 @@ function initApp() {
     loading: true,
     refreshing: false,
     loadError: null,
+    activeDrawerKey: null, // project_key / id of item open in detail drawer
     activeDrawerItem: null,
+    prefsDrawerOpen: false,
     lastFocusedElement: null,
   };
+
+  /* ---- Feedback Recomputation & Persistence ---- */
+
+  function recomputeFeedbackState({ optimistic = false } = {}) {
+    if (state.isLocalServer && state.localVotesLoaded) {
+      state.feedbackVotes = mergeFeedbackVotes(state.serverVotes, [], null);
+      state.feedbackProfile = !optimistic && state.serverProfile
+        ? normalizeFeedbackProfile(state.serverProfile)
+        : computeClientFeedbackProfile(state.feedbackVotes, null);
+    } else {
+      state.feedbackVotes = mergeFeedbackVotes(state.serverVotes, state.rawItems, state.localStore);
+      const hasLocalOverrides =
+        Object.keys(state.localStore?.votes || {}).length > 0 ||
+        Object.keys(state.localStore?.cleared || {}).length > 0;
+      state.feedbackProfile = computeClientFeedbackProfile(
+        state.feedbackVotes,
+        hasLocalOverrides ? null : state.serverProfile,
+      );
+    }
+
+    state.items = state.rawItems.map((rawItem) =>
+      applyFeedbackToItem(rawItem, state.feedbackVotes, state.feedbackProfile),
+    );
+
+    if (state.activeDrawerItem) {
+      const key = getFeedbackKey(state.activeDrawerItem);
+      const updated = state.items.find((it) => getFeedbackKey(it) === key);
+      state.activeDrawerItem = updated || applyFeedbackToItem(state.activeDrawerItem, state.feedbackVotes, state.feedbackProfile);
+    }
+  }
+
+  async function submitFeedbackVote(item, vote, reason = '') {
+    const key = getFeedbackKey(item);
+    if (!key) return;
+
+    const nowIso = new Date().toISOString();
+    const record = {
+      vote,
+      reason: vote === 'down' ? reason : '',
+      title: item.title || '',
+      source_id: item.source_id || '',
+      track: item.track || '',
+      tags: Array.isArray(item.tags) ? item.tags : [],
+      voted_at: nowIso,
+    };
+
+    if (state.isLocalServer) {
+      // Optimistic local update first for crisp UX
+      state.localVotesLoaded = true;
+      if (vote === 'clear') {
+        delete state.serverVotes[key];
+      } else {
+        state.serverVotes[key] = record;
+      }
+      recomputeFeedbackState({ optimistic: true });
+      renderFeedbackDependentViews();
+
+      try {
+        const res = await fetch('./api/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            project_key: key,
+            vote,
+            reason: record.reason,
+            title: record.title,
+            source_id: record.source_id,
+            track: record.track,
+            tags: record.tags,
+          }),
+        });
+        if (res.ok) {
+          const payload = await res.json();
+          if (payload && payload.ok) {
+            if (payload.votes && typeof payload.votes === 'object') {
+              state.serverVotes = payload.votes;
+            }
+            if (payload.profile && typeof payload.profile === 'object') {
+              state.serverProfile = normalizeFeedbackProfile(payload.profile);
+            }
+            recomputeFeedbackState();
+            renderFeedbackDependentViews();
+          }
+        }
+      } catch {
+        // Keep optimistic UI state; local server log will capture any issue
+      }
+    } else {
+      // Static hosting: persist immediately to localStorage
+      if (vote === 'clear') {
+        delete state.localStore.votes[key];
+        state.localStore.cleared[key] = nowIso;
+      } else {
+        delete state.localStore.cleared[key];
+        state.localStore.votes[key] = record;
+      }
+      state.localStore.updated_at = nowIso;
+      writeLocalFeedbackStore(state.localStore);
+      recomputeFeedbackState();
+      renderFeedbackDependentViews();
+    }
+  }
+
+  function renderFeedbackDependentViews() {
+    renderPrefsPill();
+    renderNavTabs();
+    if (state.activeTab !== 'sources' && state.activeTab !== 'digests') {
+      renderRadarView();
+    }
+    if (state.activeDrawerItem && !dom.detailDrawer.hidden) {
+      renderDetailDrawerContent(state.activeDrawerItem);
+    }
+    if (state.prefsDrawerOpen && !dom.prefsDrawer.hidden) {
+      renderPrefsDrawerContent();
+    }
+  }
 
   /* ---- Data Fetching ---- */
 
@@ -813,18 +2288,20 @@ function initApp() {
       fetchJson('./data/radar.json', { noStore }),
       fetchJson('./data/sources.json', { noStore }),
       fetchJson('./data/changes.json', { noStore }),
+      fetchJson('./data/feedback_profile.json', { noStore }),
+      fetchJson('./data/digests.json', { noStore }),
     ]);
 
-    const [metaRes, radarRes, sourcesRes, changesRes] = results;
+    const [metaRes, radarRes, sourcesRes, changesRes, fbProfileRes, digestsRes] = results;
 
     state.meta = metaRes.status === 'fulfilled' && metaRes.value && typeof metaRes.value === 'object'
       ? metaRes.value
       : null;
 
     if (radarRes.status === 'fulfilled' && radarRes.value && Array.isArray(radarRes.value.items)) {
-      state.items = radarRes.value.items.map(normalizeItem);
+      state.rawItems = radarRes.value.items.map(normalizeItem);
     } else {
-      state.items = [];
+      state.rawItems = [];
     }
 
     if (sourcesRes.status === 'fulfilled' && sourcesRes.value && Array.isArray(sourcesRes.value.sources)) {
@@ -842,20 +2319,37 @@ function initApp() {
     } else {
       state.changes = {
         generated_at: state.meta?.generated_at || '',
-        new_items: state.items.filter((it) => it.is_new),
+        new_items: state.rawItems.filter((it) => it.is_new),
         status_changes: [],
       };
     }
 
-    const allFailed = results.every((r) => r.status === 'rejected');
+    if (fbProfileRes.status === 'fulfilled' && fbProfileRes.value && typeof fbProfileRes.value === 'object') {
+      state.serverProfile = normalizeFeedbackProfile(fbProfileRes.value);
+      if (fbProfileRes.value.votes && typeof fbProfileRes.value.votes === 'object' && !state.isLocalServer) {
+        state.serverVotes = fbProfileRes.value.votes;
+      }
+    }
+
+    if (digestsRes.status === 'fulfilled' && digestsRes.value && typeof digestsRes.value === 'object') {
+      state.digests = normalizeDigestsPayload(digestsRes.value);
+      syncSelectedDigestDefaults();
+    } else {
+      state.digests = { generated_at: '', weekly: [], monthly: [] };
+    }
+
+    const coreResults = [metaRes, radarRes, sourcesRes, changesRes];
+    const allFailed = coreResults.every((r) => r.status === 'rejected');
     const radarFailed = radarRes.status === 'rejected';
 
     if (allFailed || radarFailed) {
-      const reasons = results
+      const reasons = coreResults
         .filter((r) => r.status === 'rejected')
         .map((r) => r.reason?.message || '读取失败');
       state.loadError = reasons.join('；');
     }
+
+    recomputeFeedbackState();
 
     if (!state.relevanceTouched) {
       state.relevance = resolveDefaultRelevance(state.items);
@@ -866,7 +2360,22 @@ function initApp() {
     renderAll();
   }
 
+  function syncSelectedDigestDefaults() {
+    if (state.digests.weekly.length > 0 && !state.selectedDigestKeys.weekly) {
+      state.selectedDigestKeys.weekly = state.digests.weekly[0].key;
+    }
+    if (state.digests.monthly.length > 0 && !state.selectedDigestKeys.monthly) {
+      state.selectedDigestKeys.monthly = state.digests.monthly[0].key;
+    }
+    if (state.digestPeriod === 'weekly' && state.digests.weekly.length === 0 && state.digests.monthly.length > 0) {
+      state.digestPeriod = 'monthly';
+    }
+  }
+
   async function probeLocalApi() {
+    // DevTools 404 polish: NEVER probe ./api/health on non-localhost origins (e.g. GitHub Pages)
+    if (!isLocalHostname(window.location.hostname)) return;
+
     try {
       const res = await fetch('./api/health', { cache: 'no-store' });
       if (!res.ok) return;
@@ -874,10 +2383,31 @@ function initApp() {
       if (!contentType.includes('application/json')) return;
       const data = await res.json();
       if (data && typeof data === 'object' && data.ok === true) {
+        state.isLocalServer = true;
         dom.refreshBtn.hidden = false;
+        await loadLocalFeedback();
       }
     } catch {
-      // Static host (GitHub Pages / Cloudflare Pages): keep refresh button hidden
+      // Local static server without API: keep refresh button hidden
+    }
+  }
+
+  async function loadLocalFeedback() {
+    try {
+      const res = await fetch('./api/feedback', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.ok) {
+        state.localVotesLoaded = true;
+        state.serverVotes = data.votes && typeof data.votes === 'object' ? data.votes : {};
+        if (data.profile && typeof data.profile === 'object') {
+          state.serverProfile = normalizeFeedbackProfile(data.profile);
+        }
+        recomputeFeedbackState();
+        renderFeedbackDependentViews();
+      }
+    } catch {
+      // Ignore gracefully if local server doesn't expose /api/feedback
     }
   }
 
@@ -943,7 +2473,6 @@ function initApp() {
   /* ---- Dynamic Filter Dropdown Options ---- */
 
   function populateDynamicSelects() {
-    // Levels: canonical order first, then any extra levels found in items
     const levelSet = new Set(CANONICAL_LEVELS);
     for (const item of state.items) {
       const lvl = item.level_canonical || item.level;
@@ -951,7 +2480,6 @@ function initApp() {
     }
     rebuildSelect(dom.filterLevel, '全部层级', Array.from(levelSet), state.level);
 
-    // Statuses: canonical lifecycle order first, then any extra statuses
     const statusSet = new Set(CANONICAL_STATUSES);
     for (const item of state.items) {
       if (item.status) statusSet.add(item.status);
@@ -963,16 +2491,17 @@ function initApp() {
 
   function populateSourceSelect() {
     const activeTrack = state.activeTab;
+    const isAllScope = activeTrack === 'all' || activeTrack === 'sources' || activeTrack === 'digests';
     const sourceMap = new Map();
 
     for (const src of state.sources) {
       if (!src.id) continue;
-      if (activeTrack !== 'all' && activeTrack !== 'sources' && src.track !== activeTrack) continue;
+      if (!isAllScope && src.track !== activeTrack) continue;
       sourceMap.set(src.id, { name: src.name || src.id, track: src.track || 'standard' });
     }
     for (const item of state.items) {
       if (!item.source_id || sourceMap.has(item.source_id)) continue;
-      if (activeTrack !== 'all' && activeTrack !== 'sources' && item.track !== activeTrack) continue;
+      if (!isAllScope && item.track !== activeTrack) continue;
       sourceMap.set(item.source_id, { name: item.source_name || item.source_id, track: item.track || 'standard' });
     }
 
@@ -981,9 +2510,8 @@ function initApp() {
     defaultOpt.value = '';
     dom.filterSource.appendChild(defaultOpt);
 
-    if (activeTrack === 'all' || activeTrack === 'sources') {
-      const trackOrder = ['committee', 'standard', 'policy', 'tech'];
-      for (const trk of trackOrder) {
+    if (isAllScope) {
+      for (const trk of TRACK_ORDER) {
         const entries = Array.from(sourceMap.entries())
           .filter(([, info]) => info.track === trk)
           .sort((a, b) => a[1].name.localeCompare(b[1].name, 'zh-CN'));
@@ -1044,18 +2572,36 @@ function initApp() {
   function renderAll() {
     renderErrorBanner();
     renderMastheadAndKpis();
+    renderPrefsPill();
     renderNavTabs();
     renderChangesStrip();
 
     if (state.activeTab === 'sources') {
       dom.radarView.hidden = true;
+      dom.digestsView.hidden = true;
       dom.sourcesView.hidden = false;
       renderSourcesView();
+    } else if (state.activeTab === 'digests') {
+      dom.radarView.hidden = true;
+      dom.sourcesView.hidden = true;
+      dom.digestsView.hidden = false;
+      renderDigestsView();
     } else {
       dom.sourcesView.hidden = true;
+      dom.digestsView.hidden = true;
       dom.radarView.hidden = false;
       renderRadarView();
     }
+  }
+
+  function renderPrefsPill() {
+    const up = state.feedbackProfile?.stats?.up_count || 0;
+    const down = state.feedbackProfile?.stats?.down_count || 0;
+    const total = up + down;
+    dom.prefsPill.classList.toggle('prefs-pill--has-votes', total > 0);
+    dom.prefsPillText.textContent = total > 0
+      ? `偏好规则 · 👍${up} 👎${down}`
+      : '偏好规则';
   }
 
   function renderErrorBanner() {
@@ -1107,7 +2653,9 @@ function initApp() {
     dom.tabSourcesDot.className = `nav-tab-dot nav-tab-dot--${health.overallStatus}`;
     dom.badges.sources.textContent = `${health.ok}/${health.total}`;
 
-    // KPI 1: Total tracked projects & merged evidence items
+    const totalDigests = state.digests.weekly.length + state.digests.monthly.length;
+    dom.badges.digests.textContent = String(totalDigests);
+
     const totalProjects = state.items.length || state.meta?.total_projects || 0;
     const totalItems = state.meta?.total_items ?? totalProjects;
     const coreCount = state.items.filter((it) => it.relevance === 'core').length;
@@ -1116,20 +2664,17 @@ function initApp() {
       ? `归并自 ${totalItems} 条信源记录 · 核心相关 ${coreCount} 项`
       : `核心相关 ${coreCount} 项 · 关联动态 ${Math.max(0, totalProjects - coreCount)} 项`;
 
-    // KPI 2: Newly discovered
     const newCount = state.meta?.new_items_count ??
       (state.changes.new_items.length || state.items.filter((it) => it.is_new).length);
     dom.kpiNewValue.textContent = String(newCount);
     dom.kpiNewSub.textContent = newCount > 0 ? '点击筛选最新发现条目' : '本轮抓取暂无新增';
 
-    // KPI 3: Status changes
     const statusChangesCount = state.meta?.status_changes_count ?? state.changes.status_changes.length;
     dom.kpiChangesValue.textContent = String(statusChangesCount);
     dom.kpiChangesSub.textContent = statusChangesCount > 0
       ? '标准/项目生命周期状态推进'
       : '本轮追踪状态保持稳定';
 
-    // KPI 4: Source health
     dom.kpiHealthValue.textContent = health.total > 0 ? `${health.ok}/${health.total}` : '—';
     if (health.total === 0) {
       dom.kpiHealthSub.textContent = '暂无信源运行记录';
@@ -1142,18 +2687,23 @@ function initApp() {
       dom.kpiHealthSub.textContent = `${parts.join(' · ')} · 点击排查`;
     }
 
-    // Footer run id
     dom.footerRunId.textContent = state.meta?.run_id ? `RUN ${state.meta.run_id}` : '';
   }
 
   function renderNavTabs() {
-    // Live counts per track scoped to current relevance mode so badges match what user sees
-    const counts = computeTrackCounts(state.items, { relevance: state.relevance });
+    const counts = computeTrackCounts(state.items, {
+      relevance: state.relevance,
+      hideDownvoted: state.hideDownvoted,
+    });
     dom.badges.all.textContent = String(counts.all);
     dom.badges.committee.textContent = String(counts.committee);
     dom.badges.standard.textContent = String(counts.standard);
     dom.badges.policy.textContent = String(counts.policy);
+    dom.badges.industry.textContent = String(counts.industry);
     dom.badges.tech.textContent = String(counts.tech);
+
+    const totalDigests = state.digests.weekly.length + state.digests.monthly.length;
+    dom.badges.digests.textContent = String(totalDigests);
 
     for (const tabBtn of dom.navTabs) {
       const active = tabBtn.dataset.tab === state.activeTab;
@@ -1167,7 +2717,7 @@ function initApp() {
     const newItems = state.changes?.new_items || [];
     const totalChanges = statusChanges.length + newItems.length;
 
-    if (totalChanges === 0 || state.activeTab === 'sources') {
+    if (totalChanges === 0 || state.activeTab === 'sources' || state.activeTab === 'digests') {
       dom.changesStrip.hidden = true;
       return;
     }
@@ -1199,8 +2749,6 @@ function initApp() {
 
     dom.changesBody.textContent = '';
 
-    // Prioritize status changes first, then diversify compact preview across tracks
-    // (standard -> committee -> policy -> tech) with core items prioritized
     const sortedNew = newItems.slice().sort((a, b) => {
       const rA = a?.relevance === 'core' ? 0 : 1;
       const rB = b?.relevance === 'core' ? 0 : 1;
@@ -1208,13 +2756,13 @@ function initApp() {
       return String(b?.published_at || '').localeCompare(String(a?.published_at || ''));
     });
 
-    const buckets = { standard: [], committee: [], policy: [], tech: [], other: [] };
+    const buckets = { standard: [], committee: [], policy: [], industry: [], tech: [], other: [] };
     for (const ni of sortedNew) {
       const key = ni?.track && buckets[ni.track] ? ni.track : 'other';
       buckets[key].push(ni);
     }
     const prioritizedNew = [];
-    const roundOrder = ['standard', 'committee', 'policy', 'tech', 'other'];
+    const roundOrder = ['standard', 'committee', 'policy', 'industry', 'tech', 'other'];
     let added = true;
     while (added) {
       added = false;
@@ -1309,12 +2857,116 @@ function initApp() {
     }
   }
 
+  /* ---- Reusable Feedback Widget Builders ---- */
+
+  function createVoteButtons(item, { labeled = false } = {}) {
+    const key = getFeedbackKey(item);
+    const currentVote = item.feedback?.vote || '';
+    const group = el('div', 'vote-group');
+
+    const upBtn = el(
+      'button',
+      `vote-btn vote-btn--up${labeled ? ' vote-btn--labeled' : ''}${currentVote === 'up' ? ' is-active' : ''}`,
+      labeled ? '👍 关注' : '👍',
+    );
+    upBtn.type = 'button';
+    upBtn.title = currentVote === 'up' ? '取消关注标注' : '关注 / 有价值';
+    upBtn.setAttribute('aria-label', currentVote === 'up' ? '取消关注标注' : '点赞关注');
+    upBtn.setAttribute('aria-pressed', String(currentVote === 'up'));
+    upBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.openReasonKey = null;
+      submitFeedbackVote(item, currentVote === 'up' ? 'clear' : 'up', '');
+    });
+
+    const downBtn = el(
+      'button',
+      `vote-btn vote-btn--down${labeled ? ' vote-btn--labeled' : ''}${currentVote === 'down' ? ' is-active' : ''}`,
+      labeled ? '👎 不相关/降权' : '👎',
+    );
+    downBtn.type = 'button';
+    downBtn.title = currentVote === 'down' ? '修改差评原因或取消差评' : '不相关 / 自动降权';
+    downBtn.setAttribute('aria-label', currentVote === 'down' ? '修改差评原因或取消差评' : '差评降权');
+    downBtn.setAttribute('aria-pressed', String(currentVote === 'down'));
+    downBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (currentVote !== 'down') {
+        state.openReasonKey = key;
+        submitFeedbackVote(item, 'down', '');
+      } else if (!labeled) {
+        // Toggle inline reason selector in table/card view
+        state.openReasonKey = state.openReasonKey === key ? null : key;
+        renderRadarView();
+      } else {
+        // In drawer, clicking active 👎 clears the downvote
+        submitFeedbackVote(item, 'clear', '');
+      }
+    });
+
+    group.append(upBtn, downBtn);
+    return group;
+  }
+
+  function createReasonSelectorBar(item, { compactClass = '', onClose = null } = {}) {
+    const bar = el('div', `reason-bar ${compactClass}`.trim());
+    bar.addEventListener('click', (e) => e.stopPropagation());
+
+    const selectedReason = item.feedback?.reason || '';
+    bar.appendChild(el('span', 'reason-bar-label', '差评原因（可选，用于降权学习）：'));
+
+    for (const reason of DOWNVOTE_REASONS) {
+      const chip = el(
+        'button',
+        `reason-chip${selectedReason === reason ? ' is-selected' : ''}`,
+        reason,
+      );
+      chip.type = 'button';
+      chip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (onClose) onClose();
+        submitFeedbackVote(item, 'down', reason);
+      });
+      bar.appendChild(chip);
+    }
+
+    const cancelBtn = el('button', 'reason-cancel-btn', '取消差评');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (onClose) onClose();
+      submitFeedbackVote(item, 'clear', '');
+    });
+    bar.appendChild(cancelBtn);
+
+    return bar;
+  }
+
+  function createDownweightBadgeIfNeeded(item) {
+    if (item.is_downvoted) {
+      const label = item.feedback?.reason ? `已差评 · ${item.feedback.reason}` : '已差评';
+      return el('span', 'pill pill--downvoted-tag', label);
+    }
+    if (item.is_auto_downweighted) {
+      const badge = el('span', 'pill pill--downweighted', '已降权');
+      const tooltip = item.effective_downweight_reasons?.length > 0
+        ? item.effective_downweight_reasons.join('；')
+        : `权重调整 ${item.effective_weight_delta}`;
+      badge.title = tooltip;
+      return badge;
+    }
+    return null;
+  }
+
+  /* ---- Radar List View ---- */
+
   function renderRadarView() {
     dom.loadingState.hidden = !state.loading;
     if (state.loading) return;
 
-    // Update relevance segmented control counts & active state
-    const relCounts = computeRelevanceCounts(state.items, { track: state.activeTab });
+    const relCounts = computeRelevanceCounts(state.items, {
+      track: state.activeTab,
+      hideDownvoted: state.hideDownvoted,
+    });
     dom.countCore.textContent = String(relCounts.core);
     dom.countAll.textContent = String(relCounts.all);
     for (const segBtn of dom.segButtons) {
@@ -1323,19 +2975,18 @@ function initApp() {
       segBtn.setAttribute('aria-pressed', String(isActive));
     }
 
-    // View mode toggle buttons
     for (const vBtn of dom.viewButtons) {
       const isActive = vBtn.dataset.view === state.viewMode;
       vBtn.classList.toggle('is-active', isActive);
       vBtn.setAttribute('aria-pressed', String(isActive));
     }
 
-    // Search clear button & only-new chip
     dom.searchClearBtn.hidden = !state.query;
     dom.filterOnlyNew.classList.toggle('is-active', state.onlyNew);
     dom.filterOnlyNew.setAttribute('aria-pressed', String(state.onlyNew));
+    dom.filterHideDownvoted.classList.toggle('is-active', state.hideDownvoted);
+    dom.filterHideDownvoted.setAttribute('aria-pressed', String(state.hideDownvoted));
 
-    // Apply filters & sorting
     const filtered = filterItems(state.items, {
       track: state.activeTab,
       relevance: state.relevance,
@@ -1343,21 +2994,20 @@ function initApp() {
       status: state.status,
       sourceId: state.sourceId,
       onlyNew: state.onlyNew,
+      hideDownvoted: state.hideDownvoted,
       query: state.query,
     });
     const sorted = sortItems(filtered, state.sortBy);
     const page = paginateItems(sorted, state.visibleCount);
 
-    // Filter metadata & reset button
     const scopeTotal = state.relevance === 'core' ? relCounts.core : relCounts.all;
     dom.filteredCount.textContent = `显示 ${page.total} / ${scopeTotal} 条`;
 
     const hasActiveFilters = Boolean(
-      state.query || state.level || state.status || state.sourceId || state.onlyNew,
+      state.query || state.level || state.status || state.sourceId || state.onlyNew || state.hideDownvoted,
     );
     dom.resetFiltersBtn.hidden = !hasActiveFilters;
 
-    // Empty state check
     if (page.total === 0) {
       dom.tableContainer.hidden = true;
       dom.cardsContainer.hidden = true;
@@ -1380,7 +3030,6 @@ function initApp() {
       dom.cardsContainer.classList.add('is-desktop-visible');
     }
 
-    // Pagination bar
     if (page.hasMore || page.total > PAGE_SIZE) {
       dom.paginationBar.hidden = false;
       dom.paginationInfo.textContent = `已加载 ${page.shown} / ${page.total} 条`;
@@ -1396,9 +3045,10 @@ function initApp() {
     dom.emptyState.textContent = '';
 
     const hasDataset = state.items.length > 0;
+    const noOtherFilter = !state.query && !state.level && !state.status && !state.sourceId && !state.onlyNew && !state.hideDownvoted;
     const titleText = !hasDataset
       ? '暂无监测动态数据'
-      : state.relevance === 'core' && relCounts.all > 0 && !state.query && !state.level && !state.status && !state.sourceId && !state.onlyNew
+      : state.relevance === 'core' && relCounts.all > 0 && noOtherFilter
         ? '当前赛道暂无核心相关动态'
         : '未找到符合当前筛选条件的条目';
 
@@ -1412,7 +3062,7 @@ function initApp() {
     dom.emptyState.appendChild(el('p', 'empty-state-desc', descText));
 
     const actions = el('div', 'empty-state-actions');
-    if (state.query || state.level || state.status || state.sourceId || state.onlyNew) {
+    if (!noOtherFilter) {
       const resetBtn = el('button', 'btn btn-secondary', '重置筛选条件');
       resetBtn.type = 'button';
       resetBtn.addEventListener('click', resetFilters);
@@ -1440,7 +3090,12 @@ function initApp() {
     const frag = document.createDocumentFragment();
 
     for (const item of items) {
-      const tr = el('tr', 'is-clickable');
+      const key = getFeedbackKey(item);
+      const rowClasses = ['is-clickable'];
+      if (item.is_downvoted) rowClasses.push('is-downvoted');
+      else if (item.is_auto_downweighted) rowClasses.push('is-auto-downweighted');
+
+      const tr = el('tr', rowClasses.join(' '));
       tr.addEventListener('click', () => {
         if (window.getSelection?.().toString()) return;
         openDrawer(item, titleBtn);
@@ -1453,7 +3108,7 @@ function initApp() {
         tdDate.appendChild(el('span', 'cell-date-sub', '首次发现'));
       }
 
-      // 2. Category / Level
+      // 2. Category / Level / Capital Tags
       const tdCat = el('td');
       const catStack = el('div', 'cell-category-stack');
       catStack.appendChild(createTrackChip(item.track));
@@ -1463,13 +3118,19 @@ function initApp() {
       if (state.relevance === 'all' && item.relevance === 'core') {
         catStack.appendChild(el('span', 'relevance-chip relevance-chip--core', '核心'));
       }
+      if (item.track === 'industry') {
+        for (const capTag of (item.capital_tags || []).slice(0, 2)) {
+          catStack.appendChild(createCapitalTagChip(capTag));
+        }
+      }
       tdCat.appendChild(catStack);
 
-      // 3. Codes + Title + Org/Summary subtitle
+      // 3. Codes + Downweight Badge + Title + Org/Summary subtitle
       const tdTitle = el('td');
       const titleBlock = el('div', 'cell-title-block');
 
-      if (item.std_code || item.plan_code || item.is_new) {
+      const dwBadge = createDownweightBadgeIfNeeded(item);
+      if (item.std_code || item.plan_code || item.is_new || dwBadge) {
         const codeRow = el('div', 'cell-code-row');
         if (item.is_new) {
           codeRow.appendChild(el('span', 'new-badge', 'NEW'));
@@ -1479,6 +3140,9 @@ function initApp() {
         }
         if (item.plan_code && item.plan_code !== item.std_code) {
           codeRow.appendChild(el('span', 'code-pill code-pill--plan', item.plan_code));
+        }
+        if (dwBadge) {
+          codeRow.appendChild(dwBadge);
         }
         titleBlock.appendChild(codeRow);
       }
@@ -1505,9 +3169,10 @@ function initApp() {
       const tdSource = el('td', 'cell-source', item.source_name || item.source_id || '—');
       if (item.source_name) tdSource.title = item.source_name;
 
-      // 6. Actions
+      // 6. Actions + 👍/👎
       const tdActions = el('td');
       const actionsWrap = el('div', 'cell-actions');
+      actionsWrap.appendChild(createVoteButtons(item));
 
       const detailBtn = el('button', 'action-link action-link--muted', '详情');
       detailBtn.type = 'button';
@@ -1526,6 +3191,22 @@ function initApp() {
 
       tr.append(tdDate, tdCat, tdTitle, tdStatus, tdSource, tdActions);
       frag.appendChild(tr);
+
+      // Inline reason selector row when user clicked 👎 on this item
+      if (state.openReasonKey && state.openReasonKey === key && item.is_downvoted) {
+        const reasonTr = el('tr', 'reason-popover-row');
+        const reasonTd = document.createElement('td');
+        reasonTd.colSpan = 6;
+        reasonTd.appendChild(
+          createReasonSelectorBar(item, {
+            onClose: () => {
+              state.openReasonKey = null;
+            },
+          }),
+        );
+        reasonTr.appendChild(reasonTd);
+        frag.appendChild(reasonTr);
+      }
     }
 
     dom.radarTbody.appendChild(frag);
@@ -1536,7 +3217,12 @@ function initApp() {
     const frag = document.createDocumentFragment();
 
     for (const item of items) {
-      const card = el('article', 'item-card');
+      const key = getFeedbackKey(item);
+      const cardClasses = ['item-card'];
+      if (item.is_downvoted) cardClasses.push('is-downvoted');
+      else if (item.is_auto_downweighted) cardClasses.push('is-auto-downweighted');
+
+      const card = el('article', cardClasses.join(' '));
       card.tabIndex = 0;
       card.setAttribute('role', 'button');
       card.setAttribute('aria-label', `查看详情：${item.title}`);
@@ -1557,7 +3243,14 @@ function initApp() {
       if (item.is_new) badges.appendChild(el('span', 'new-badge', 'NEW'));
       badges.appendChild(createTrackChip(item.track));
       if (item.level) badges.appendChild(el('span', 'level-chip', item.level_canonical || item.level));
+      if (item.track === 'industry') {
+        for (const capTag of (item.capital_tags || []).slice(0, 2)) {
+          badges.appendChild(createCapitalTagChip(capTag));
+        }
+      }
       badges.appendChild(createStatusPill(item.status));
+      const dwBadge = createDownweightBadgeIfNeeded(item);
+      if (dwBadge) badges.appendChild(dwBadge);
       top.append(badges, el('span', 'item-card-date', item.effective_date || '—'));
       card.appendChild(top);
 
@@ -1581,6 +3274,7 @@ function initApp() {
       footer.appendChild(el('span', 'item-card-source', item.source_name || item.source_id || '官方信源'));
 
       const cardActions = el('div', 'item-card-actions');
+      cardActions.appendChild(createVoteButtons(item));
       const detailLink = el('span', 'action-link action-link--muted', '详情');
       cardActions.appendChild(detailLink);
 
@@ -1592,10 +3286,224 @@ function initApp() {
       footer.appendChild(cardActions);
       card.appendChild(footer);
 
+      if (state.openReasonKey && state.openReasonKey === key && item.is_downvoted) {
+        card.appendChild(
+          createReasonSelectorBar(item, {
+            compactClass: 'reason-bar--card',
+            onClose: () => {
+              state.openReasonKey = null;
+            },
+          }),
+        );
+      }
+
       frag.appendChild(card);
     }
 
     dom.cardsContainer.appendChild(frag);
+  }
+
+  /* ---- Weekly & Monthly Deep Digest Reader View ---- */
+
+  function renderDigestsView() {
+    const weeklyList = state.digests.weekly || [];
+    const monthlyList = state.digests.monthly || [];
+
+    dom.digestCountWeekly.textContent = String(weeklyList.length);
+    dom.digestCountMonthly.textContent = String(monthlyList.length);
+
+    for (const btn of dom.digestPeriodButtons) {
+      const isActive = btn.dataset.period === state.digestPeriod;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    }
+
+    const activeList = state.digestPeriod === 'monthly' ? monthlyList : weeklyList;
+
+    // Issue selector strip
+    dom.digestIssueList.textContent = '';
+    if (activeList.length === 0) {
+      dom.digestReaderLayout.hidden = true;
+      dom.digestsEmptyState.hidden = false;
+      dom.digestsEmptyState.textContent = '';
+
+      const periodLabel = state.digestPeriod === 'monthly' ? '月度深度研报' : '每周深度简报';
+      dom.digestsEmptyState.appendChild(el('p', 'empty-state-title', `暂无${periodLabel}`));
+      const desc = el('p', 'empty-state-desc');
+      desc.append('尚未生成本期研报快照。可在本地运行 ');
+      desc.appendChild(
+        el(
+          'code',
+          'code-inline',
+          `python3 tracker.py digest build --period ${state.digestPeriod} --archive`,
+        ),
+      );
+      desc.append(' 归档全文并导出 digests.json。');
+      dom.digestsEmptyState.appendChild(desc);
+
+      const otherPeriod = state.digestPeriod === 'monthly' ? 'weekly' : 'monthly';
+      const otherList = otherPeriod === 'monthly' ? monthlyList : weeklyList;
+      if (otherList.length > 0) {
+        const actions = el('div', 'empty-state-actions');
+        const switchBtn = el(
+          'button',
+          'btn btn-primary',
+          `切换查看${otherPeriod === 'monthly' ? '月报' : '周报'} (${otherList.length})`,
+        );
+        switchBtn.type = 'button';
+        switchBtn.addEventListener('click', () => {
+          state.digestPeriod = otherPeriod;
+          renderDigestsView();
+        });
+        actions.appendChild(switchBtn);
+        dom.digestsEmptyState.appendChild(actions);
+      }
+      return;
+    }
+
+    dom.digestsEmptyState.hidden = true;
+    dom.digestReaderLayout.hidden = false;
+
+    let selectedKey = state.selectedDigestKeys[state.digestPeriod];
+    let selectedDigest = activeList.find((d) => d.key === selectedKey) || activeList[0];
+    state.selectedDigestKeys[state.digestPeriod] = selectedDigest.key;
+
+    for (const issue of activeList) {
+      const btn = el(
+        'button',
+        `digest-issue-btn${issue.key === selectedDigest.key ? ' is-active' : ''}`,
+      );
+      btn.type = 'button';
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', String(issue.key === selectedDigest.key));
+
+      btn.appendChild(el('span', 'digest-issue-key', issue.key || issue.title));
+      const subLabel = issue.date_range || (issue.period === 'monthly' ? '月度深度研报' : '每周简报');
+      btn.appendChild(el('span', 'digest-issue-range', subLabel));
+
+      btn.addEventListener('click', () => {
+        state.selectedDigestKeys[state.digestPeriod] = issue.key;
+        state.digestSectionFilter = 'all';
+        renderDigestsView();
+      });
+      dom.digestIssueList.appendChild(btn);
+    }
+
+    // Article Header
+    dom.digestArticleHeader.textContent = '';
+    const metaRow = el('div', 'digest-meta-row');
+    metaRow.appendChild(
+      el(
+        'span',
+        'track-chip track-chip--committee',
+        selectedDigest.period === 'monthly' ? '月度深度研报' : '每周深度简报',
+      ),
+    );
+    if (selectedDigest.key) {
+      metaRow.appendChild(el('span', 'code-pill', selectedDigest.key));
+    }
+    if (selectedDigest.date_range) {
+      metaRow.appendChild(el('span', 'level-chip mono-text', selectedDigest.date_range));
+    }
+    metaRow.appendChild(
+      el(
+        'span',
+        'level-chip',
+        `精选 ${selectedDigest.item_count} 条 · 全文归档 ${selectedDigest.archived_count} 篇`,
+      ),
+    );
+    // Prepare deduplicated Markdown AST & header summary visibility
+    const prepared = prepareDigestDisplay(selectedDigest);
+
+    dom.digestArticleHeader.appendChild(metaRow);
+    dom.digestArticleHeader.appendChild(el('h2', 'digest-article-title', selectedDigest.title));
+    if (prepared.showHeaderSummary && selectedDigest.summary) {
+      const sumP = el('p', 'digest-article-summary');
+      renderInlineTokensToDom(parseInlineMarkdown(selectedDigest.summary), document, sumP);
+      dom.digestArticleHeader.appendChild(sumP);
+    }
+
+    // Strictly XSS-safe Markdown body
+    dom.digestMarkdownBody.textContent = '';
+    if (prepared.blocks.length > 0) {
+      const renderedFrag = renderAstToFragment(prepared.blocks, document);
+      if (renderedFrag) dom.digestMarkdownBody.appendChild(renderedFrag);
+    } else {
+      dom.digestMarkdownBody.appendChild(
+        el('p', 'prefs-empty-note', '本期报告正文尚未写入 REPORT.md，可在右侧查看已归档的收录原文清单。'),
+      );
+    }
+
+    // Companion Archived Sources Panel
+    renderDigestSourcesPanel(selectedDigest);
+  }
+
+  function renderDigestSourcesPanel(digest) {
+    const allItems = digest.items || [];
+    dom.digestSourcesCount.textContent = `${allItems.length} 篇`;
+
+    for (const tab of dom.digestSrcTabs) {
+      const isActive = tab.dataset.digestSection === state.digestSectionFilter;
+      tab.classList.toggle('is-active', isActive);
+      tab.setAttribute('aria-pressed', String(isActive));
+    }
+
+    const visibleItems = state.digestSectionFilter === 'all'
+      ? allItems
+      : allItems.filter((it) => it.section === state.digestSectionFilter);
+
+    dom.digestSourcesList.textContent = '';
+    if (visibleItems.length === 0) {
+      dom.digestSourcesList.appendChild(
+        el('p', 'prefs-empty-note', '当前分类下暂无收录原文。'),
+      );
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const dItem of visibleItems) {
+      const card = el('div', 'digest-source-card');
+
+      const badges = el('div', 'digest-source-badges');
+      badges.appendChild(createTrackChip(dItem.track));
+      badges.appendChild(
+        el(
+          'span',
+          `section-tag ${dItem.section === 'under_the_radar' ? 'section-tag--blindspot' : 'section-tag--must'}`,
+          dItem.section === 'under_the_radar' ? '防遗漏盲区' : '核心必读',
+        ),
+      );
+      if (dItem.archive_badge) {
+        badges.appendChild(el('span', 'archive-badge', dItem.archive_badge));
+      }
+      if (dItem.has_pdf) {
+        badges.appendChild(el('span', 'archive-badge archive-badge--pdf', '含 PDF'));
+      }
+      card.appendChild(badges);
+
+      const titleBtn = el('button', 'digest-source-title-btn', dItem.title);
+      titleBtn.type = 'button';
+      titleBtn.addEventListener('click', () => {
+        const matched = findItemForChange(state.items, dItem);
+        if (matched) openDrawer(applyFeedbackToItem(matched, state.feedbackVotes, state.feedbackProfile), titleBtn);
+      });
+      card.appendChild(titleBtn);
+
+      const foot = el('div', 'digest-source-foot');
+      const srcMeta = [dItem.source_name, dItem.published_at].filter(Boolean).join(' · ');
+      foot.appendChild(el('span', '', srcMeta || '官方信源'));
+
+      const linksBox = el('div', 'digest-source-links');
+      const pdfLink = createSafeLink(dItem.pdf_url, 'PDF ↗', 'action-link');
+      if (pdfLink) linksBox.appendChild(pdfLink);
+      const extLink = createSafeLink(dItem.url, '原文 ↗', 'action-link');
+      if (extLink) linksBox.appendChild(extLink);
+      if (linksBox.childNodes.length > 0) foot.appendChild(linksBox);
+      card.appendChild(foot);
+
+      frag.appendChild(card);
+    }
+    dom.digestSourcesList.appendChild(frag);
   }
 
   /* ---- Source Health View ---- */
@@ -1651,7 +3559,6 @@ function initApp() {
     dom.sourcesTableContainer.hidden = false;
     dom.sourcesCardsContainer.hidden = false;
 
-    // Desktop table
     dom.sourcesTbody.textContent = '';
     const tFrag = document.createDocumentFragment();
     for (const src of visibleSources) {
@@ -1709,7 +3616,6 @@ function initApp() {
     }
     dom.sourcesTbody.appendChild(tFrag);
 
-    // Mobile cards
     dom.sourcesCardsContainer.textContent = '';
     const cFrag = document.createDocumentFragment();
     for (const src of visibleSources) {
@@ -1755,15 +3661,16 @@ function initApp() {
 
   /* ---- Project Detail Slide-Over Drawer ---- */
 
-  function openDrawer(item, triggerEl = null) {
-    state.activeDrawerItem = item;
-    state.lastFocusedElement = triggerEl || document.activeElement;
-
-    // Header badges
+  function renderDetailDrawerContent(item) {
     dom.drawerBadges.textContent = '';
     if (item.is_new) dom.drawerBadges.appendChild(el('span', 'new-badge', 'NEW'));
     dom.drawerBadges.appendChild(createTrackChip(item.track));
     if (item.level) dom.drawerBadges.appendChild(el('span', 'level-chip', item.level));
+    if (item.track === 'industry') {
+      for (const capTag of item.capital_tags || []) {
+        dom.drawerBadges.appendChild(createCapitalTagChip(capTag));
+      }
+    }
     dom.drawerBadges.appendChild(
       el(
         'span',
@@ -1772,11 +3679,11 @@ function initApp() {
       ),
     );
     dom.drawerBadges.appendChild(createStatusPill(item.status));
+    const dwBadge = createDownweightBadgeIfNeeded(item);
+    if (dwBadge) dom.drawerBadges.appendChild(dwBadge);
 
-    // Title
     dom.drawerTitle.textContent = item.title;
 
-    // Codes (with click-to-copy)
     dom.drawerCodes.textContent = '';
     const codes = [];
     if (item.std_code) codes.push({ label: '标准号', value: item.std_code });
@@ -1805,8 +3712,30 @@ function initApp() {
       dom.drawerCodes.appendChild(btn);
     }
 
-    // Drawer Body
     dom.drawerBody.textContent = '';
+
+    // 0. Interactive Feedback Panel inside Drawer
+    const fbPanel = el('section', 'drawer-feedback-panel');
+    const fbTop = el('div', 'drawer-feedback-top');
+    fbTop.appendChild(el('span', 'drawer-feedback-label', '相关性反馈与降权校准'));
+    fbTop.appendChild(createVoteButtons(item, { labeled: true }));
+    fbPanel.appendChild(fbTop);
+
+    if (item.is_downvoted) {
+      fbPanel.appendChild(createReasonSelectorBar(item));
+    }
+
+    if (item.effective_downweight_reasons?.length > 0 || item.effective_weight_delta !== 0) {
+      const scoreText = Number.isFinite(item.effective_score) ? `当前推荐分 ${item.effective_score}` : '';
+      const deltaText = item.effective_weight_delta !== 0
+        ? `（权重调整 ${item.effective_weight_delta > 0 ? '+' : ''}${item.effective_weight_delta}）`
+        : '';
+      const reasonText = item.effective_downweight_reasons?.length > 0
+        ? ` · ${item.effective_downweight_reasons.join('；')}`
+        : '';
+      fbPanel.appendChild(el('div', 'drawer-weight-note', `${scoreText}${deltaText}${reasonText}`));
+    }
+    dom.drawerBody.appendChild(fbPanel);
 
     // 1. Metadata grid
     const metaSec = el('section');
@@ -1938,8 +3867,19 @@ function initApp() {
 
     linksSec.appendChild(linksStack);
     dom.drawerBody.appendChild(linksSec);
+  }
 
-    // Animate open
+  function openDrawer(item, triggerEl = null) {
+    if (state.prefsDrawerOpen) {
+      state.prefsDrawerOpen = false;
+      dom.prefsDrawer.classList.remove('is-open');
+      dom.prefsDrawer.hidden = true;
+    }
+
+    state.activeDrawerItem = item;
+    state.lastFocusedElement = triggerEl || document.activeElement;
+    renderDetailDrawerContent(item);
+
     dom.drawerBackdrop.hidden = false;
     dom.detailDrawer.hidden = false;
     document.body.classList.add('drawer-open');
@@ -1950,20 +3890,266 @@ function initApp() {
     });
   }
 
-  function closeDrawer() {
-    if (!state.activeDrawerItem && dom.detailDrawer.hidden) return;
+  /* ---- Preferences & Downweighting Drawer ---- */
+
+  function renderPrefsDrawerContent() {
+    const profile = state.feedbackProfile;
+    const votes = state.feedbackVotes || {};
+    const voteEntries = Object.entries(votes).sort((a, b) =>
+      String(b[1]?.voted_at || '').localeCompare(String(a[1]?.voted_at || '')),
+    );
+
+    dom.prefsModeBadge.textContent = state.isLocalServer
+      ? '本地服务端 · config/feedback.json 实时持久化'
+      : '静态托管 · localStorage 实时生效';
+
+    dom.prefsDrawerBody.textContent = '';
+
+    // 1. KPI summary boxes
+    const downweightedSources = Object.entries(profile.source_weights || {}).filter(
+      ([, w]) => w.weight_delta < 0,
+    );
+    const boostedSources = Object.entries(profile.source_weights || {}).filter(
+      ([, w]) => w.weight_delta > 0,
+    );
+    const patterns = profile.downweighted_patterns || [];
+
+    const kpiGrid = el('div', 'prefs-kpi-grid');
+    const kpiBoxes = [
+      { num: profile.stats.up_count, lbl: '👍 关注', cls: 'prefs-kpi-num--up' },
+      { num: profile.stats.down_count, lbl: '👎 差评', cls: 'prefs-kpi-num--down' },
+      { num: downweightedSources.length, lbl: '降权信源', cls: '' },
+      { num: patterns.length, lbl: '负向规则', cls: '' },
+    ];
+    for (const box of kpiBoxes) {
+      const card = el('div', 'prefs-kpi-box');
+      card.appendChild(el('div', `prefs-kpi-num ${box.cls}`.trim(), String(box.num)));
+      card.appendChild(el('div', 'prefs-kpi-lbl', box.lbl));
+      kpiGrid.appendChild(card);
+    }
+    dom.prefsDrawerBody.appendChild(kpiGrid);
+
+    // 2. Engine summary lines
+    if (profile.summary_lines?.length > 0) {
+      const sumSec = el('section');
+      sumSec.appendChild(el('h3', 'drawer-section-title', '自适应规则摘要'));
+      const ul = el('ul', 'prefs-summary-list');
+      for (const line of profile.summary_lines) {
+        ul.appendChild(el('li', '', line));
+      }
+      sumSec.appendChild(ul);
+      dom.prefsDrawerBody.appendChild(sumSec);
+    }
+
+    // 3. Source weight adjustments
+    const srcSec = el('section');
+    srcSec.appendChild(el('h3', 'drawer-section-title', '信源权重调整'));
+    const adjustedSources = [...downweightedSources, ...boostedSources].sort(
+      (a, b) => a[1].weight_delta - b[1].weight_delta,
+    );
+    if (adjustedSources.length === 0) {
+      srcSec.appendChild(
+        el('p', 'prefs-empty-note', '暂无触发自动加/降权的信源（同一信源差评 ≥ 2 条且差评率 ≥ 40% 将自动降权）。'),
+      );
+    } else {
+      const list = el('div', 'prefs-rule-list');
+      for (const [sid, w] of adjustedSources) {
+        const srcMeta = state.sources.find((s) => s.id === sid);
+        const row = el('div', 'prefs-rule-row');
+        row.appendChild(el('span', 'prefs-rule-name', srcMeta ? `${srcMeta.name} (${sid})` : sid));
+        const deltaStr = `${w.weight_delta > 0 ? '+' : ''}${w.weight_delta} 分 · 👍${w.up} 👎${w.down}`;
+        row.appendChild(
+          el(
+            'span',
+            `prefs-rule-delta ${w.weight_delta < 0 ? 'prefs-rule-delta--neg' : 'prefs-rule-delta--pos'}`,
+            deltaStr,
+          ),
+        );
+        list.appendChild(row);
+      }
+      srcSec.appendChild(list);
+    }
+    dom.prefsDrawerBody.appendChild(srcSec);
+
+    // 4. Downweighted keyword patterns & tag weights
+    const patSec = el('section');
+    patSec.appendChild(el('h3', 'drawer-section-title', '负向关键词特征与标签权重'));
+    const tagEntries = Object.entries(profile.tag_weights || {}).filter(
+      ([, tw]) => (tw?.weight_delta || 0) !== 0,
+    );
+    if (patterns.length === 0 && tagEntries.length === 0) {
+      patSec.appendChild(
+        el('p', 'prefs-empty-note', '暂无总结出的负向特征词（标为「偏花边水文/非关注领域」或多次差评相似标题后自动归纳，且永不误伤「人形机器人」「具身智能」「国标」等核心词）。'),
+      );
+    } else {
+      const chips = el('div', 'chip-list');
+      for (const p of patterns) {
+        const chip = el('span', 'pattern-chip');
+        chip.title = p.reason ? `触发原因：${p.reason}（差评 ${p.down_count} 次）` : `差评 ${p.down_count} 次`;
+        chip.appendChild(el('span', '', p.pattern));
+        chip.appendChild(el('span', 'pattern-chip-delta', `${p.weight_delta}`));
+        chips.appendChild(chip);
+      }
+      for (const [tag, tw] of tagEntries) {
+        const chip = el('span', `pattern-chip${tw.weight_delta > 0 ? ' pattern-chip--pos' : ''}`);
+        chip.appendChild(el('span', '', `#${tag}`));
+        chip.appendChild(
+          el('span', 'pattern-chip-delta', `${tw.weight_delta > 0 ? '+' : ''}${tw.weight_delta}`),
+        );
+        chips.appendChild(chip);
+      }
+      patSec.appendChild(chips);
+    }
+    dom.prefsDrawerBody.appendChild(patSec);
+
+    // 5. Sync & Export Tools (Static GitHub Pages <-> Local CLI)
+    const syncSec = el('section');
+    syncSec.appendChild(el('h3', 'drawer-section-title', '跨端偏好同步与导出'));
+    const syncCard = el('div', 'prefs-sync-card');
+    const syncDesc = el('p', 'prefs-sync-desc');
+    syncDesc.append('在公开静态页点赞/差评会立即保存在本机浏览器并实时生效。可导出 ');
+    syncDesc.appendChild(el('code', 'code-inline', 'feedback.json'));
+    syncDesc.append(' 后在本地运行 ');
+    syncDesc.appendChild(el('code', 'code-inline', 'python3 tracker.py feedback import feedback.json'));
+    syncDesc.append('，或一键提交 GitHub Issue 同步到云端配置。');
+    syncCard.appendChild(syncDesc);
+
+    const syncActions = el('div', 'prefs-sync-actions');
+    const feedbackNote = el('div', 'prefs-sync-feedback');
+    feedbackNote.hidden = true;
+
+    const exportBtn = el('button', 'btn btn-primary', '导出 feedback.json');
+    exportBtn.type = 'button';
+    exportBtn.addEventListener('click', () => {
+      const payload = buildFeedbackExportPayload(state.feedbackVotes);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = 'feedback.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      feedbackNote.hidden = false;
+      feedbackNote.textContent = `已导出 feedback.json（含 ${Object.keys(payload.votes).length} 条反馈记录）`;
+    });
+
+    const ghUrl = safeExternalUrl(buildGitHubFeedbackSyncUrl(state.feedbackVotes, profile));
+    if (ghUrl) {
+      const ghLink = el('a', 'btn btn-secondary', '一键提交 GitHub 偏好同步 ↗');
+      ghLink.href = ghUrl;
+      ghLink.target = '_blank';
+      ghLink.rel = 'noopener noreferrer';
+      syncActions.appendChild(exportBtn);
+      syncActions.appendChild(ghLink);
+    } else {
+      syncActions.appendChild(exportBtn);
+    }
+
+    const copyBtn = el('button', 'btn btn-secondary', '复制 JSON');
+    copyBtn.type = 'button';
+    copyBtn.addEventListener('click', async () => {
+      try {
+        const payload = buildFeedbackExportPayload(state.feedbackVotes);
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+          feedbackNote.hidden = false;
+          feedbackNote.textContent = '已将 feedback.json 复制到剪贴板';
+        }
+      } catch {
+        feedbackNote.hidden = false;
+        feedbackNote.textContent = '剪贴板复制失败，请直接使用「导出 feedback.json」';
+      }
+    });
+    syncActions.appendChild(copyBtn);
+
+    syncCard.append(syncActions, feedbackNote);
+    syncSec.appendChild(syncCard);
+    dom.prefsDrawerBody.appendChild(syncSec);
+
+    // 6. Recent voted items with quick undo
+    const histSec = el('section');
+    histSec.appendChild(el('h3', 'drawer-section-title', `近期标注记录（${voteEntries.length}）`));
+    if (voteEntries.length === 0) {
+      histSec.appendChild(
+        el('p', 'prefs-empty-note', '尚未对任何条目点赞或差评。点击列表或详情页中的 👍 / 👎 即可开始训练偏好。'),
+      );
+    } else {
+      const list = el('div', 'prefs-vote-list');
+      for (const [key, rec] of voteEntries.slice(0, 30)) {
+        const row = el('div', 'prefs-vote-row');
+        const main = el('div', 'prefs-vote-main');
+        main.appendChild(el('div', 'prefs-vote-title', `${rec.vote === 'up' ? '👍' : '👎'} ${rec.title || key}`));
+
+        const meta = el('div', 'prefs-vote-meta');
+        if (rec.track && TRACK_META[rec.track]) {
+          meta.appendChild(createTrackChip(rec.track));
+        }
+        if (rec.reason) {
+          meta.appendChild(el('span', 'pill pill--downvoted-tag', rec.reason));
+        }
+        if (rec.source_id) {
+          meta.appendChild(el('span', 'mono-text', rec.source_id));
+        }
+        if (rec.voted_at) {
+          meta.appendChild(el('span', 'mono-text', formatDateShort(rec.voted_at)));
+        }
+        main.appendChild(meta);
+
+        const undoBtn = el('button', 'btn-link', '撤销');
+        undoBtn.type = 'button';
+        undoBtn.addEventListener('click', () => {
+          submitFeedbackVote({ project_key: key, ...rec }, 'clear', '');
+        });
+
+        row.append(main, undoBtn);
+        list.appendChild(row);
+      }
+      histSec.appendChild(list);
+    }
+    dom.prefsDrawerBody.appendChild(histSec);
+  }
+
+  function openPrefsDrawer(triggerEl = null) {
+    if (state.activeDrawerItem) {
+      state.activeDrawerItem = null;
+      dom.detailDrawer.classList.remove('is-open');
+      dom.detailDrawer.hidden = true;
+    }
+
+    state.prefsDrawerOpen = true;
+    state.lastFocusedElement = triggerEl || document.activeElement;
+    renderPrefsDrawerContent();
+
+    dom.drawerBackdrop.hidden = false;
+    dom.prefsDrawer.hidden = false;
+    document.body.classList.add('drawer-open');
+    requestAnimationFrame(() => {
+      dom.drawerBackdrop.classList.add('is-open');
+      dom.prefsDrawer.classList.add('is-open');
+      dom.prefsCloseBtn.focus();
+    });
+  }
+
+  function closeAllDrawers() {
+    const anyOpen = Boolean(state.activeDrawerItem || state.prefsDrawerOpen || !dom.detailDrawer.hidden || !dom.prefsDrawer.hidden);
+    if (!anyOpen) return;
+
     state.activeDrawerItem = null;
+    state.prefsDrawerOpen = false;
     dom.drawerBackdrop.classList.remove('is-open');
     dom.detailDrawer.classList.remove('is-open');
+    dom.prefsDrawer.classList.remove('is-open');
     document.body.classList.remove('drawer-open');
 
-    const finalize = () => {
-      if (!state.activeDrawerItem) {
+    setTimeout(() => {
+      if (!state.activeDrawerItem && !state.prefsDrawerOpen) {
         dom.drawerBackdrop.hidden = true;
         dom.detailDrawer.hidden = true;
+        dom.prefsDrawer.hidden = true;
       }
-    };
-    setTimeout(finalize, 220);
+    }, 220);
 
     if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === 'function') {
       state.lastFocusedElement.focus();
@@ -1977,6 +4163,7 @@ function initApp() {
     if (state.activeTab === tab) return;
     state.activeTab = tab;
     state.visibleCount = PAGE_SIZE;
+    state.openReasonKey = null;
     populateSourceSelect();
     renderAll();
   }
@@ -1987,16 +4174,19 @@ function initApp() {
     state.status = '';
     state.sourceId = '';
     state.onlyNew = false;
+    state.hideDownvoted = false;
     state.visibleCount = PAGE_SIZE;
 
     dom.searchInput.value = '';
     dom.filterLevel.value = '';
     dom.filterStatus.value = '';
     dom.filterSource.value = '';
+    renderNavTabs();
     renderRadarView();
   }
 
   // Masthead interactions
+  dom.prefsPill.addEventListener('click', () => openPrefsDrawer(dom.prefsPill));
   dom.healthPill.addEventListener('click', () => switchTab('sources'));
   dom.kpiHealthCard.addEventListener('click', () => switchTab('sources'));
 
@@ -2010,7 +4200,7 @@ function initApp() {
   });
 
   dom.kpiChangesCard.addEventListener('click', () => {
-    if (state.activeTab === 'sources') {
+    if (state.activeTab === 'sources' || state.activeTab === 'digests') {
       state.activeTab = 'all';
     }
     state.changesCollapsed = false;
@@ -2102,6 +4292,13 @@ function initApp() {
     renderRadarView();
   });
 
+  dom.filterHideDownvoted.addEventListener('click', () => {
+    state.hideDownvoted = !state.hideDownvoted;
+    state.visibleCount = PAGE_SIZE;
+    renderNavTabs();
+    renderRadarView();
+  });
+
   dom.resetFiltersBtn.addEventListener('click', resetFilters);
 
   // Load more
@@ -2109,6 +4306,26 @@ function initApp() {
     state.visibleCount += PAGE_SIZE;
     renderRadarView();
   });
+
+  // Digest period & source-section toggles
+  for (const pBtn of dom.digestPeriodButtons) {
+    pBtn.addEventListener('click', () => {
+      const target = pBtn.dataset.period;
+      if (state.digestPeriod === target) return;
+      state.digestPeriod = target;
+      state.digestSectionFilter = 'all';
+      renderDigestsView();
+    });
+  }
+
+  for (const sTab of dom.digestSrcTabs) {
+    sTab.addEventListener('click', () => {
+      const target = sTab.dataset.digestSection;
+      if (state.digestSectionFilter === target) return;
+      state.digestSectionFilter = target;
+      renderDigestsView();
+    });
+  }
 
   // Source status filter pills
   for (const pill of dom.sourceFilterPills) {
@@ -2119,19 +4336,22 @@ function initApp() {
   }
 
   // Drawer dismissal
-  dom.drawerCloseBtn.addEventListener('click', closeDrawer);
-  dom.drawerBackdrop.addEventListener('click', closeDrawer);
+  dom.drawerCloseBtn.addEventListener('click', closeAllDrawers);
+  dom.prefsCloseBtn.addEventListener('click', closeAllDrawers);
+  dom.drawerBackdrop.addEventListener('click', closeAllDrawers);
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !dom.detailDrawer.hidden) {
+    if (e.key === 'Escape' && (!dom.detailDrawer.hidden || !dom.prefsDrawer.hidden)) {
       e.preventDefault();
-      closeDrawer();
+      closeAllDrawers();
       return;
     }
     if (
       e.key === '/' &&
       state.activeTab !== 'sources' &&
+      state.activeTab !== 'digests' &&
       dom.detailDrawer.hidden &&
+      dom.prefsDrawer.hidden &&
       !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)
     ) {
       e.preventDefault();

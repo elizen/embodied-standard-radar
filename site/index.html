@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="具身智能与标准动态雷达：标委会、标准全生命周期、政策法规与前沿技术全景监测台" />
-  <title>具身智能与标准动态雷达 — 标委会 · 标准 · 政策 · 技术 全景监测台</title>
+  <meta name="description" content="具身智能与标准动态雷达：标委会、标准全生命周期、政策法规、产业与资本及前沿技术全景监测台" />
+  <title>具身智能与标准动态雷达 — 标委会 · 标准 · 政策 · 产业 · 技术 全景监测台</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317191C'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2393C5FD' stroke-width='1.5' stroke-opacity='0.55'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='none' stroke='%2360A5FA' stroke-width='1.5' stroke-opacity='0.8'/%3E%3Cline x1='16' y1='16' x2='23.5' y2='9.5' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%233B82F6'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./assets/app.css" />
 </head>
@@ -16,12 +16,26 @@
         <div class="masthead-brand">
           <div class="masthead-kicker">EMBODIED AI &amp; STANDARDS INTELLIGENCE</div>
           <h1 class="masthead-title">具身智能与标准动态雷达</h1>
-          <p class="masthead-subtitle">标委会 · 标准 · 政策 · 技术 全景监测台</p>
+          <p class="masthead-subtitle">标委会 · 标准 · 政策 · 产业与资本 · 前沿技术 全景监测台</p>
         </div>
 
         <div class="masthead-controls">
           <div class="masthead-status-row">
             <span id="last-updated" class="meta-timestamp" title="数据快照生成时间">数据加载中…</span>
+            <button
+              type="button"
+              id="prefs-pill"
+              class="prefs-pill"
+              title="查看偏好规则、自动降权信源与导出反馈"
+            >
+              <svg class="icon-prefs" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
+                <circle cx="5.5" cy="4.5" r="1.4" fill="currentColor" />
+                <circle cx="10.5" cy="8" r="1.4" fill="currentColor" />
+                <circle cx="6.5" cy="11.5" r="1.4" fill="currentColor" />
+              </svg>
+              <span id="prefs-pill-text">偏好规则</span>
+            </button>
             <button
               type="button"
               id="health-pill"
@@ -98,9 +112,17 @@
               <span class="nav-tab-label">政策法规</span>
               <span class="tab-badge" id="badge-policy">0</span>
             </button>
+            <button type="button" class="nav-tab" role="tab" id="tab-industry" data-tab="industry" aria-selected="false">
+              <span class="nav-tab-label">产业与资本</span>
+              <span class="tab-badge" id="badge-industry">0</span>
+            </button>
             <button type="button" class="nav-tab" role="tab" id="tab-tech" data-tab="tech" aria-selected="false">
               <span class="nav-tab-label">前沿技术</span>
               <span class="tab-badge" id="badge-tech">0</span>
+            </button>
+            <button type="button" class="nav-tab nav-tab--digests" role="tab" id="tab-digests" data-tab="digests" aria-selected="false">
+              <span class="nav-tab-label">周/月报</span>
+              <span class="tab-badge" id="badge-digests">0</span>
             </button>
             <button type="button" class="nav-tab nav-tab--sources" role="tab" id="tab-sources" data-tab="sources" aria-selected="false">
               <span class="nav-tab-dot" id="tab-sources-dot" aria-hidden="true"></span>
@@ -218,6 +240,7 @@
                 <span class="select-label">排序</span>
                 <select id="filter-sort" class="filter-select" aria-label="排序方式">
                   <option value="published_at">按发布日期</option>
+                  <option value="recommended">按推荐权重</option>
                   <option value="first_seen">按首次发现</option>
                   <option value="std_code">按标准号</option>
                 </select>
@@ -225,6 +248,10 @@
 
               <button type="button" id="filter-only-new" class="chip-toggle" aria-pressed="false">
                 仅看新增
+              </button>
+
+              <button type="button" id="filter-hide-downvoted" class="chip-toggle" aria-pressed="false">
+                隐藏已差评
               </button>
             </div>
 
@@ -271,6 +298,47 @@
         <div id="pagination-bar" class="pagination-bar" hidden>
           <span id="pagination-info" class="pagination-info"></span>
           <button type="button" id="load-more-btn" class="btn btn-secondary">加载更多</button>
+        </div>
+      </section>
+
+      <!-- Weekly & Monthly Deep Digest Reader View -->
+      <section id="digests-view" class="digests-view" aria-label="周报与月报深度研报" hidden>
+        <div class="digests-header-bar">
+          <div class="segmented-control" role="group" aria-label="研报周期切换">
+            <button type="button" class="seg-btn digest-period-btn is-active" data-period="weekly" aria-pressed="true">
+              <span>周报</span>
+              <span class="seg-hint">Weekly</span>
+              <span class="seg-count" id="digest-count-weekly">0</span>
+            </button>
+            <button type="button" class="seg-btn digest-period-btn" data-period="monthly" aria-pressed="false">
+              <span>月报</span>
+              <span class="seg-hint">Monthly</span>
+              <span class="seg-count" id="digest-count-monthly">0</span>
+            </button>
+          </div>
+          <div id="digest-issue-list" class="digest-issue-list" role="listbox" aria-label="选择研报期次"></div>
+        </div>
+
+        <div id="digests-empty-state" class="empty-state" hidden></div>
+
+        <div id="digest-reader-layout" class="digest-reader-layout" hidden>
+          <article class="digest-article-card">
+            <header id="digest-article-header" class="digest-article-header"></header>
+            <div id="digest-markdown-body" class="digest-markdown"></div>
+          </article>
+
+          <aside class="digest-sources-panel" aria-label="本期收录原文清单">
+            <div class="digest-sources-header">
+              <h3 class="digest-sources-title">本期收录原文清单</h3>
+              <span id="digest-sources-count" class="digest-sources-count"></span>
+            </div>
+            <div class="digest-sources-filter" role="group" aria-label="按收录定位筛选">
+              <button type="button" class="digest-src-tab is-active" data-digest-section="all" aria-pressed="true">全部</button>
+              <button type="button" class="digest-src-tab" data-digest-section="must_read" aria-pressed="false">核心必读</button>
+              <button type="button" class="digest-src-tab" data-digest-section="under_the_radar" aria-pressed="false">防遗漏盲区</button>
+            </div>
+            <div id="digest-sources-list" class="digest-sources-list"></div>
+          </aside>
         </div>
       </section>
 
@@ -360,6 +428,34 @@
       <div id="drawer-codes" class="drawer-codes"></div>
     </div>
     <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <!-- Preferences & Adaptive Downweighting Slide-Over Drawer -->
+  <aside
+    id="prefs-drawer"
+    class="detail-drawer detail-drawer--prefs"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="prefs-drawer-title"
+    tabindex="-1"
+    hidden
+  >
+    <div class="drawer-header">
+      <div class="drawer-header-top">
+        <div class="drawer-badges">
+          <span class="track-chip track-chip--committee">偏好学习引擎</span>
+          <span id="prefs-mode-badge" class="level-chip">本地存储</span>
+        </div>
+        <button type="button" id="prefs-close-btn" class="drawer-close-btn" aria-label="关闭偏好规则面板">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" />
+          </svg>
+        </button>
+      </div>
+      <h2 id="prefs-drawer-title" class="drawer-title">偏好规则与自适应降权</h2>
+      <p class="prefs-drawer-sub">通过 👍 关注与 👎 不相关反馈，自动识别低质信源与负向特征并动态调整推荐权重。</p>
+    </div>
+    <div id="prefs-drawer-body" class="drawer-body"></div>
   </aside>
 
   <script type="module" src="./assets/app.js"></script>

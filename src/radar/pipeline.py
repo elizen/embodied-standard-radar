@@ -5,6 +5,8 @@ from __future__ import annotations
 import concurrent.futures
 import json
 import re
+import threading
+import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -41,7 +43,120 @@ TRACK_DEFAULT_STATUS: dict[str, str] = {
     "committee": "标委会动态",
     "standard": "标准动态",
     "policy": "政策发布",
+    "industry": "产业动态",
     "tech": "前沿动态",
+}
+
+DEFAULT_INDUSTRY_TAG_KEYWORDS: dict[str, list[str]] = {
+    "融资": [
+        "融资",
+        "领投",
+        "跟投",
+        "估值",
+        "轮融资",
+        "天使轮",
+        "Pre-A",
+        "A轮",
+        "B轮",
+        "C轮",
+        "raises",
+        "raised",
+        "funding",
+        "series a",
+        "series b",
+        "series c",
+        "seed round",
+        "valuation",
+        "investment",
+        "venture",
+    ],
+    "并购": [
+        "并购",
+        "收购",
+        "兼并",
+        "acquisition",
+        "acquires",
+        "acquired",
+        "merger",
+        "buyout",
+    ],
+    "IPO": [
+        "IPO",
+        "上市",
+        "招股书",
+        "挂牌",
+        "港交所",
+        "科创板",
+        "创业板",
+        "纳斯达克",
+        "going public",
+    ],
+    "量产": [
+        "量产",
+        "下线",
+        "交付",
+        "产线",
+        "年产",
+        "产能",
+        "工厂",
+        "mass production",
+        "manufacturing",
+        "factory",
+        "production line",
+        "ships",
+        "delivery",
+    ],
+    "商业化": [
+        "商业化",
+        "落地",
+        "订单",
+        "签约",
+        "部署",
+        "合作",
+        "进厂",
+        "试点",
+        "commercial",
+        "commercialization",
+        "deployment",
+        "deploy",
+        "deployed",
+        "partnership",
+        "customer",
+        "contract",
+    ],
+    "供应链": [
+        "供应链",
+        "减速器",
+        "丝杠",
+        "行星滚柱丝杠",
+        "空心杯",
+        "伺服",
+        "执行器",
+        "力矩传感器",
+        "六维力",
+        "触觉传感器",
+        "电机",
+        "芯片",
+        "supply chain",
+        "actuator",
+        "sensor",
+        "component",
+    ],
+    "新品发布": [
+        "新品",
+        "发布新一代",
+        "正式发布",
+        "首发",
+        "全新一代",
+        "亮相",
+        "unveils",
+        "unveil",
+        "launches",
+        "introduces",
+        "announces",
+        "new robot",
+        "next-generation",
+    ],
 }
 
 _ASCII_WORD_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9\s\-/._+]*[A-Za-z0-9]$|^[A-Za-z0-9]+$")
@@ -89,6 +204,7 @@ class FilteringRules:
     core_keywords: list[CompiledKeyword] = field(default_factory=list)
     related_keywords: list[CompiledKeyword] = field(default_factory=list)
     stage_keywords: list[tuple[str, list[CompiledKeyword]]] = field(default_factory=list)
+    industry_tag_keywords: list[tuple[str, list[CompiledKeyword]]] = field(default_factory=list)
     exclude_url_patterns: list[re.Pattern[str]] = field(default_factory=list)
     exclude_title_patterns: list[re.Pattern[str]] = field(default_factory=list)
 
@@ -113,12 +229,30 @@ class FilteringRules:
                 if compiled:
                     stage_entries.append((normalize_status(label) or str(label), compiled))
 
+        ind_raw = cfg.get("industry_tag_keywords")
+        if ind_raw is None:
+            ind_raw = cfg.get("capital_keywords")
+        if ind_raw is None:
+            ind_raw = DEFAULT_INDUSTRY_TAG_KEYWORDS
+        industry_entries: list[tuple[str, list[CompiledKeyword]]] = []
+        if isinstance(ind_raw, dict):
+            for tag_label, phrases in ind_raw.items():
+                phrase_list = [phrases] if isinstance(phrases, str) else list(phrases or [])
+                compiled = [k for k in (_compile_keyword(str(p)) for p in phrase_list) if k]
+                if compiled:
+                    industry_entries.append((str(tag_label).strip(), compiled))
+
+        excl_title_raw = list(cfg.get("exclude_title_patterns") or [])
+        if isinstance(cfg.get("anti_fluff_patterns"), list):
+            excl_title_raw.extend(cfg["anti_fluff_patterns"])
+
         return cls(
             core_keywords=core,
             related_keywords=related,
             stage_keywords=stage_entries,
+            industry_tag_keywords=industry_entries,
             exclude_url_patterns=_compile_regex_list(cfg.get("exclude_url_patterns")),
-            exclude_title_patterns=_compile_regex_list(cfg.get("exclude_title_patterns")),
+            exclude_title_patterns=_compile_regex_list(excl_title_raw),
         )
 
 
@@ -198,6 +332,13 @@ def classify_item(
     if min_rel == "core" and relevance != "core":
         return None
 
+    # Optional per-source required keywords (e.g., require robotics/funding terms on broad venture feeds)
+    req_kw_raw = source.params.get("require_keywords") or source.params.get("must_match_any")
+    if isinstance(req_kw_raw, list) and req_kw_raw:
+        compiled_req = [k for k in (_compile_keyword(str(x)) for x in req_kw_raw) if k]
+        if compiled_req and not any(k.matches(match_blob, match_blob_lower) for k in compiled_req):
+            return None
+
     # 3. Extract codes if adapter did not provide them
     std_code = normalize_code(raw.std_code)
     plan_code = normalize_code(raw.plan_code)
@@ -223,6 +364,13 @@ def classify_item(
             or TRACK_DEFAULT_STATUS.get(source.track, "动态")
         )
 
+    # 4b. Auto-tagging for industry & capital signals (strictly gated to industry track)
+    industry_tags: list[str] = []
+    if source.track == "industry" and rules.industry_tag_keywords:
+        for tag_label, keywords in rules.industry_tag_keywords:
+            if any(kw.matches(stage_blob, stage_blob_lower) for kw in keywords):
+                industry_tags.append(tag_label)
+
     # 5. Compute project identity key and clean fields
     project_key = compute_project_key(
         std_code=std_code,
@@ -236,7 +384,7 @@ def classify_item(
     org = clean_text(raw.org) or source.name
     drafting_orgs = dedupe_str_list(raw.drafting_orgs)
     attachments = dedupe_attachments(raw.attachments)
-    tags = dedupe_str_list(raw.tags + matched_core[:4] + matched_related[:3])
+    tags = dedupe_str_list(raw.tags + industry_tags + matched_core[:4] + matched_related[:3])
 
     return NormalizedItem(
         project_key=project_key,
@@ -271,6 +419,8 @@ def run_update(
     fetcher: Fetcher | None = None,
     max_workers: int = 4,
     export: bool = True,
+    feedback_path: str | Path | None = None,
+    library_dir: str | Path | None = None,
 ) -> UpdateReport:
     """Execute full fetch -> filter -> merge -> SQLite -> static JSON export pipeline."""
     config = load_config(config_path)
@@ -287,19 +437,29 @@ def run_update(
 
     started_at = now_iso()
 
-    # Fetch all target sources (concurrently when >1 worker and >1 source)
+    # Fetch all target sources (concurrently when >1 worker and >1 source,
+    # throttling per-host concurrency so upstream sites like std.samr.gov.cn never 502)
     results_by_id: dict[str, AdapterResult] = {}
     if max_workers > 1 and len(target_sources) > 1:
+        host_sems: dict[str, threading.BoundedSemaphore] = {}
+        sem_lock = threading.Lock()
+
+        def _fetch_with_host_limit(src: SourceConfig) -> AdapterResult:
+            host = (urllib.parse.urlsplit(src.url).hostname or "").lower()
+            cap = 2 if "samr.gov.cn" in host else 3
+            with sem_lock:
+                sem = host_sems.get(host)
+                if sem is None:
+                    sem = threading.BoundedSemaphore(cap)
+                    host_sems[host] = sem
+            with sem:
+                return fetch_source(src, fetcher=active_fetcher, enrich_details=enrich_details)
+
         with concurrent.futures.ThreadPoolExecutor(
             max_workers=min(max_workers, len(target_sources))
         ) as pool:
             future_map = {
-                pool.submit(
-                    fetch_source,
-                    src,
-                    fetcher=active_fetcher,
-                    enrich_details=enrich_details,
-                ): src
+                pool.submit(_fetch_with_host_limit, src): src
                 for src in target_sources
             }
             for fut in concurrent.futures.as_completed(future_map):
@@ -374,7 +534,14 @@ def run_update(
 
         exported_dir: str | None = None
         if export and output_dir is not None:
-            export_all(storage, output_dir, generated_at=finished_at, run_id=run_id)
+            export_all(
+                storage,
+                output_dir,
+                generated_at=finished_at,
+                run_id=run_id,
+                feedback_path=feedback_path,
+                library_dir=library_dir,
+            )
             exported_dir = str(Path(output_dir))
 
         stats = storage.get_stats()

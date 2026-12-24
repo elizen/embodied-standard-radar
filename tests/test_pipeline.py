@@ -29,7 +29,16 @@ SAMPLE_FILTERING = {
         "废止": ["废止"],
     },
     "exclude_url_patterns": [r"kats\.go\.kr", r"bsigroup\.com", r"beian\.miit\.gov\.cn"],
-    "exclude_title_patterns": [r"^联系我们$", r"^网站地图$", r"^首页$"],
+    "exclude_title_patterns": [r"^联系我们$", r"^网站地图$", r"^首页$", r"跳舞|整活|春晚|搞笑|Video Friday:"],
+    "industry_tag_keywords": {
+        "融资": ["融资", "领投", "raises", "series a", "series b", "funding"],
+        "并购": ["并购", "收购", "acquisition"],
+        "IPO": ["IPO", "上市"],
+        "量产": ["量产", "下线", "mass production"],
+        "商业化": ["商业化", "部署", "deployment", "partnership"],
+        "供应链": ["供应链", "减速器", "丝杠", "actuator"],
+        "新品发布": ["新品", "正式发布", "unveils", "launches"],
+    },
 }
 
 
@@ -171,6 +180,64 @@ class TestFilteringAndClassification(unittest.TestCase):
         assert norm is not None
         self.assertEqual(norm.relevance, "core")
 
+    def test_industry_track_auto_tagging_and_anti_fluff_across_all_sources(self) -> None:
+        industry_src = SourceConfig(
+            id="tc-robotics",
+            name="TechCrunch Robotics",
+            track="industry",
+            adapter="atom_rss",
+            url="https://techcrunch.com/category/robotics/feed/",
+            require_domain_match=False,
+        )
+        # Anti-fluff MUST block even when require_domain_match=False
+        fluff = RawItem(
+            source_id="tc-robotics",
+            source_name="TechCrunch Robotics",
+            track="industry",
+            title="人形机器人登春晚大跳舞整活引热议",
+            url="https://example.org/fluff",
+        )
+        self.assertIsNone(classify_item(fluff, industry_src, self.rules))
+
+        # Capital / commercialization tags automatically applied
+        funding_item = RawItem(
+            source_id="tc-robotics",
+            source_name="TechCrunch Robotics",
+            track="industry",
+            title="Figure AI raises $500M Series B for humanoid mass production deployment",
+            url="https://techcrunch.com/2026/12/20/figure-raises/",
+            published_at="2026-12-20",
+        )
+        norm = classify_item(funding_item, industry_src, self.rules)
+        self.assertIsNotNone(norm)
+        assert norm is not None
+        self.assertEqual(norm.track, "industry")
+        self.assertEqual(norm.status, "产业动态")
+        self.assertIn("融资", norm.tags)
+        self.assertIn("量产", norm.tags)
+        self.assertIn("商业化", norm.tags)
+
+        # Industry capital tags MUST NOT leak onto non-industry tracks (e.g. "data acquisition" -> 并购)
+        tech_src = SourceConfig(
+            id="arxiv-embodied",
+            name="arXiv",
+            track="tech",
+            adapter="arxiv_api",
+            url="https://export.arxiv.org/api/query",
+            require_domain_match=False,
+        )
+        paper = RawItem(
+            source_id="arxiv-embodied",
+            source_name="arXiv",
+            track="tech",
+            title="Skill Acquisition and Data Acquisition for Dexterous Humanoid Robots",
+            url="https://arxiv.org/abs/2612.11111",
+        )
+        norm_paper = classify_item(paper, tech_src, self.rules)
+        self.assertIsNotNone(norm_paper)
+        assert norm_paper is not None
+        self.assertNotIn("并购", norm_paper.tags)
+
 
 class TestPipelineAndExportContract(unittest.TestCase):
     def test_multi_run_pipeline_and_json_contract(self) -> None:
@@ -244,6 +311,8 @@ class TestPipelineAndExportContract(unittest.TestCase):
                 output_dir=out_dir,
                 fetcher=fetcher_run1,
                 max_workers=1,
+                feedback_path=root / "feedback.json",
+                library_dir=root / "library",
             )
             self.assertEqual(rep1.healthy_sources, 2)
             self.assertEqual(rep1.new_items_count, 2)  # Noise item dropped!
@@ -253,8 +322,10 @@ class TestPipelineAndExportContract(unittest.TestCase):
             radar1 = json.loads((out_dir / "radar.json").read_text(encoding="utf-8"))
             sources1 = json.loads((out_dir / "sources.json").read_text(encoding="utf-8"))
             changes1 = json.loads((out_dir / "changes.json").read_text(encoding="utf-8"))
+            fb_prof1 = json.loads((out_dir / "feedback_profile.json").read_text(encoding="utf-8"))
+            digests1 = json.loads((out_dir / "digests.json").read_text(encoding="utf-8"))
 
-            # Verify exact contract keys
+            # Verify exact v2 contract keys
             self.assertEqual(
                 set(meta1.keys()),
                 {
@@ -268,9 +339,17 @@ class TestPipelineAndExportContract(unittest.TestCase):
                     "degraded_sources",
                     "error_sources",
                     "tracks",
+                    "feedback_summary",
+                    "digests_count",
                 },
             )
-            self.assertEqual(set(meta1["tracks"].keys()), {"committee", "standard", "policy", "tech"})
+            self.assertEqual(
+                set(meta1["tracks"].keys()),
+                {"committee", "standard", "policy", "industry", "tech"},
+            )
+            self.assertEqual(meta1["digests_count"], {"weekly": 0, "monthly": 0})
+            self.assertEqual(fb_prof1["stats"]["up_count"], 0)
+            self.assertEqual(digests1["weekly"], [])
             self.assertEqual(meta1["total_projects"], 2)
             self.assertEqual(meta1["new_items_count"], 2)
             self.assertEqual(len(radar1["items"]), 2)
@@ -301,6 +380,10 @@ class TestPipelineAndExportContract(unittest.TestCase):
                 "tags",
                 "is_new",
                 "events",
+                "score",
+                "weight_delta",
+                "downweight_reasons",
+                "feedback",
             }
             self.assertTrue(required_item_keys.issubset(set(radar1["items"][0].keys())))
 
@@ -333,6 +416,8 @@ class TestPipelineAndExportContract(unittest.TestCase):
                 output_dir=out_dir,
                 fetcher=fetcher_run2,
                 max_workers=1,
+                feedback_path=root / "feedback.json",
+                library_dir=root / "library",
             )
             self.assertEqual(rep2.healthy_sources, 1)
             self.assertEqual(rep2.degraded_sources, 1)

@@ -11,12 +11,17 @@ venv/
 
 # SQLite databases & local runtime state (keep site/data/*.json tracked as initial snapshot)
 *.db
-*.db-wal
-*.db-shm
+*.db*
 *.sqlite
 *.sqlite3
 /data/
 /.state/
+
+# Local third-party full-text archives & downloaded PDFs (copyright/privacy: keep local in OneDrive only)
+# Keep library/*/*/REPORT.md, library/*/*/manifest.json, config/feedback*.json, and site/data/*.json tracked.
+library/*/*/sources/
+/library/**/sources/
+*.pdf
 
 # Local personal Codex archive & handoff records (excluded from public Git push)
 /codex-archive/

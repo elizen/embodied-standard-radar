@@ -436,6 +436,35 @@ class TestRadarStorage(unittest.TestCase):
         self.assertEqual(proj["status"], "现行")
         self.assertEqual(len(proj["events"]), 2)
 
+    def test_numeric_old_status_does_not_emit_spurious_status_change(self) -> None:
+        src = _make_source("tc260-zqyj", adapter="json_api", track="standard")
+        self.storage.sync_sources([src])
+        run1 = self.storage.start_run(1)
+        self.storage.upsert_item(
+            _make_item(
+                source_id="tc260-zqyj",
+                title="人工智能语料库安全建设指南",
+                status="2",
+                url="https://www.tc260.org.cn/bzk/1",
+            ),
+            run_id=run1,
+            source_adapter="json_api",
+        )
+        run2 = self.storage.start_run(1)
+        _, _, sc = self.storage.upsert_item(
+            _make_item(
+                source_id="tc260-zqyj",
+                title="人工智能语料库安全建设指南",
+                status="征求意见",
+                url="https://www.tc260.org.cn/bzk/1",
+            ),
+            run_id=run2,
+            source_adapter="json_api",
+        )
+        self.assertIsNone(sc)
+        self.assertEqual(self.storage.get_status_changes(run_id=run2), [])
+        self.assertEqual(self.storage.list_projects()[0]["status"], "征求意见")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -98,10 +98,9 @@ def _decompress_bytes(raw: bytes, content_encoding: str) -> bytes:
 
 def _decode_bytes(raw: bytes, header_charset: str | None = None, override: str | None = None) -> str:
     candidates: list[str] = []
+    weak_candidates: list[str] = []
     if override:
         candidates.append(override)
-    if header_charset:
-        candidates.append(header_charset)
     head = raw[:4096]
     xml_m = _XML_ENCODING_RE.search(head[:256])
     if xml_m:
@@ -109,6 +108,13 @@ def _decode_bytes(raw: bytes, header_charset: str | None = None, override: str |
     meta_m = _META_CHARSET_RE.search(head)
     if meta_m:
         candidates.append(meta_m.group(1).decode("ascii", errors="ignore"))
+    if header_charset:
+        hc = header_charset.strip().lower()
+        # Many CN gov / legacy servers send default ISO-8859-1 while serving UTF-8 or GB18030
+        if hc in ("iso-8859-1", "latin-1", "latin1", "ascii", "us-ascii"):
+            weak_candidates.append(hc)
+        else:
+            candidates.insert(1 if override else 0, hc)
 
     seen: set[str] = set()
     for enc in candidates:
@@ -123,11 +129,11 @@ def _decode_bytes(raw: bytes, header_charset: str | None = None, override: str |
         except (LookupError, UnicodeDecodeError):
             continue
 
-    # Strict UTF-8 first, then GB18030 (common on CN gov sites), then lenient UTF-8
-    for fallback in ("utf-8", "gb18030"):
+    # Strict UTF-8 first, then GB18030 (common on CN gov/industry sites), then weak header/lenient UTF-8
+    for fallback in ("utf-8", "gb18030", *weak_candidates):
         try:
             return raw.decode(fallback)
-        except UnicodeDecodeError:
+        except (LookupError, UnicodeDecodeError):
             continue
     return raw.decode("utf-8", errors="replace")
 
@@ -304,16 +310,43 @@ def _find_json_records(payload: Any, items_path: str | None = None) -> list[dict
     return []
 
 
-def _format_template(template: str, record: dict[str, Any]) -> str:
-    class SafeDict(dict):
-        def __missing__(self, key: str) -> str:
-            return ""
+_TEMPLATE_FIELD_RE = re.compile(r"\{([A-Za-z0-9_.-]+)\}")
 
-    flat = SafeDict({k: ("" if v is None else v) for k, v in record.items()})
-    try:
-        return template.format_map(flat)
-    except (KeyError, ValueError):
+
+def _format_template(template: str, record: dict[str, Any]) -> str:
+    """Format URL template supporting both flat keys `{id}` and dot-paths `{paper.id}`."""
+    def _replace(match: re.Match[str]) -> str:
+        key = match.group(1)
+        val = _get_nested(record, key)
+        if val is None or isinstance(val, (dict, list)):
+            return ""
+        return str(val).strip()
+
+    rendered = _TEMPLATE_FIELD_RE.sub(_replace, template)
+    return rendered
+
+
+def _format_org_value(val: Any) -> str:
+    """Normalize org/authors value (handles str, list of str, or list of author dicts)."""
+    if val is None:
         return ""
+    if isinstance(val, list):
+        names: list[str] = []
+        for entry in val:
+            if isinstance(entry, dict):
+                n = clean_text(entry.get("name") or entry.get("fullname") or entry.get("title") or "")
+            else:
+                n = clean_text(entry)
+            if n:
+                names.append(n)
+        if not names:
+            return ""
+        if len(names) > 3:
+            return ", ".join(names[:3]) + " et al."
+        return ", ".join(names)
+    if isinstance(val, dict):
+        return clean_text(val.get("name") or val.get("fullname") or val.get("title") or "")
+    return clean_text(val)
 
 
 def _map_json_record(
@@ -331,6 +364,12 @@ def _map_json_record(
     if not title:
         return None
 
+    tpl_ctx = dict(record)
+    if fmap.get("id"):
+        mapped_id = _get_nested(record, fmap["id"])
+        if mapped_id is not None:
+            tpl_ctx["id"] = mapped_id
+
     raw_url = _get_nested(
         record,
         fmap.get("url", ["url", "link", "href", "html_url", "docPubUrl", "detailUrl"]),
@@ -338,11 +377,6 @@ def _map_json_record(
     url_str = str(raw_url).strip() if raw_url else ""
     url_template = fmap.get("url_template") or params.get("url_template")
     if not url_str and url_template:
-        tpl_ctx = dict(record)
-        if fmap.get("id"):
-            mapped_id = _get_nested(record, fmap["id"])
-            if mapped_id is not None:
-                tpl_ctx["id"] = mapped_id
         url_str = _format_template(str(url_template), tpl_ctx)
     base_url = str(params.get("base_url") or source.homepage or source.url)
     if url_str:
@@ -364,6 +398,7 @@ def _map_json_record(
             "published_at",
             [
                 "published_at",
+                "publishedAt",
                 "publishTime",
                 "publishDate",
                 "pubDate",
@@ -388,10 +423,10 @@ def _map_json_record(
         _get_nested(record, fmap.get("status", ["status", "statusName", "STATE", "STATUS_NAME"]))
     ) or str(params.get("default_status") or "")
     org = (
-        clean_text(
+        _format_org_value(
             _get_nested(
                 record,
-                fmap.get("org", ["org", "organization", "department", "author", "source", "CD_NAME"]),
+                fmap.get("org", ["org", "organization", "department", "author", "authors", "source", "CD_NAME"]),
             )
         )
         or str(params.get("default_org") or "")
@@ -407,15 +442,22 @@ def _map_json_record(
     )
     drafting_orgs: list[str] = []
     if isinstance(drafting_raw, list):
-        drafting_orgs = dedupe_str_list([str(x) for x in drafting_raw])
+        drafting_orgs = dedupe_str_list(
+            [str(x.get("name") or "") if isinstance(x, dict) else str(x) for x in drafting_raw]
+        )
     elif isinstance(drafting_raw, str) and drafting_raw.strip():
         parts = re.split(r"[、,，;；\n\r]+", strip_html(drafting_raw))
         drafting_orgs = dedupe_str_list([p for p in parts if p and p.upper() != "N/A"])
 
-    tags_raw = _get_nested(record, fmap.get("tags", ["tags", "keywords", "category"]))
+    tags_raw = _get_nested(record, fmap.get("tags", ["tags", "keywords", "category", "ai_keywords"]))
     tags: list[str] = []
     if isinstance(tags_raw, list):
-        tags = dedupe_str_list([str(t) for t in tags_raw])
+        tags = dedupe_str_list(
+            [
+                str(t.get("name") or t.get("label") or t.get("term") or "") if isinstance(t, dict) else str(t)
+                for t in tags_raw
+            ]
+        )
     elif isinstance(tags_raw, str) and tags_raw.strip():
         tags = dedupe_str_list(re.split(r"[,，;；、]+", tags_raw))
 
@@ -428,6 +470,12 @@ def _map_json_record(
                 att_label = clean_text(att.get("label") or att.get("name") or att.get("title") or "附件")
                 if safe_url(att_url):
                     attachments.append({"label": att_label, "url": safe_url(att_url)})
+
+    pdf_tpl = fmap.get("pdf_url_template") or params.get("pdf_url_template")
+    if pdf_tpl:
+        pdf_url = safe_url(_format_template(str(pdf_tpl), tpl_ctx))
+        if pdf_url:
+            attachments.append({"label": str(params.get("pdf_label") or "PDF 原文"), "url": pdf_url})
 
     return RawItem(
         source_id=source.id,
@@ -1597,20 +1645,24 @@ class _HtmlLinkRecord:
 
 
 class _HtmlListParser(HTMLParser):
-    """Extract links along with enclosing list item/row/sibling text for reliable date parsing."""
+    """Extract links along with enclosing list item/row/card/time text for reliable date parsing."""
 
     CONTAINER_TAGS = {"li", "tr", "article", "dd", "p"}
+    CARD_TAGS = {"div", "section"}
     SKIP_TAGS = {"script", "style", "noscript"}
 
-    def __init__(self) -> None:
+    def __init__(self, extra_containers: set[str] | None = None) -> None:
         super().__init__(convert_charrefs=True)
+        self.container_tags = set(self.CONTAINER_TAGS) | (extra_containers or set())
         self.records: list[_HtmlLinkRecord] = []
         self._skip_depth = 0
         self._container_stack: list[dict[str, Any]] = []
+        self._card_stack: list[dict[str, Any]] = []
         self._in_anchor = False
         self._anchor_href = ""
         self._anchor_title = ""
         self._anchor_buf: list[str] = []
+        self._anchor_time_hints: list[str] = []
         self._last_uncontained: _HtmlLinkRecord | None = None
         self._trailing_budget = 0
 
@@ -1622,8 +1674,21 @@ class _HtmlListParser(HTMLParser):
         if self._skip_depth > 0:
             return
         attr_map = {k.lower(): (v or "") for k, v in attrs}
-        if t in self.CONTAINER_TAGS:
+        if t == "time":
+            dt_val = attr_map.get("datetime", "").strip()
+            if dt_val:
+                if self._container_stack:
+                    self._container_stack[-1]["text"].append(f" {dt_val} ")
+                if self._card_stack:
+                    self._card_stack[-1]["text"].append(f" {dt_val} ")
+                if self._in_anchor:
+                    self._anchor_time_hints.append(dt_val)
+                elif self._last_uncontained is not None:
+                    self._last_uncontained.container_text += f" {dt_val} "
+        if t in self.container_tags:
             self._container_stack.append({"tag": t, "text": [], "links": []})
+        elif t in self.CARD_TAGS and not self._container_stack:
+            self._card_stack.append({"tag": t, "text": [], "links": []})
         if t == "a":
             self._last_uncontained = None
             self._trailing_budget = 0
@@ -1633,12 +1698,15 @@ class _HtmlListParser(HTMLParser):
                 self._anchor_href = href
                 self._anchor_title = attr_map.get("title", "").strip()
                 self._anchor_buf = []
+                self._anchor_time_hints = []
 
     def handle_data(self, data: str) -> None:
         if self._skip_depth > 0:
             return
         if self._container_stack:
             self._container_stack[-1]["text"].append(data)
+        if self._card_stack:
+            self._card_stack[-1]["text"].append(data)
         if self._in_anchor:
             self._anchor_buf.append(data)
         elif self._last_uncontained is not None and self._trailing_budget > 0:
@@ -1657,10 +1725,14 @@ class _HtmlListParser(HTMLParser):
         if t == "a" and self._in_anchor:
             text = " ".join("".join(self._anchor_buf).split())
             title_attr = " ".join(self._anchor_title.split())
+            time_hint = " ".join(self._anchor_time_hints)
             if self._container_stack:
-                self._container_stack[-1]["links"].append((self._anchor_href, text, title_attr))
+                self._container_stack[-1]["links"].append((self._anchor_href, text, title_attr, time_hint))
+            elif self._card_stack:
+                self._card_stack[-1]["links"].append((self._anchor_href, text, title_attr, time_hint))
             else:
-                rec = _HtmlLinkRecord(self._anchor_href, text, title_attr, text)
+                ctx_text = f"{text} {time_hint}".strip()
+                rec = _HtmlLinkRecord(self._anchor_href, text, title_attr, ctx_text)
                 self.records.append(rec)
                 self._last_uncontained = rec
                 self._trailing_budget = 80
@@ -1668,22 +1740,51 @@ class _HtmlListParser(HTMLParser):
             self._anchor_href = ""
             self._anchor_title = ""
             self._anchor_buf = []
-        if t in self.CONTAINER_TAGS and self._container_stack:
+            self._anchor_time_hints = []
+        if t in self.container_tags and self._container_stack:
             # Pop matching container (tolerates slightly malformed HTML)
             for idx in range(len(self._container_stack) - 1, -1, -1):
                 if self._container_stack[idx]["tag"] == t:
                     ctx = self._container_stack.pop(idx)
                     block_text = " ".join("".join(ctx["text"]).split())
-                    for href, text, title_attr in ctx["links"]:
-                        self.records.append(_HtmlLinkRecord(href, text, title_attr, block_text))
+                    for href, text, title_attr, time_hint in ctx["links"]:
+                        c_text = f"{block_text} {time_hint}".strip() if time_hint else block_text
+                        self.records.append(_HtmlLinkRecord(href, text, title_attr, c_text))
+                    break
+        elif t in self.CARD_TAGS and self._card_stack and not self._container_stack:
+            for idx in range(len(self._card_stack) - 1, -1, -1):
+                if self._card_stack[idx]["tag"] == t:
+                    ctx = self._card_stack.pop(idx)
+                    block_text = " ".join("".join(ctx["text"]).split())
+                    # Use card text only for compact cards (<= 2 links and <= 800 chars) to avoid mixing dates
+                    use_block = len(ctx["links"]) <= 2 and len(block_text) <= 800
+                    for href, text, title_attr, time_hint in ctx["links"]:
+                        base_ctx = block_text if use_block else text
+                        c_text = f"{base_ctx} {time_hint}".strip() if time_hint else base_ctx
+                        rec = _HtmlLinkRecord(href, text, title_attr, c_text)
+                        self.records.append(rec)
+                        if not use_block:
+                            self._last_uncontained = rec
+                            self._trailing_budget = 80
+                    if self._card_stack:
+                        self._card_stack[-1]["text"].append(" " + block_text[:400])
                     break
 
     def flush(self) -> None:
         while self._container_stack:
             ctx = self._container_stack.pop()
             block_text = " ".join("".join(ctx["text"]).split())
-            for href, text, title_attr in ctx["links"]:
-                self.records.append(_HtmlLinkRecord(href, text, title_attr, block_text))
+            for href, text, title_attr, time_hint in ctx["links"]:
+                c_text = f"{block_text} {time_hint}".strip() if time_hint else block_text
+                self.records.append(_HtmlLinkRecord(href, text, title_attr, c_text))
+        while self._card_stack:
+            ctx = self._card_stack.pop()
+            block_text = " ".join("".join(ctx["text"]).split())
+            use_block = len(ctx["links"]) <= 2 and len(block_text) <= 800
+            for href, text, title_attr, time_hint in ctx["links"]:
+                base_ctx = block_text if use_block else text
+                c_text = f"{base_ctx} {time_hint}".strip() if time_hint else base_ctx
+                self.records.append(_HtmlLinkRecord(href, text, title_attr, c_text))
 
 
 _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
@@ -1865,12 +1966,22 @@ def fetch_html_list(
             continue
 
         # Standard Mode C: Container-aware HTMLParser extraction
-        parser = _HtmlListParser()
+        extra_containers = {
+            str(tag).strip().lower()
+            for tag in (params.get("container_tags") or [])
+            if str(tag).strip()
+        }
+        strip_title_res = _compile_patterns(params.get("strip_title_regex"))
+        require_date = bool(params.get("require_date", False))
+
+        parser = _HtmlListParser(extra_containers=extra_containers)
         parser.feed(page_html)
         parser.flush()
 
         for rec in parser.records:
             title = _choose_anchor_title(rec.text, rec.title_attr, prefer_title_attr=prefer_title_attr)
+            for sr in strip_title_res:
+                title = clean_text(sr.sub(" ", title))
             if len(title) < min_title_len:
                 continue
             abs_url = safe_url(urllib.parse.urljoin(base_url, rec.href))
@@ -1892,6 +2003,8 @@ def fetch_html_list(
                     pub_date = parse_date(dm.group(0))
             if not pub_date:
                 pub_date = parse_date(rec.container_text) or parse_date(abs_url)
+            if require_date and not pub_date:
+                continue
 
             seen_urls.add(abs_url)
             items.append(

@@ -632,7 +632,7 @@ class RadarStorage:
         if item.status and item.status != old_status:
             old_rank = stage_rank(old_status)
             new_rank = stage_rank(item.status)
-            if not old_status:
+            if not old_status or old_status.isdigit():
                 new_status = item.status
             elif new_rank > old_rank:
                 new_status = item.status
@@ -997,6 +997,19 @@ class RadarStorage:
             for r in rows
         ]
 
+    def get_project(self, project_key: str) -> dict[str, Any] | None:
+        key = str(project_key or "").strip()
+        if not key:
+            return None
+        row = self.conn.execute(
+            "SELECT * FROM projects WHERE project_key = ? LIMIT 1", (key,)
+        ).fetchone()
+        if not row:
+            return None
+        latest_run_id = self.get_latest_run_id()
+        events_map = self._load_events_by_project([key])
+        return self._row_to_project_dict(row, events_map.get(key, []), latest_run_id)
+
     def count_projects(
         self,
         *,
@@ -1062,6 +1075,7 @@ class RadarStorage:
                   AND old_status IS NOT NULL
                   AND new_status IS NOT NULL
                   AND old_status != new_status
+                  AND old_status NOT GLOB '[0-9]*'
                 """,
                 (target_run_id,),
             ).fetchone()[0]
@@ -1114,6 +1128,7 @@ class RadarStorage:
               AND e.old_status IS NOT NULL
               AND e.new_status IS NOT NULL
               AND e.old_status != e.new_status
+              AND e.old_status NOT GLOB '[0-9]*'
             ORDER BY e.id DESC
             {limit_sql}
             """,

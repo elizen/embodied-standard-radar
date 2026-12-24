@@ -55,7 +55,7 @@ jobs:
           ENRICH_DETAILS: ${{ (inputs.enrich_details == true || github.event.inputs.enrich_details == 'true') && '1' || '0' }}
         run: |
           mkdir -p .state site/data
-          ARGS=(update --db .state/standards.db --output-dir site/data)
+          ARGS=(update --db .state/standards.db --output-dir site/data --max-workers 6)
           if [ "$ENRICH_DETAILS" = "1" ]; then
             ARGS+=(--enrich-details)
           fi
@@ -165,8 +165,46 @@ jobs:
                   f"- **赛道分布**：标委会 `{tracks.get('committee', 0)}` · "
                   f"标准 `{tracks.get('standard', 0)}` · "
                   f"政策 `{tracks.get('policy', 0)}` · "
+                  f"产业与资本 `{tracks.get('industry', 0)}` · "
                   f"前沿技术 `{tracks.get('tech', 0)}`"
               )
+              digests_count = meta.get("digests_count")
+              if isinstance(digests_count, dict):
+                  lines.append(
+                      f"- **周/月研报**：周报 `{digests_count.get('weekly', 0)}` 期 · "
+                      f"月报 `{digests_count.get('monthly', 0)}` 期"
+                  )
+              fb_summary = meta.get("feedback_summary")
+              if isinstance(fb_summary, dict):
+                  dw_sources = fb_summary.get("downweighted_sources") or []
+                  dw_pats = fb_summary.get("downweighted_patterns_count", 0)
+                  dw_src_text = "、".join(f"`{esc(s)}`" for s in dw_sources) if dw_sources else "无"
+                  lines.append(
+                      f"- **偏好反馈**：👍 `{fb_summary.get('up_count', 0)}` · "
+                      f"👎 `{fb_summary.get('down_count', 0)}` · "
+                      f"降权信源 {dw_src_text} · 负向模式 `{dw_pats}` 条"
+                  )
+              sources_list = sources_doc.get("sources") or []
+              src_by_track = {}
+              for s in sources_list:
+                  t = s.get("track")
+                  src_by_track[t] = src_by_track.get(t, 0) + 1
+              lines.append("")
+              lines.append("### 五大赛道分布")
+              lines.append("")
+              lines.append("| 赛道 | 标识 | 收录项目数 | 启用信源数 |")
+              lines.append("| :--- | :--- | :---: | :---: |")
+              track_rows = [
+                  ("标委会", "committee"),
+                  ("标准追踪", "standard"),
+                  ("政策法规", "policy"),
+                  ("产业与资本", "industry"),
+                  ("前沿技术", "tech"),
+              ]
+              for label, key in track_rows:
+                  lines.append(
+                      f"| {label} | `{key}` | `{tracks.get(key, 0)}` | `{src_by_track.get(key, 0)}` |"
+                  )
           else:
               lines.append("- **警告**：未生成 `site/data/meta.json`，请检查上方抓取日志。")
 
@@ -425,6 +463,8 @@ jobs:
           test -s site/data/radar.json
           test -s site/data/sources.json
           test -s site/data/changes.json
+          test -s site/data/feedback_profile.json
+          test -s site/data/digests.json
           touch site/.nojekyll
 
       - name: Upload GitHub Pages artifact
