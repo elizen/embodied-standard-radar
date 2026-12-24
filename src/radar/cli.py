@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from .digest import DEFAULT_LIBRARY_DIR, build_digest, list_digests
-from .exporter import export_all
+from .exporter import export_all, export_public_site
 from .feedback import DEFAULT_FEEDBACK_PATH, FeedbackEngine
 from .models import TRACKS, UpdateReport
 from .pipeline import DEFAULT_CONFIG_PATH, DEFAULT_OUTPUT_DIR, PROJECT_ROOT, run_update
@@ -606,6 +606,14 @@ def _cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_export_public(args: argparse.Namespace) -> int:
+    paths = export_public_site(args.site_dir, args.out_dir)
+    print(f"已构建脱敏公网静态站点（仅前厅数据，不含信源监控与偏好配置）至 {Path(args.out_dir)}")
+    for key, p in paths.items():
+        print(f"  - {key}: {p}")
+    return 0
+
+
 def _cmd_feedback(args: argparse.Namespace) -> int:
     fb_path = Path(args.feedback_path) if args.feedback_path else DEFAULT_FEEDBACK_PATH
     engine = FeedbackEngine(feedback_path=fb_path)
@@ -861,6 +869,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp.add_argument("--feedback-path", default=None, help="用户反馈文件路径（默认 config/feedback.json）")
     p_exp.add_argument("--library-dir", default=None, help="周/月报资料库目录（默认 library/）")
     p_exp.set_defaults(func=_cmd_export)
+
+    # export-public
+    p_pub = sub.add_parser("export-public", help="生成不含后厨信源监控与偏好配置的公网发布目录")
+    p_pub.add_argument("--site-dir", default=str(DEFAULT_SITE_DIR), help="源前端目录（默认 site/）")
+    p_pub.add_argument("--out-dir", default=str(PROJECT_ROOT / "dist-public"), help="公网发布输出目录（默认 dist-public/）")
+    p_pub.set_defaults(func=_cmd_export_public)
 
     # feedback
     p_fb = sub.add_parser("feedback", help="管理用户 👍/👎 反馈与自适应降权规则")

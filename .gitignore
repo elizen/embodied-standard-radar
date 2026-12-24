@@ -16,6 +16,7 @@ venv/
 *.sqlite3
 /data/
 /.state/
+/dist-public/
 
 # Local third-party full-text archives & downloaded PDFs (copyright/privacy: keep local in OneDrive only)
 # Keep library/*/*/REPORT.md, library/*/*/manifest.json, config/feedback*.json, and site/data/*.json tracked.

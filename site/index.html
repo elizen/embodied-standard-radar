@@ -6,6 +6,9 @@
   <meta name="description" content="具身智能与标准动态雷达：标委会、标准全生命周期、政策法规、产业与资本及前沿技术全景监测台" />
   <title>具身智能与标准动态雷达 — 标委会 · 标准 · 政策 · 产业 · 技术 全景监测台</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317191C'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2393C5FD' stroke-width='1.5' stroke-opacity='0.55'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='none' stroke='%2360A5FA' stroke-width='1.5' stroke-opacity='0.8'/%3E%3Cline x1='16' y1='16' x2='23.5' y2='9.5' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%233B82F6'/%3E%3C/svg%3E" />
+  <script>
+    (function(){var h=(location.hostname||'').toLowerCase();var l=h==='localhost'||h==='127.0.0.1'||h==='::1'||h==='[::1]'||h.endsWith('.localhost');document.documentElement.dataset.mode=l?'local':'public';})();
+  </script>
   <link rel="stylesheet" href="./assets/app.css" />
 </head>
 <body>
@@ -25,7 +28,7 @@
             <button
               type="button"
               id="prefs-pill"
-              class="prefs-pill"
+              class="prefs-pill backstage-only"
               title="查看偏好规则、自动降权信源与导出反馈"
             >
               <svg class="icon-prefs" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
@@ -39,7 +42,7 @@
             <button
               type="button"
               id="health-pill"
-              class="health-pill health-pill--loading"
+              class="health-pill health-pill--loading backstage-only"
               title="点击查看信源健康监控详情"
             >
               <span class="health-dot" aria-hidden="true"></span>
@@ -48,7 +51,7 @@
             <button
               type="button"
               id="refresh-btn"
-              class="btn btn-refresh"
+              class="btn btn-refresh backstage-only"
               hidden
               title="触发本地抓取并刷新最新监测数据"
             >
@@ -63,8 +66,8 @@
         </div>
       </div>
 
-      <!-- KPI Strip -->
-      <div class="container">
+      <!-- KPI Strip (local backstage only) -->
+      <div class="container backstage-only">
         <section class="kpi-strip" aria-label="监测概览指标">
           <div class="kpi-card">
             <div class="kpi-label">追踪项目总量</div>
@@ -124,7 +127,7 @@
               <span class="nav-tab-label">周/月报</span>
               <span class="tab-badge" id="badge-digests">0</span>
             </button>
-            <button type="button" class="nav-tab nav-tab--sources" role="tab" id="tab-sources" data-tab="sources" aria-selected="false">
+            <button type="button" class="nav-tab nav-tab--sources backstage-only" role="tab" id="tab-sources" data-tab="sources" aria-selected="false">
               <span class="nav-tab-dot" id="tab-sources-dot" aria-hidden="true"></span>
               <span class="nav-tab-label">信源监控</span>
               <span class="tab-badge" id="badge-sources">0/0</span>
@@ -246,11 +249,11 @@
                 </select>
               </label>
 
-              <button type="button" id="filter-only-new" class="chip-toggle" aria-pressed="false">
+              <button type="button" id="filter-only-new" class="chip-toggle backstage-only" aria-pressed="false">
                 仅看新增
               </button>
 
-              <button type="button" id="filter-hide-downvoted" class="chip-toggle" aria-pressed="false">
+              <button type="button" id="filter-hide-downvoted" class="chip-toggle backstage-only" aria-pressed="false">
                 隐藏已差评
               </button>
             </div>
@@ -394,8 +397,8 @@
           <span>具身智能与标准动态雷达</span>
           <span class="footer-sep">·</span>
           <span>官方公开信源结构化追踪</span>
-          <span class="footer-sep">·</span>
-          <span id="footer-run-id" class="mono-text"></span>
+          <span class="footer-sep backstage-only">·</span>
+          <span id="footer-run-id" class="mono-text backstage-only"></span>
         </div>
         <div class="footer-right">
           <span>快捷键：<kbd>/</kbd> 搜索 · <kbd>Esc</kbd> 关闭详情</span>
@@ -433,7 +436,7 @@
   <!-- Preferences & Adaptive Downweighting Slide-Over Drawer -->
   <aside
     id="prefs-drawer"
-    class="detail-drawer detail-drawer--prefs"
+    class="detail-drawer detail-drawer--prefs backstage-only"
     role="dialog"
     aria-modal="true"
     aria-labelledby="prefs-drawer-title"

@@ -12,6 +12,7 @@ import {
   DOWNVOTE_REASONS,
   PROTECTED_CORE_TERMS,
   isLocalHostname,
+  isBackstageMode,
   safeExternalUrl,
   escapeHtml,
   formatDateShort,
@@ -269,6 +270,11 @@ function collectNodes(root, predicate, acc = []) {
 test('isLocalHostname matches only localhost and 127.0.0.1 to prevent remote API 404 probes', () => {
   assert.equal(isLocalHostname('localhost'), true);
   assert.equal(isLocalHostname('127.0.0.1'), true);
+  assert.equal(isLocalHostname('robotics.elizen.me'), false);
+  assert.equal(isBackstageMode('127.0.0.1'), true);
+  assert.equal(isBackstageMode('localhost'), true);
+  assert.equal(isBackstageMode('robotics.elizen.me'), false);
+  assert.equal(isBackstageMode('elizen.github.io'), false);
   assert.equal(isLocalHostname('LOCALHOST'), true);
   assert.equal(isLocalHostname('elizen.github.io'), false);
   assert.equal(isLocalHostname('radar.example.com'), false);

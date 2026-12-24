@@ -103,7 +103,15 @@ const STOPWORDS_ZH = new Set([
 export function isLocalHostname(hostname) {
   if (typeof hostname !== 'string') return false;
   const h = hostname.trim().toLowerCase();
-  return h === 'localhost' || h === '127.0.0.1';
+  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]' || h.endsWith('.localhost');
+}
+
+/**
+ * Backstage workbench (KPI strip, source health, 👍/👎 curation, local archive badges)
+ * is strictly enabled on local workbench hosts and hidden on public sites.
+ */
+export function isBackstageMode(hostname) {
+  return isLocalHostname(hostname);
 }
 
 /**
@@ -2111,12 +2119,13 @@ function initApp() {
     changes: { new_items: [], status_changes: [] },
     digests: { generated_at: '', weekly: [], monthly: [] },
 
-    // Feedback & persistence state
+    // Runtime mode & feedback persistence state
+    isBackstage: isBackstageMode(window.location.hostname),
     isLocalServer: false,
     localVotesLoaded: false,
     serverVotes: {},
     serverProfile: null,
-    localStore: readLocalFeedbackStore(),
+    localStore: isBackstageMode(window.location.hostname) ? readLocalFeedbackStore() : { votes: {}, cleared: {} },
     feedbackVotes: {},
     feedbackProfile: normalizeFeedbackProfile(null),
     openReasonKey: null,
@@ -2155,6 +2164,27 @@ function initApp() {
   /* ---- Feedback Recomputation & Persistence ---- */
 
   function recomputeFeedbackState({ optimistic = false } = {}) {
+    if (!state.isBackstage) {
+      state.feedbackVotes = {};
+      state.feedbackProfile = normalizeFeedbackProfile(null);
+      state.items = state.rawItems.map((rawItem) => ({
+        ...rawItem,
+        is_new: false,
+        feedback: null,
+        is_upvoted: false,
+        is_downvoted: false,
+        is_auto_downweighted: false,
+        effective_weight_delta: 0,
+        effective_downweight_reasons: [],
+      }));
+      if (state.activeDrawerItem) {
+        const key = getFeedbackKey(state.activeDrawerItem);
+        const updated = state.items.find((it) => getFeedbackKey(it) === key);
+        if (updated) state.activeDrawerItem = updated;
+      }
+      return;
+    }
+
     if (state.isLocalServer && state.localVotesLoaded) {
       state.feedbackVotes = mergeFeedbackVotes(state.serverVotes, [], null);
       state.feedbackProfile = !optimistic && state.serverProfile
@@ -2283,14 +2313,15 @@ function initApp() {
     state.loadError = null;
     renderLoading();
 
-    const results = await Promise.allSettled([
+    const fetchTasks = [
       fetchJson('./data/meta.json', { noStore }),
       fetchJson('./data/radar.json', { noStore }),
-      fetchJson('./data/sources.json', { noStore }),
+      state.isBackstage ? fetchJson('./data/sources.json', { noStore }) : Promise.resolve(null),
       fetchJson('./data/changes.json', { noStore }),
-      fetchJson('./data/feedback_profile.json', { noStore }),
+      state.isBackstage ? fetchJson('./data/feedback_profile.json', { noStore }) : Promise.resolve(null),
       fetchJson('./data/digests.json', { noStore }),
-    ]);
+    ];
+    const results = await Promise.allSettled(fetchTasks);
 
     const [metaRes, radarRes, sourcesRes, changesRes, fbProfileRes, digestsRes] = results;
 
@@ -2338,7 +2369,9 @@ function initApp() {
       state.digests = { generated_at: '', weekly: [], monthly: [] };
     }
 
-    const coreResults = [metaRes, radarRes, sourcesRes, changesRes];
+    const coreResults = state.isBackstage
+      ? [metaRes, radarRes, sourcesRes, changesRes]
+      : [metaRes, radarRes, changesRes];
     const allFailed = coreResults.every((r) => r.status === 'rejected');
     const radarFailed = radarRes.status === 'rejected';
 
@@ -2570,13 +2603,18 @@ function initApp() {
   }
 
   function renderAll() {
+    if (!state.isBackstage && state.activeTab === 'sources') {
+      state.activeTab = 'all';
+    }
     renderErrorBanner();
     renderMastheadAndKpis();
-    renderPrefsPill();
+    if (state.isBackstage) {
+      renderPrefsPill();
+    }
     renderNavTabs();
     renderChangesStrip();
 
-    if (state.activeTab === 'sources') {
+    if (state.isBackstage && state.activeTab === 'sources') {
       dom.radarView.hidden = true;
       dom.digestsView.hidden = true;
       dom.sourcesView.hidden = false;
@@ -2714,7 +2752,7 @@ function initApp() {
 
   function renderChangesStrip() {
     const statusChanges = state.changes?.status_changes || [];
-    const newItems = state.changes?.new_items || [];
+    const newItems = state.isBackstage ? (state.changes?.new_items || []) : [];
     const totalChanges = statusChanges.length + newItems.length;
 
     if (totalChanges === 0 || state.activeTab === 'sources' || state.activeTab === 'digests') {
@@ -3129,10 +3167,11 @@ function initApp() {
       const tdTitle = el('td');
       const titleBlock = el('div', 'cell-title-block');
 
-      const dwBadge = createDownweightBadgeIfNeeded(item);
-      if (item.std_code || item.plan_code || item.is_new || dwBadge) {
+      const dwBadge = state.isBackstage ? createDownweightBadgeIfNeeded(item) : null;
+      const showNewBadge = state.isBackstage && item.is_new;
+      if (item.std_code || item.plan_code || showNewBadge || dwBadge) {
         const codeRow = el('div', 'cell-code-row');
-        if (item.is_new) {
+        if (showNewBadge) {
           codeRow.appendChild(el('span', 'new-badge', 'NEW'));
         }
         if (item.std_code) {
@@ -3169,10 +3208,12 @@ function initApp() {
       const tdSource = el('td', 'cell-source', item.source_name || item.source_id || '—');
       if (item.source_name) tdSource.title = item.source_name;
 
-      // 6. Actions + 👍/👎
+      // 6. Actions (+ 👍/👎 in local backstage mode)
       const tdActions = el('td');
       const actionsWrap = el('div', 'cell-actions');
-      actionsWrap.appendChild(createVoteButtons(item));
+      if (state.isBackstage) {
+        actionsWrap.appendChild(createVoteButtons(item));
+      }
 
       const detailBtn = el('button', 'action-link action-link--muted', '详情');
       detailBtn.type = 'button';
@@ -3240,7 +3281,7 @@ function initApp() {
 
       const top = el('div', 'item-card-top');
       const badges = el('div', 'item-card-badges');
-      if (item.is_new) badges.appendChild(el('span', 'new-badge', 'NEW'));
+      if (state.isBackstage && item.is_new) badges.appendChild(el('span', 'new-badge', 'NEW'));
       badges.appendChild(createTrackChip(item.track));
       if (item.level) badges.appendChild(el('span', 'level-chip', item.level_canonical || item.level));
       if (item.track === 'industry') {
@@ -3249,7 +3290,7 @@ function initApp() {
         }
       }
       badges.appendChild(createStatusPill(item.status));
-      const dwBadge = createDownweightBadgeIfNeeded(item);
+      const dwBadge = state.isBackstage ? createDownweightBadgeIfNeeded(item) : null;
       if (dwBadge) badges.appendChild(dwBadge);
       top.append(badges, el('span', 'item-card-date', item.effective_date || '—'));
       card.appendChild(top);
@@ -3274,7 +3315,9 @@ function initApp() {
       footer.appendChild(el('span', 'item-card-source', item.source_name || item.source_id || '官方信源'));
 
       const cardActions = el('div', 'item-card-actions');
-      cardActions.appendChild(createVoteButtons(item));
+      if (state.isBackstage) {
+        cardActions.appendChild(createVoteButtons(item));
+      }
       const detailLink = el('span', 'action-link action-link--muted', '详情');
       cardActions.appendChild(detailLink);
 
@@ -3409,7 +3452,9 @@ function initApp() {
       el(
         'span',
         'level-chip',
-        `精选 ${selectedDigest.item_count} 条 · 全文归档 ${selectedDigest.archived_count} 篇`,
+        state.isBackstage && selectedDigest.archived_count > 0
+          ? `精选 ${selectedDigest.item_count} 条 · 全文归档 ${selectedDigest.archived_count} 篇`
+          : `精选 ${selectedDigest.item_count} 条`,
       ),
     );
     // Prepare deduplicated Markdown AST & header summary visibility
@@ -3473,7 +3518,7 @@ function initApp() {
           dItem.section === 'under_the_radar' ? '防遗漏盲区' : '核心必读',
         ),
       );
-      if (dItem.archive_badge) {
+      if (state.isBackstage && dItem.archive_badge) {
         badges.appendChild(el('span', 'archive-badge', dItem.archive_badge));
       }
       if (dItem.has_pdf) {
@@ -3663,7 +3708,7 @@ function initApp() {
 
   function renderDetailDrawerContent(item) {
     dom.drawerBadges.textContent = '';
-    if (item.is_new) dom.drawerBadges.appendChild(el('span', 'new-badge', 'NEW'));
+    if (state.isBackstage && item.is_new) dom.drawerBadges.appendChild(el('span', 'new-badge', 'NEW'));
     dom.drawerBadges.appendChild(createTrackChip(item.track));
     if (item.level) dom.drawerBadges.appendChild(el('span', 'level-chip', item.level));
     if (item.track === 'industry') {
@@ -3679,7 +3724,7 @@ function initApp() {
       ),
     );
     dom.drawerBadges.appendChild(createStatusPill(item.status));
-    const dwBadge = createDownweightBadgeIfNeeded(item);
+    const dwBadge = state.isBackstage ? createDownweightBadgeIfNeeded(item) : null;
     if (dwBadge) dom.drawerBadges.appendChild(dwBadge);
 
     dom.drawerTitle.textContent = item.title;
@@ -3714,41 +3759,49 @@ function initApp() {
 
     dom.drawerBody.textContent = '';
 
-    // 0. Interactive Feedback Panel inside Drawer
-    const fbPanel = el('section', 'drawer-feedback-panel');
-    const fbTop = el('div', 'drawer-feedback-top');
-    fbTop.appendChild(el('span', 'drawer-feedback-label', '相关性反馈与降权校准'));
-    fbTop.appendChild(createVoteButtons(item, { labeled: true }));
-    fbPanel.appendChild(fbTop);
+    // 0. Interactive Feedback Panel inside Drawer (local backstage only)
+    if (state.isBackstage) {
+      const fbPanel = el('section', 'drawer-feedback-panel');
+      const fbTop = el('div', 'drawer-feedback-top');
+      fbTop.appendChild(el('span', 'drawer-feedback-label', '相关性反馈与降权校准'));
+      fbTop.appendChild(createVoteButtons(item, { labeled: true }));
+      fbPanel.appendChild(fbTop);
 
-    if (item.is_downvoted) {
-      fbPanel.appendChild(createReasonSelectorBar(item));
-    }
+      if (item.is_downvoted) {
+        fbPanel.appendChild(createReasonSelectorBar(item));
+      }
 
-    if (item.effective_downweight_reasons?.length > 0 || item.effective_weight_delta !== 0) {
-      const scoreText = Number.isFinite(item.effective_score) ? `当前推荐分 ${item.effective_score}` : '';
-      const deltaText = item.effective_weight_delta !== 0
-        ? `（权重调整 ${item.effective_weight_delta > 0 ? '+' : ''}${item.effective_weight_delta}）`
-        : '';
-      const reasonText = item.effective_downweight_reasons?.length > 0
-        ? ` · ${item.effective_downweight_reasons.join('；')}`
-        : '';
-      fbPanel.appendChild(el('div', 'drawer-weight-note', `${scoreText}${deltaText}${reasonText}`));
+      if (item.effective_downweight_reasons?.length > 0 || item.effective_weight_delta !== 0) {
+        const scoreText = Number.isFinite(item.effective_score) ? `当前推荐分 ${item.effective_score}` : '';
+        const deltaText = item.effective_weight_delta !== 0
+          ? `（权重调整 ${item.effective_weight_delta > 0 ? '+' : ''}${item.effective_weight_delta}）`
+          : '';
+        const reasonText = item.effective_downweight_reasons?.length > 0
+          ? ` · ${item.effective_downweight_reasons.join('；')}`
+          : '';
+        fbPanel.appendChild(el('div', 'drawer-weight-note', `${scoreText}${deltaText}${reasonText}`));
+      }
+      dom.drawerBody.appendChild(fbPanel);
     }
-    dom.drawerBody.appendChild(fbPanel);
 
     // 1. Metadata grid
     const metaSec = el('section');
     metaSec.appendChild(el('h3', 'drawer-section-title', '基本信息'));
     const grid = el('div', 'meta-grid');
-    const metaFields = [
-      { label: '发布日期', value: item.published_at || '—', mono: true },
-      { label: '首次发现', value: formatDateTimeCST(item.first_seen), mono: true },
-      { label: '最近核验', value: formatDateTimeCST(item.last_seen), mono: true },
-      { label: '信息来源', value: item.source_name || item.source_id || '—', mono: false },
-      { label: '归口 / 主责机构', value: item.org || '—', full: true },
-    ];
-    if (item.project_key) {
+    const metaFields = state.isBackstage
+      ? [
+          { label: '发布日期', value: item.published_at || '—', mono: true },
+          { label: '首次发现', value: formatDateTimeCST(item.first_seen), mono: true },
+          { label: '最近核验', value: formatDateTimeCST(item.last_seen), mono: true },
+          { label: '信息来源', value: item.source_name || item.source_id || '—', mono: false },
+          { label: '归口 / 主责机构', value: item.org || '—', full: true },
+        ]
+      : [
+          { label: '发布日期', value: item.published_at || '—', mono: true },
+          { label: '信息来源', value: item.source_name || item.source_id || '—', mono: false },
+          { label: '归口 / 主责机构', value: item.org || '—', full: true },
+        ];
+    if (state.isBackstage && item.project_key) {
       metaFields.push({ label: '项目标识键', value: item.project_key, mono: true, full: true });
     }
     for (const f of metaFields) {
@@ -4360,8 +4413,17 @@ function initApp() {
   });
 
   // Boot
+  document.documentElement.dataset.mode = state.isBackstage ? 'local' : 'public';
+  if (!state.isBackstage && dom.filterSort) {
+    for (const val of ['recommended', 'first_seen']) {
+      const opt = dom.filterSort.querySelector(`option[value="${val}"]`);
+      if (opt) opt.remove();
+    }
+  }
   loadAllData();
-  probeLocalApi();
+  if (state.isBackstage) {
+    probeLocalApi();
+  }
 }
 
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {

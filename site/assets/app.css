@@ -170,6 +170,10 @@ a:hover {
   display: none !important;
 }
 
+html[data-mode="public"] .backstage-only {
+  display: none !important;
+}
+
 .mono-text {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
