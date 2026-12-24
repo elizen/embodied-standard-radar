@@ -1208,13 +1208,13 @@
     },
     {
       "id": "import-ai",
-      "name": "Import AI · 全球 AI 政策与前沿趋势周报",
+      "name": "Import AI · 全球 AI 政策与前沿趋势周报（GitHub Actions 403，已停用）",
       "track": "policy",
       "level": "Newsletter",
       "adapter": "atom_rss",
       "url": "https://importai.substack.com/feed",
       "homepage": "https://importai.substack.com/",
-      "enabled": true,
+      "enabled": false,
       "require_domain_match": true,
       "params": {
         "max_items": 20,
@@ -1223,7 +1223,7 @@
         "default_org": "Import AI (Jack Clark)"
       },
       "cadence": "weekly",
-      "notes": "Jack Clark 主笔的硬核 AI 政策与前沿研究周报，设 min_relevance=core 精准触发具身/世界模型/AI治理核心议题"
+      "notes": "已于 2026-12-24 停用：本地 HTTP 200（0 条核心留存），但 *.substack.com 的 Cloudflare WAF 对 GitHub Actions 海外 Azure IP 返回 HTTP 403 Forbidden（导致 Run #51500356942 告警）；备注：作者自建站 https://jack-clark.net/feed/ 无 Cloudflare 拦截，后续如需恢复可评估切换"
     },
     {
       "id": "a3-robotics-news",

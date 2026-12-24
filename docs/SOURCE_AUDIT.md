@@ -8,9 +8,10 @@
 
 ## 一、v2.0 审计汇总
 
-- **当前启用信源 (`enabled: true`)**：**65 个**（v1 留存 36 个 + v2 新增实测通过 29 个；全量实测 **65/65 HTTP 200**，原始抓取 **1,676 条**，经精准过滤留存 **586 条**，核心高相关 **409 条**）
-- **配置中保留但停用 (`enabled: false`)**：**2 个**
+- **当前启用信源 (`enabled: true`)**：**64 个**（v1 留存 36 个 + v2 新增实测通过 28 个；经本地 + GitHub Actions 海外 Runner 双重实测 **64/64 HTTP 200**，原始抓取 **1,656 条**，经精准过滤留存 **586 条**，核心高相关 **409 条**）
+- **配置中保留但停用 (`enabled: false`)**：**3 个**
   - `guangdong-gdii-policy`：生产 Issue #1 故障源（海外 GitHub Actions 不可达）
+  - `import-ai`：本地 HTTP 200（`20/0` 留存），但 `*.substack.com` Cloudflare WAF 对 GitHub Actions 海外 Azure IP 返回 HTTP 403 Forbidden（Run `#51500356942` 实测）
   - `synced-review`：HTTP 200 但官网与 RSS 均停更于 `2025-08-14`（2026 年 0 更新）
 - **历史及本轮淘汰候选信源**：v1 淘汰 24 个 + v2 探测淘汰/改道 8 个（详列于第六节）
 
@@ -20,10 +21,10 @@
 |---|---:|---|---:|---:|---:|---|
 | `committee`（标委会） | **9** | `+2` | 155 | 94 | 44 | MIIT TC1/TC8、SAC/TC28/TC591、**TC260《智能体系统开发安全指南》**、**ITU-T FG-EAI-D2.1/D2.2 批准交付件**、IEEE RAS |
 | `standard`（标准全生命周期） | **12** | `+1` | 272 | 200 | 111 | SAMR 国标计划/现行/GB/Z 登记/行标/地标、SAC《人形机器人 信息安全要求》（已修复列表日期提取）、**TC260 大模型安全网关/稳健性测评/语料库安全征求意见**、ISO/TC 299 & SC 42 |
-| `policy`（政策法规） | **10** | `-1 +3` | 465 | 27 | 7 | 市监总局、工信部科技司/装备一司、国务院、**国家数据局《“人工智能+制造”专项行动》与高质量数据集方案**、北京/上海、NIST、**EU AI Office / AI Act**、**Import AI** |
+| `policy`（政策法规） | **9** | `-1 +2` | 445 | 27 | 7 | 市监总局、工信部科技司/装备一司、国务院、**国家数据局《“人工智能+制造”专项行动》与高质量数据集方案**、北京/上海、NIST、**EU AI Office / AI Act** |
 | `industry`（产业与资本，NEW） | **17** | `+17` | 262 | 139 | 121 | **A3**（Agile Robots 5 亿美元 F 轮/ISO 安全标准）、**IFR** 全球机器人统计、**Figure AI / 1X / Agility (AGLT 上市 & Digit 5) / 宇树 / 智元 / 北京人形（5 年 30 亿生态） / 银河通用** 7 家一手官网、**TechCrunch Robotics & Venture / Crunchbase / 量子位 / 钛媒体 / 中国机器人网 / Robotics & Automation News / SemiAnalysis** |
 | `tech`（前沿技术） | **17** | `+6` | 522 | 126 | 126 | arXiv cs.RO、**Hugging Face Daily Papers**（VoxWM / WAMology / Mira-Action / Robot Policies）、5 大开源框架 Release、**Weekly Robotics / Interconnects / MIT Tech Review / ROS Discourse / Robohub**、DeepMind / NVIDIA / HF / BAIR / IEEE Spectrum |
-| **合计** | **65** | **+28 净增** | **1,676** | **586** | **409** | **65/65 HTTP 200，0 死链，反水文精准拦截娱乐/广告/软文** |
+| **合计** | **64** | **+27 净增** | **1,656** | **586** | **409** | **64/64 本地 + 海外 CI 全绿（HTTP 200），0 死链，反水文精准拦截娱乐/广告/软文** |
 
 ---
 
@@ -36,11 +37,11 @@
   3. 同步核查 `www.gd.gov.cn`，其解析位于完全相同的广东政务云网段（`103.116.93.229` / `2402:f8c0:0:a8e::`），存在同等海外不可达风险，故不选用 `gd.gov.cn` 作为替代。
 - **处置方案**：
   1. 将 `guangdong-gdii-policy` 设为 `enabled: false`（保留记录与根因备注，确保 `enabled: true` 中 **0 海外不可达源**）。
-  2. 新增 **`nda-policy`（国家数据局 · 政策发布）** 与 **`eu-digital-strategy`（欧盟数字战略 / EU AI Office）**、**`import-ai`** 补强 `policy` 轨道。经 `dig @8.8.8.8` 验证，`www.nda.gov.cn` 解析至 `211.100.18.215 / 218`——与已在 GitHub Actions 连续稳定运行的 `www.gov.cn` 完全同集群，确保 100% 全球 CI 可达。
+  2. 新增 **`nda-policy`（国家数据局 · 政策发布）** 与 **`eu-digital-strategy`（欧盟数字战略 / EU AI Office）** 补强 `policy` 轨道。经 `dig @8.8.8.8` 与 GitHub Actions Run `#51500356942` 双重验证，`www.nda.gov.cn` 解析至 `211.100.18.215 / 218`——与 `www.gov.cn` 同集群，在海外 Runner 上稳定返回 HTTP 200。
 
 ---
 
-## 三、v2.0 新增启用信源明细（29 个，分批次审计）
+## 三、v2.0 新增启用信源明细（28 个，分批次审计）
 
 ### Batch A — 标准 / 标委会 / 监管补充（+7 个启用）
 
@@ -78,13 +79,12 @@
 | `robot-china-news` | 中国机器人网 / 机器人大讲堂 · 行业资讯 | `html_list` | HTTP 200 | 740ms | 33 / 10 | 实测 `/news/` 首页混杂 2020-2023 历史侧边栏；改用时间倒序专栏 `/news/list-937.html` 并限定 `2025+` 年份 + `min_relevance: core`，10/10 核心命中人形电池量产、世界模型、智平方商业化、灵巧手合作 |
 | `robotics-automation-news` | Robotics & Automation News | `atom_rss` | HTTP 200 | 2.7s | 15 / 2 | 设 `min_relevance: core`，命中 Figure/动捕与速腾聚创 3D 传感器，反水文精准拦截 1 条人身伤害律师赞助软文 |
 
-### Batch D — 硬核自媒体 / Newsletter 与精选学术（+8 个启用，1 个停更停用）
+### Batch D — 硬核自媒体 / Newsletter 与精选学术（+7 个启用，2 个停用）
 
 | ID | 名称 | 轨道 | Adapter | 实测状态 | 耗时 | 抓取 / 留存 | 关键技术发现与过滤表现 |
 |---|---|---|---|---|---:|---:|---|
 | `weekly-robotics` | Weekly Robotics · 全球硬核机器人工程周报 | `tech` | `atom_rss` | HTTP 200 | 623ms | 10 / 10 | `feed.xml` 301 跳转至 `atom.xml`；直连 `atom.xml`，最新 `#390 (2026-12-23)` |
-| `import-ai` | Import AI · 全球 AI 政策与前沿趋势周报 | `policy` | `atom_rss` | HTTP 200 | 1.5s | 20 / 0 | 设 `min_relevance: core`（按标题+副标题匹配，避免 5,000 字长文正文中顺带提及引发误报），作为零噪声高精准守望源 |
-| `interconnects-ai` | Interconnects · 大模型与后训练技术周报 | `tech` | `atom_rss` | HTTP 200 | 1.3s | 20 / 0 | 同上，设 `min_relevance: core` 零噪声守望 RL/机器人/世界模型专题 |
+| `interconnects-ai` | Interconnects · 大模型与后训练技术周报 | `tech` | `atom_rss` | HTTP 200 | 1.3s | 20 / 0 | 独立域名 Substack，海外 CI HTTP 200；设 `min_relevance: core` 零噪声守望 RL/机器人/世界模型专题 |
 | `semianalysis` | SemiAnalysis · 算力芯片与硬科技供应链研报 | `industry` | `atom_rss` | HTTP 200 | 2.7s | 20 / 0 | 原 `www.semianalysis.com/feed` 停更于 `2025-09-16`；发现并切换至官方活跃源 `https://newsletter.semianalysis.com/feed`（最新 `2026-12-23`），设 `min_relevance: core` |
 | `mit-tech-review` | MIT Technology Review | `tech` | `atom_rss` | HTTP 200 | 1.3s | 10 / 0 | 设 `min_relevance: core`，仅在标题/导语聚焦具身智能/人形/物理 AI 时触发 |
 | `hf-daily-papers` | Hugging Face Daily Papers · 精选论文 API | `tech` | `json_api` | HTTP 200 | 690ms | 50 / 6 | 官方 JSON 列表 API，嵌套字段映射 `paper.id` / `paper.title` / `paper.summary` / `paper.publishedAt`，精准筛选 6 篇 VLA/世界模型/机器人策略论文（VoxWM、WAMology、Mira-Action 等） |
@@ -130,6 +130,7 @@
 | 候选信源 | 测试 URL | 实测结果 | 处置与替代方案 |
 |---|---|---|---|
 | 广东省工信厅（`guangdong-gdii-policy`） | `https://gdii.gd.gov.cn/zwgk/tzgg1011/index.html` | 本地 200 / **海外 CI 连续 15 次 `Errno 101`** | 置 `enabled: false`（Issue #1）；由全球可达 `nda-policy` + `eu-digital-strategy` 替代补充 |
+| Import AI（`import-ai`） | `https://importai.substack.com/feed` | 本地 200（`20/0` 留存）/ **海外 CI `HTTP 403 Forbidden`** | 置 `enabled: false`（Run `#51500356942` 实测 `*.substack.com` Cloudflare WAF 拦截 GitHub Actions Azure IP；注：作者独立站 `https://jack-clark.net/feed/` 无 Cloudflare，后续按需可评估切换） |
 | Synced Review（`synced-review`） | `https://syncedreview.com/feed/` | HTTP 200（**停更于 `2025-08-14`**） | 置 `enabled: false`，2026 年 0 更新，避免陈旧源占位 |
 | 广东省政府全库 / 广州市政府 | `gd.gov.cn/zwgk/wjk/qbwj/`、`gz.gov.cn/...` | 同网段 `103.116.93.x` / HTTP 404 | 存在同等海外不可达或 404 风险，不纳入 |
 | OECD.AI Policy Wonk RSS | `https://oecd.ai/en/wonk/feed` | **SSL `UNEXPECTED_EOF`** | TLS 握手异常，淘汰 |

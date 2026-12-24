@@ -1,6 +1,6 @@
 # 具身智能与标准动态雷达（Embodied AI & Standard Radar）
 
-面向人形机器人与具身智能领域的**标委会 · 标准 · 政策 · 产业与资本 · 前沿技术**五大赛道全景监测、自适应偏好学习与深度周/月报系统（当前内置 **65 个**实测可用启用信源）。
+面向人形机器人与具身智能领域的**标委会 · 标准 · 政策 · 产业与资本 · 前沿技术**五大赛道全景监测、自适应偏好学习与深度周/月报系统（当前内置 **64 个**实测可用且全球 CI 可达的启用信源）。
 
 - **零依赖内核**：后端采集、SQLite 持久化、反馈权重学习、AI 全文归档与 CLI 全部基于 Python 3 标准库，前端为纯静态 HTML/CSS/JS，无构建步骤、无本地后台守护进程、无 macOS 弹窗打扰。
 - **全生命周期追踪**：按标准号/计划号归并同一标准项目，持续沉淀 `拟立项 → 征求意见 → 正在审批 → 即将实施 → 现行` 状态迁移时间线，不因单次上游波动覆盖历史记录。
@@ -10,17 +10,17 @@
 
 ---
 
-## 监测五大赛道（65 个启用信源）
+## 监测五大赛道（64 个启用信源）
 
 | 赛道 | 标识 | 启用信源 | 覆盖方向 |
 | :--- | :--- | :---: | :--- |
 | **标委会** | `committee` | 9 | 工信部 AI / 人形机器人标委会（MIIT TC1/TC8）、全国信标委（SAC/TC28）、全国机器人标委会（SAC/TC591）、全国网安标委（SAC/TC260）、ITU-T FG-EAI 批准交付件、IEEE RAS 等 |
 | **标准追踪** | `standard` | 12 | SAMR 国家标准计划/现行/GB/Z 登记/行业标准/地方标准、SAC 与 TC28/TC260 征求意见、ISO/TC 299 & SC 42、IEEE SA 全生命周期进展与附件线索 |
-| **政策法规** | `policy` | 10 | 市场监管总局、工信部科技司/装备一司、国务院、国家数据局（NDA）、北京/上海政策源、NIST、欧盟数字战略 / EU AI Office、Import AI |
+| **政策法规** | `policy` | 9 | 市场监管总局、工信部科技司/装备一司、国务院、国家数据局（NDA）、北京/上海政策源、NIST、欧盟数字战略 / EU AI Office |
 | **产业与资本** | `industry` | 17 | A3、IFR、7 家头部本体企业一手官网（Figure AI、1X、Agility Robotics、宇树科技、智元机器人、北京人形、银河通用）及 TechCrunch Robotics/Venture、Crunchbase、量子位、钛媒体、中国机器人网、Robotics & Automation News、SemiAnalysis；自动标注 `融资`/`并购`/`IPO`/`量产`/`商业化`/`供应链`/`新品发布` 7 类标签并启用反水文过滤 |
 | **前沿技术** | `tech` | 17 | arXiv cs.RO、Hugging Face Daily Papers、5 大核心开源框架 Release、Weekly Robotics、Interconnects、MIT Technology Review、ROS Discourse、Robohub、DeepMind/NVIDIA/HF/BAIR/IEEE Spectrum |
 
-> 全部 65 个启用信源实测记录、2 个停用源说明及淘汰清单见 [`docs/SOURCE_AUDIT.md`](docs/SOURCE_AUDIT.md) 与 [`config/sources.json`](config/sources.json)。
+> 全部 64 个启用信源实测记录、3 个停用源说明及淘汰清单见 [`docs/SOURCE_AUDIT.md`](docs/SOURCE_AUDIT.md) 与 [`config/sources.json`](config/sources.json)。
 
 ---
 
@@ -29,7 +29,7 @@
 ```text
 .
 ├── config/
-│   ├── sources.json             # 经过实测验证的五赛道 65 个启用信源、产业标签与反水文规则
+│   ├── sources.json             # 经过实测验证的五赛道 64 个启用信源、产业标签与反水文规则
 │   ├── feedback.json            # （可选）用户 👍/👎 反馈原始记录（本地实时写入或由静态站导入）
 │   └── feedback_profile.json    # （可选）由反馈记录派生的信源/标签/负向模式权重配置
 ├── library/                     # 周报/月报精编库与本地 AI 全文归档库
@@ -67,7 +67,7 @@
 默认本地 SQLite 数据库位于 **`~/.local/share/standard-tracker/standards.db`**（独立于 OneDrive 同步目录之外，避免同步锁冲突）。可通过 `--db <path>` 或环境变量 `STANDARD_TRACKER_DB` 自定义。
 
 ```bash
-# 1. 抓取最新五赛道 65 个信源并刷新全部 6 份 site/data/*.json
+# 1. 抓取最新五赛道 64 个信源并刷新全部 6 份 site/data/*.json
 python3 tracker.py update --max-workers 6
 
 # 可选：仅刷新单个信源 / 补抓国标详情页与附件 / 严格模式（任一信源失败返回非零）

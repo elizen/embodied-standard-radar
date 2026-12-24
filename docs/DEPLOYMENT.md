@@ -1,6 +1,6 @@
 # 云端自动监控与部署指南
 
-本项目采用 **纯 Python 3 标准库 + 纯静态前端** 架构，零第三方依赖、零本地后台弹窗与守护进程。通过 GitHub Actions 实现覆盖 **五大赛道、65 个启用信源** 的全自动定时巡检、SQLite 历史状态持久化、异常自动建 Issue 告警/自愈关闭与 GitHub Pages 自动发布，同时支持本地/云端双向偏好反馈同步、周/月报精编发布及一键镜像至 Cloudflare Pages。
+本项目采用 **纯 Python 3 标准库 + 纯静态前端** 架构，零第三方依赖、零本地后台弹窗与守护进程。通过 GitHub Actions 实现覆盖 **五大赛道、64 个启用信源** 的全自动定时巡检、SQLite 历史状态持久化、异常自动建 Issue 告警/自愈关闭与 GitHub Pages 自动发布，同时支持本地/云端双向偏好反馈同步、周/月报精编发布及一键镜像至 Cloudflare Pages。
 
 ---
 
@@ -12,12 +12,12 @@
 | :--- | :--- |
 | **运行环境** | `ubuntu-latest` + Python `3.12`（仅使用标准库，无 `pip install` 故障点） |
 | **定时频率** | `cron: '15 0,6,12,18 * * *'`（UTC 每日 4 次，对应北京时间 **08:15 / 14:15 / 20:15 / 02:15**） |
-| **采集参数** | `python3 tracker.py update --db .state/standards.db --output-dir site/data --max-workers 6`（内置按域名并发限流：`std.samr.gov.cn` 上限 2，其余上限 3，防止 65 源并发触发瞬时 502） |
+| **采集参数** | `python3 tracker.py update --db .state/standards.db --output-dir site/data --max-workers 6`（内置按域名并发限流：`std.samr.gov.cn` 上限 2，其余上限 3，防止 64 源并发触发瞬时 502） |
 | **其他触发** | 支持在 GitHub Actions 页面点击 **Run workflow** 手动触发（可选勾选 `enrich_details` 补抓国标详情页），以及 `push` 到 `main` 时自动触发 |
 | **并发保护** | `concurrency: group: pages-and-monitor` 且 `cancel-in-progress: false`，防止两次巡检并发覆盖 SQLite 状态或打断 Pages 发布 |
 | **状态持久化** | 运行前通过 `actions/cache/restore@v4` 按前缀 `standards-db-` 恢复上次的 `.state/standards.db`；运行后执行 SQLite `PRAGMA wal_checkpoint(TRUNCATE)`，再由 `actions/cache/save@v4` 以 `standards-db-<run_id>-<attempt>` 写回缓存，跨批次持续保留 `first_seen`、生命周期 `events`、状态变更与 `consecutive_failures` |
 | **状态备份** | 每次巡检额外上传 `standards-db-backup` Artifact（保留 14 天），便于随时下载排查或恢复 |
-| **巡检摘要** | 每次运行自动向 `$GITHUB_STEP_SUMMARY` 写入 Markdown 报表，涵盖五大赛道（`committee` / `standard` / `policy` / `industry` / `tech`）分布表、周/月研报期数（`digests_count`）、偏好反馈摘要（`feedback_summary`）、65 信源健康明细、状态变更与最新动态 |
+| **巡检摘要** | 每次运行自动向 `$GITHUB_STEP_SUMMARY` 写入 Markdown 报表，涵盖五大赛道（`committee` / `standard` / `policy` / `industry` / `tech`）分布表、周/月研报期数（`digests_count`）、偏好反馈摘要（`feedback_summary`）、64 信源健康明细、状态变更与最新动态 |
 | **页面发布门禁** | 仅当采集步骤成功且 `site/index.html` 与全部 6 份数据文件 `site/data/{meta,radar,sources,changes,feedback_profile,digests}.json` 均非空时，才上传 `site/` 并触发 `deploy` Job；若全部信源异常，线上页面保持上一次健康快照不被覆盖 |
 
 ### 自动化异常告警与自愈关闭（GitHub Issue）
@@ -36,7 +36,7 @@
 
 | 类别 | 路径 | 是否入库 / 推送 GitHub | 说明 |
 | :--- | :--- | :---: | :--- |
-| **核心代码与配置** | `src/`、`config/sources.json`、`site/`、`tests/` | ✅ 跟踪 | 零依赖后端、65 源配置、纯静态前端及测试 |
+| **核心代码与配置** | `src/`、`config/sources.json`、`site/`、`tests/` | ✅ 跟踪 | 零依赖后端、64 源配置、纯静态前端及测试 |
 | **6 份静态数据快照** | `site/data/{meta,radar,sources,changes,feedback_profile,digests}.json` | ✅ 跟踪 | 初始快照入库；云端每次巡检重新生成并部署至 Pages |
 | **偏好反馈配置** | `config/feedback.json`、`config/feedback_profile.json` | ✅ 跟踪（按需提交） | 持久化 `👍`/`👎` 规则，供 CI 巡检时持续应用自适应降权 |
 | **周/月报精编成果** | `library/*/*/REPORT.md`、`library/*/*/manifest.json` | ✅ 跟踪 | 原创精编分析报告与结构化索引；CI 自动读取并导出至 `site/data/digests.json` |
@@ -116,7 +116,7 @@
 | 场景 | 操作方式 |
 | :--- | :--- |
 | **手动立即巡检** | GitHub 仓库 → **Actions** → **Monitor Standards & Deploy Pages** → **Run workflow** |
-| **查看某次巡检详情** | 点开对应 Action Run，直接阅读页面下方的 **Summary** 报表（含五大赛道表与 65 源健康表） |
+| **查看某次巡检详情** | 点开对应 Action Run，直接阅读页面下方的 **Summary** 报表（含五大赛道表与 64 源健康表） |
 | **单源本地复现** | `python3 tracker.py update --source <source_id>` 后执行 `python3 tracker.py status` |
 | **调整信源配置** | 编辑 `config/sources.json`，本地跑通 `pytest -v`、`node --test tests/test_ui.mjs` 与 `update` 后推送 `main`，自动生效 |
 | **导入/检查偏好反馈** | `python3 tracker.py feedback summary` 查看规则；`python3 tracker.py feedback import <file.json>` 合并静态站导出记录 |
