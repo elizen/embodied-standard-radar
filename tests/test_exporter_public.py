@@ -34,7 +34,11 @@ class PublicSiteExportTests(unittest.TestCase):
             assets = site / "assets"
             data.mkdir(parents=True)
             assets.mkdir(parents=True)
-            (site / "index.html").write_text("<html>ok</html>", encoding="utf-8")
+            (site / "index.html").write_text(
+                '<html><link href="./assets/app.css"><script src="./assets/app.js"></script></html>',
+                encoding="utf-8",
+            )
+            (assets / "app.css").write_text("body{}", encoding="utf-8")
             (assets / "app.js").write_text("// js", encoding="utf-8")
 
             (data / "meta.json").write_text(
@@ -135,6 +139,11 @@ class PublicSiteExportTests(unittest.TestCase):
             self.assertTrue((out / "index.html").is_file())
             self.assertTrue((out / "assets" / "app.js").is_file())
             self.assertTrue((out / ".nojekyll").is_file())
+            self.assertTrue((out / "_redirects").is_file())
+            self.assertTrue((out / "_headers").is_file())
+            pub_html = (out / "index.html").read_text(encoding="utf-8")
+            self.assertRegex(pub_html, r"\./assets/app\.css\?v=[0-9a-f]{10}")
+            self.assertRegex(pub_html, r"\./assets/app\.js\?v=[0-9a-f]{10}")
             self.assertFalse((out / "data" / "sources.json").exists())
             self.assertFalse((out / "data" / "feedback_profile.json").exists())
 

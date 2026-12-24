@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -221,9 +222,19 @@ def export_public_site(
     if dst_site.exists():
         shutil.rmtree(dst_site)
     dst_site.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src_site / "index.html", dst_site / "index.html")
     if (src_site / "assets").is_dir():
         shutil.copytree(src_site / "assets", dst_site / "assets")
+
+    # Cache-bust static CSS/JS in public index.html using content hashes so browsers
+    # never reuse stale 4-hour CDN/browser-cached assets after a deployment.
+    index_html = (src_site / "index.html").read_text(encoding="utf-8")
+    for rel_asset in ("assets/app.css", "assets/app.js"):
+        asset_file = dst_site / rel_asset
+        if asset_file.is_file():
+            digest = hashlib.sha256(asset_file.read_bytes()).hexdigest()[:10]
+            index_html = index_html.replace(f"./{rel_asset}", f"./{rel_asset}?v={digest}")
+    (dst_site / "index.html").write_text(index_html, encoding="utf-8")
+
     (dst_site / ".nojekyll").write_text("", encoding="utf-8")
     (dst_site / "404.html").write_text(
         "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>404 Not Found</title></head>"
@@ -232,6 +243,10 @@ def export_public_site(
     )
     (dst_site / "_redirects").write_text(
         "/data/sources.json /404.html 404\n/data/feedback_profile.json /404.html 404\n",
+        encoding="utf-8",
+    )
+    (dst_site / "_headers").write_text(
+        "/data/*\n  Cache-Control: public, max-age=0, must-revalidate\n",
         encoding="utf-8",
     )
 
