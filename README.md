@@ -6,7 +6,7 @@
 - **全生命周期追踪**：按标准号/计划号归并同一标准项目，持续沉淀 `拟立项 → 征求意见 → 正在审批 → 即将实施 → 现行` 状态迁移时间线，不因单次上游波动覆盖历史记录。
 - **自适应 👍/👎 偏好学习**：支持逐条点赞/差评并记录原因，自动学习信源健康/相关度权重与负向关键词模式（内置核心领域词保护，避免误伤），本地支持实时写盘重算，静态站支持 `localStorage` + `feedback.json` 导出/GitHub 同步闭环。
 - **深度周/月报与本地原文库**：均衡筛选五大赛道核心必读与防遗漏盲区，按 `Jina Reader → defuddle.md → 纯标准库直抓 HTML/SAMR/arXiv` 级联归档全文至本地 `library/`，原创精编 `REPORT.md` 自动同步至看板「周/月报」频道，第三方全文与 PDF 严格保留在本地不推公开库。
-- **云端自动值守**：通过 GitHub Actions 每日 4 次定时巡检（`--max-workers 6` + 按域名并发限流）、自动维护与自动关闭信源健康告警 Issue，并自动发布静态看板至 GitHub Pages（亦可一键镜像 Cloudflare Pages）。
+- **云端自动值守**：通过 GitHub Actions 每日 4 次定时巡检（`--max-workers 6` + 按域名并发限流）、自动维护与自动关闭信源健康告警 Issue，并自动推送 `site/` 至 `gh-pages` 分支由 **Cloudflare Pages** 托管至 [https://robotics.elizen.me/](https://robotics.elizen.me/)（同时保留 GitHub Pages 作为镜像备份）。
 
 ---
 

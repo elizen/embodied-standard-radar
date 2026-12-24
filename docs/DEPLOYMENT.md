@@ -83,31 +83,15 @@
 
 ---
 
-## 四、一键镜像到 Cloudflare Pages（可选）
+## 四、Cloudflare Pages 生产部署（`https://robotics.elizen.me/`）
 
-前端 `site/` 目录为纯静态资源且全部使用相对路径（`./assets/...`、`./data/...`），无需任何构建框架，可随时对接 Cloudflare Pages 以获得国内更快的 CDN 访问速度。
+本项目已上线原生 **Cloudflare Pages** 托管，享受全自动每日 4 次更新、完整 SQLite 历史状态迁移时间线与全球/国内边缘加速：
 
-### 方式 A：零配置连接 GitHub（最快 1 分钟接入）
-
-1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages → Create → Pages → Connect to Git**。
-2. 选择本项目的 GitHub 仓库与 `main` 分支。
-3. 填写构建配置：
-   - **Framework preset**：`None`
-   - **Build command**：留空（直接发布仓库内最新 `site/data/*.json` 快照）；或填入 `python3 tracker.py update --output-dir site/data --max-workers 6` 让每次构建拉取最新动态
-   - **Build output directory**：`site`
-4. 点击 **Save and Deploy** 即可生成 `*.pages.dev` 域名，并可绑定自定义域名。
-
-> **说明**：Cloudflare Pages 每次独立构建默认不保留上一次的 SQLite 数据库文件，因此「方式 A」若开启 Build command，能获取最新列表，但无法像 GitHub Actions 一样跨批次累积历史状态迁移与连续失败计数。如需与 GitHub Pages 共享完全一致的历史状态，推荐「方式 B」。
-
-### 方式 B：从 GitHub Actions 同步部署同一份产物（含完整历史状态）
-
-如需让 Cloudflare Pages 也享受每日 4 次定时更新与完整 SQLite 历史时间线：
-
-1. 在 Cloudflare 创建具备 `Cloudflare Pages: Edit` 权限的 API Token，并记录 **Account ID** 与 Pages 项目名。
-2. 在 GitHub 仓库 **Settings → Secrets and variables → Actions** 中添加：
-   - `CLOUDFLARE_API_TOKEN`
-   - `CLOUDFLARE_ACCOUNT_ID`
-3. 在 `.github/workflows/monitor.yml` 的 `deploy` Job 中追加一步 `cloudflare/wrangler-action@v3`（`command: pages deploy site --project-name=<your-project>`），即可在每次 GitHub Pages 更新时同步推送同一份 `site/` 到 Cloudflare Pages。
+- **正式域名**：[https://robotics.elizen.me/](https://robotics.elizen.me/)
+- **Cloudflare Pages 项目**：`embodied-standard-radar`（默认域名 `embodied-standard-radar.pages.dev`）
+- **生产分支**：`gh-pages`（关闭 `main` 分支无谓预览构建 `preview_deployment_setting: none`）
+- **DNS 解析**：Cloudflare `elizen.me` 域下已配置代理 `CNAME`：`robotics` → `embodied-standard-radar.pages.dev`（Proxied，自动签发边缘 HTTPS 证书）
+- **自动同步链路**：`.github/workflows/monitor.yml` 每次巡检成功后，自动将校验通过的 `site/` 静态产物以干净的 orphan 提交强制推送至 `gh-pages` 分支，Cloudflare Pages 自动触发生产部署；同时保留 GitHub Pages 作为备用镜像。
 
 ---
 
