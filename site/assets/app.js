@@ -2684,15 +2684,23 @@ function initApp() {
       ? `更新于 ${formatDateTimeCST(generatedAt)}`
       : '等待首次数据快照';
 
+    const totalDigests = state.digests.weekly.length + state.digests.monthly.length;
+    dom.badges.digests.textContent = String(totalDigests);
+
+    if (!state.isBackstage) {
+      dom.healthPill.hidden = true;
+      dom.prefsPill.hidden = true;
+      dom.footerRunId.textContent = '';
+      return;
+    }
+
     const health = computeSourceHealthSummary(state.sources, state.meta);
-    dom.healthPill.className = `health-pill health-pill--${health.overallStatus}`;
+    dom.healthPill.hidden = false;
+    dom.healthPill.className = `health-pill health-pill--${health.overallStatus} backstage-only`;
     dom.healthPillText.textContent = health.pillLabel;
 
     dom.tabSourcesDot.className = `nav-tab-dot nav-tab-dot--${health.overallStatus}`;
     dom.badges.sources.textContent = `${health.ok}/${health.total}`;
-
-    const totalDigests = state.digests.weekly.length + state.digests.monthly.length;
-    dom.badges.digests.textContent = String(totalDigests);
 
     const totalProjects = state.items.length || state.meta?.total_projects || 0;
     const totalItems = state.meta?.total_items ?? totalProjects;

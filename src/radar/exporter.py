@@ -225,6 +225,15 @@ def export_public_site(
     if (src_site / "assets").is_dir():
         shutil.copytree(src_site / "assets", dst_site / "assets")
     (dst_site / ".nojekyll").write_text("", encoding="utf-8")
+    (dst_site / "404.html").write_text(
+        "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>404 Not Found</title></head>"
+        "<body><h1>404 Not Found</h1><p><a href=\"/\">返回首页</a></p></body></html>\n",
+        encoding="utf-8",
+    )
+    (dst_site / "_redirects").write_text(
+        "/data/sources.json /404.html 404\n/data/feedback_profile.json /404.html 404\n",
+        encoding="utf-8",
+    )
 
     dst_data = dst_site / "data"
     dst_data.mkdir(parents=True, exist_ok=True)
