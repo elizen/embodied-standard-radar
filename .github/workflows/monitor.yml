@@ -2,9 +2,8 @@ name: Monitor Standards & Deploy Pages
 
 on:
   schedule:
-    # 每天 4 次巡检：UTC 00:15 / 06:15 / 12:15 / 18:15
-    # 对应北京时间（UTC+8）08:15 / 14:15 / 20:15 / 02:15
-    - cron: '15 0,6,12,18 * * *'
+    # 每天 1 次云端巡检并发布：UTC 00:15 = 北京时间（UTC+8）08:15
+    - cron: '15 0 * * *'
   workflow_dispatch:
     inputs:
       enrich_details:

@@ -11,7 +11,7 @@
 | 维度 | 配置与行为 |
 | :--- | :--- |
 | **运行环境** | `ubuntu-latest` + Python `3.12`（仅使用标准库，无 `pip install` 故障点） |
-| **定时频率** | `cron: '15 0,6,12,18 * * *'`（UTC 每日 4 次，对应北京时间 **08:15 / 14:15 / 20:15 / 02:15**） |
+| **定时频率** | `cron: '15 0 * * *'`（每天 1 次，UTC `00:15` = 北京时间 **08:15**；本地另配每小时静默同步） |
 | **采集参数** | `python3 tracker.py update --db .state/standards.db --output-dir site/data --max-workers 6`（内置按域名并发限流：`std.samr.gov.cn` 上限 2，其余上限 3，防止 64 源并发触发瞬时 502） |
 | **其他触发** | 支持在 GitHub Actions 页面点击 **Run workflow** 手动触发（可选勾选 `enrich_details` 补抓国标详情页），以及 `push` 到 `main` 时自动触发 |
 | **并发保护** | `concurrency: group: pages-and-monitor` 且 `cancel-in-progress: false`，防止两次巡检并发覆盖 SQLite 状态或打断 Pages 发布 |
@@ -85,7 +85,7 @@
 
 ## 四、Cloudflare Pages 生产部署（`https://robotics.elizen.me/`）
 
-本项目已上线原生 **Cloudflare Pages** 托管，享受全自动每日 4 次更新、完整 SQLite 历史状态迁移时间线与全球/国内边缘加速：
+本项目已上线原生 **Cloudflare Pages** 托管，享受每天定时更新、完整 SQLite 历史状态迁移时间线与全球/国内边缘加速：
 
 - **正式域名**：[https://robotics.elizen.me/](https://robotics.elizen.me/)
 - **Cloudflare Pages 项目**：`embodied-standard-radar`（默认域名 `embodied-standard-radar.pages.dev`）
