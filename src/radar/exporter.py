@@ -168,8 +168,12 @@ _PUBLIC_INTERNAL_ITEM_KEYS = (
 )
 _PUBLIC_INTERNAL_DIGEST_ITEM_KEYS = (
     "local_file",
+    "archive_file",
+    "archived_file",
     "fetched_via",
     "archive_badge",
+    "local_attachments",
+    "score",
 )
 _ARCHIVE_MD_PATTERNS = (
     re.compile(r"\s*[|｜]\s*归档文件\s*[:：]\s*`?sources/[^`\n|｜]+`?"),

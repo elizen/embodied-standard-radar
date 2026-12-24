@@ -113,8 +113,12 @@ class PublicSiteExportTests(unittest.TestCase):
                                         "title": "具身智能",
                                         "url": "https://std.samr.gov.cn/1",
                                         "local_file": "sources/01_a.md",
+                                        "archive_file": "sources/01_a.md",
+                                        "archived_file": "sources/01_a.md",
                                         "fetched_via": "jina",
                                         "archive_badge": "已归档 · Jina",
+                                        "local_attachments": ["sources/a.pdf"],
+                                        "score": 90,
                                     }
                                 ],
                             }
