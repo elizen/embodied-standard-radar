@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0",
-  "updated_at": "2026-12-24",
+  "updated_at": "2026-12-25",
   "filtering": {
     "core_keywords": [
       "人形机器人",
@@ -731,6 +731,75 @@
       },
       "cadence": "6h",
       "notes": "覆盖工信部通信/电子等行业标准（YD/T 6770、YD/T 6771、SJ/T 12118 等），详情页 URL 区分大小写 stdHBDetailed"
+    },
+    {
+      "id": "std-miit-publicity",
+      "name": "工信部标准信息平台 · 项目公示（报批/立项逐条展开）",
+      "track": "standard",
+      "level": "行标",
+      "adapter": "std_miit_api",
+      "url": "https://std.miit.gov.cn/kjsStandproject/front/project/notice/queryNoticeByPage",
+      "homepage": "https://std.miit.gov.cn/#/ShowMoreView/3?noticeType=bpgs&t=hb",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "mode": "publicity",
+        "notice_type": "xmgs",
+        "max_batches": 20,
+        "page_size": 500,
+        "max_pages": 4,
+        "min_relevance": "core",
+        "default_level": "行标",
+        "default_org": "工业和信息化部"
+      },
+      "cadence": "6h",
+      "notes": "展开工信部打包公示（报批公示 bpgs、立项公示 lxgs、国标立项/报批 tgb/qgb）至单条标准粒度，仅保留核心相关（含人形机器人与具身智能标委会 HEIS 归口全部行标及仿生/具身/灵巧手/世界模型项目），避免被打包标题首项掩盖且零行业噪声"
+    },
+    {
+      "id": "std-miit-plans",
+      "name": "工信部标准信息平台 · 行业标准制修订计划下达（逐条展开）",
+      "track": "standard",
+      "level": "行标",
+      "adapter": "std_miit_api",
+      "url": "https://std.miit.gov.cn/kjsStandproject/front/project/notice/queryNoticeByPage",
+      "homepage": "https://std.miit.gov.cn/#/ShowMoreView/1?noticeType=bzlx&t=hb",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "mode": "plans",
+        "notice_type": "bzlx,qgb_bzlx,tgb_bzlx",
+        "max_batches": 6,
+        "page_size": 500,
+        "max_pages": 4,
+        "min_relevance": "core",
+        "default_level": "行标",
+        "default_org": "工业和信息化部"
+      },
+      "cadence": "daily",
+      "notes": "按批次展开工信部最新印发行业标准制修订项目计划（2026年各批次），仅保留核心相关，跟踪人形机器人与具身智能标委会（HEIS）及 AI 标委会新立项计划号（如 2026-0576T~1901T-SJ、2026-1571T-YD）"
+    },
+    {
+      "id": "std-miit-published",
+      "name": "工信部标准信息平台 · 行业标准批准发布公告（逐条展开）",
+      "track": "standard",
+      "level": "行标",
+      "adapter": "std_miit_api",
+      "url": "https://std.miit.gov.cn/kjsStandproject/front/project/notice/queryNoticeByPage",
+      "homepage": "https://std.miit.gov.cn/#/ShowMoreView/4?noticeType=bzfb&t=hb",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "mode": "published",
+        "notice_type": "bzfb,bzfs,qgb_bzfb,tgb_bzfb",
+        "max_batches": 8,
+        "page_size": 1000,
+        "max_pages": 3,
+        "min_relevance": "core",
+        "default_level": "行标",
+        "default_org": "工业和信息化部"
+      },
+      "cadence": "daily",
+      "notes": "按工信部批准发布公告逐条展开正式发布行业标准，仅保留核心相关（如 2026年第30号公告 SJ/T 12353~12357-2026 人形机器人与具身智能系列行标、SJ/T 12398-2026 等）"
     },
     {
       "id": "samr-db-standards",

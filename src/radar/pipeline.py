@@ -446,7 +446,12 @@ def run_update(
 
         def _fetch_with_host_limit(src: SourceConfig) -> AdapterResult:
             host = (urllib.parse.urlsplit(src.url).hostname or "").lower()
-            cap = 2 if "samr.gov.cn" in host else 3
+            if "std.miit.gov.cn" in host:
+                cap = 1
+            elif "samr.gov.cn" in host:
+                cap = 2
+            else:
+                cap = 3
             with sem_lock:
                 sem = host_sems.get(host)
                 if sem is None:

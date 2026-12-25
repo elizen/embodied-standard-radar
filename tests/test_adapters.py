@@ -6,6 +6,7 @@ import gzip
 import json
 import sys
 import unittest
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
@@ -590,6 +591,247 @@ class TestAdapters(unittest.TestCase):
 
         self.assertEqual(normalize_status("2"), "")
         self.assertEqual(normalize_status("征求意见"), "征求意见")
+
+    def test_std_miit_api_publicity_plans_and_published(self) -> None:
+        from radar.pipeline import FilteringRules, classify_item
+
+        def fake_fetcher(url, *, method="GET", params=None, headers=None, body=None, timeout=20, encoding=None):
+            body_text = (body or b"").decode("utf-8")
+            if url.endswith("/queryNoticeByPage"):
+                req = json.loads(body_text)
+                ntype = req.get("noticeType", "")
+                if ntype == "xmgs":
+                    payload = {
+                        "code": 0,
+                        "data": {
+                            "records": [
+                                {
+                                    "noticeId": "122113162358170-2026",
+                                    "title": "关于公开征求《路由器设备节能技术要求》等21项行业标准报批意见的公示",
+                                    "noticeType": "bpgs",
+                                    "displayTime": "2026-12-23 08:00:00.000000",
+                                    "endTime": "2027-01-21 00:00:00.000000",
+                                },
+                                {
+                                    "noticeId": "26121711571100701379",
+                                    "title": "关于公开征求《人形机器人某某》等2项行业标准计划项目意见的公示",
+                                    "noticeType": "lxgs",
+                                    "displayTime": "2026-12-17 00:00:00.000000",
+                                    "endTime": "2027-01-16 00:00:00.000000",
+                                },
+                            ],
+                            "total": 2,
+                        },
+                    }
+                elif "bzlx" in ntype:
+                    payload = {
+                        "code": 0,
+                        "data": {
+                            "records": [
+                                {
+                                    "noticeId": "261104110725GEx8xVJs",
+                                    "title": "2026年第五批行业标准制修订计划",
+                                    "noticeType": "bzlx",
+                                    "displayTime": "2026-10-28 00:00:00.000000",
+                                },
+                                {
+                                    "noticeId": "missing-ann-batch",
+                                    "title": "无批次号测试",
+                                    "noticeType": "bzlx",
+                                    "displayTime": "2026-10-01 00:00:00.000000",
+                                },
+                            ],
+                            "total": 2,
+                        },
+                    }
+                else:
+                    payload = {
+                        "code": 0,
+                        "data": {
+                            "records": [
+                                {
+                                    "noticeId": "261117160222KfzfdU33",
+                                    "title": "中华人民共和国工业和信息化部公告（2026年 第30号）",
+                                    "noticeType": "bzfb",
+                                    "displayTime": "2026-11-10 00:00:00.000000",
+                                }
+                            ],
+                            "total": 1,
+                        },
+                    }
+                return _mock_resp(url, json.dumps(payload, ensure_ascii=False))
+
+            form = dict(urllib.parse.parse_qsl(body_text))
+            if url.endswith("/gsBatch/queryGsProjectInfoByPage"):
+                payload = {
+                    "code": 0,
+                    "data": {
+                        "total": 2,
+                        "records": [
+                            {
+                                "bpiJhno": "2026-0578T-SJ",
+                                "piStandardname": "人形机器人 整机通用技术要求",
+                                "piTechnicalfocus": "人形机器人与具身智能标准化技术委员会\u200c",
+                                "piDraftingunit": "人形机器人（上海）有限公司、智元创新（上海）科技股份有限公司、宇树科技股份有限公司",
+                                "industryName": "电子",
+                                "piPeriod": "12",
+                            },
+                            {
+                                "bpiJhno": "2026-0690T-YD",
+                                "piStandardname": "路由器设备节能技术要求",
+                                "piTechnicalfocus": "中国通信标准化协会",
+                                "piDraftingunit": "中国移动通信集团有限公司",
+                                "industryName": "通信",
+                                "piPeriod": "12",
+                            },
+                        ],
+                    },
+                }
+                return _mock_resp(url, json.dumps(payload, ensure_ascii=False))
+
+            if url.endswith("/KjsLxgsyjProject/queryGsProjectInfoByPage"):
+                payload = {
+                    "code": 0,
+                    "data": {
+                        "total": 2,
+                        "records": [
+                            {
+                                "piProjectcode": "120210254497553-2026",
+                                "piProjectname": "仿生机器人用连接器 第1部分：通用技术要求",
+                                "piTechnicalfocus": "全国电子设备用机电元件标准化技术委员会",
+                                "piDraftingunit": "四川华丰科技股份有限公司",
+                                "piHyname": "电子",
+                            },
+                            {
+                                "piProjectcode": "120299999999999-2026",
+                                "piProjectname": "普通化肥包装袋通用要求",
+                                "piTechnicalfocus": "全国化肥标委会",
+                                "piDraftingunit": "某化工研究院",
+                                "piHyname": "化工",
+                            },
+                        ],
+                    },
+                }
+                return _mock_resp(url, json.dumps(payload, ensure_ascii=False))
+
+            if url.endswith("/KjsLxgsyjProject/queryNoticeInfo"):
+                ann = "202605" if form.get("noticeId") == "261104110725GEx8xVJs" else ""
+                return _mock_resp(url, json.dumps({"code": 0, "data": {"announcementnumber": ann}}))
+
+            if url.endswith("/projectRevision/queryGsBaoPiInfoByPage"):
+                assert form.get("announcementNumber") == "202605"
+                payload = {
+                    "code": 0,
+                    "data": {
+                        "total": 1,
+                        "objects": [
+                            {
+                                "bpiJhno": "2026-1809T-SJ",
+                                "piProjectname": "人形机器人与具身智能 多模态数据集技术规范 第1部分：技术通则",
+                                "piTechnicalfocus": "人形机器人与具身智能标准化技术委员会\u200c",
+                                "piDraftingunit": "中国电子技术标准化研究院、智元创新",
+                                "piHyname": "电子",
+                                "piPeriod": 12,
+                            }
+                        ],
+                    },
+                }
+                return _mock_resp(url, json.dumps(payload, ensure_ascii=False))
+
+            if url.endswith("/projectReview/queryGsReviewInfoByPage"):
+                payload = {
+                    "code": 0,
+                    "data": {
+                        "total": 1,
+                        "records": [
+                            {
+                                "standardNum": "SJ/T 12357-2026",
+                                "fsiName": "人形机器人与具身智能 灵巧手技术规范",
+                                "fsiUnitname": "人形机器人与具身智能标准化技术委员会",
+                                "fsiCyunit": "上海人工智能研究院有限公司、宇树科技股份有限公司",
+                                "fsiHy": "电子",
+                            }
+                        ],
+                    },
+                }
+                return _mock_resp(url, json.dumps(payload, ensure_ascii=False))
+
+            raise AssertionError(f"Unexpected URL: {url}")
+
+        # 1. Publicity mode (bpgs + lxgs)
+        pub_src = SourceConfig(
+            id="std-miit-publicity",
+            name="工信部标准信息平台 · 项目公示",
+            track="standard",
+            adapter="std_miit_api",
+            url="https://std.miit.gov.cn/kjsStandproject/front/project/notice/queryNoticeByPage",
+            level="行标",
+            require_domain_match=True,
+            params={"mode": "publicity", "batch_delay": 0},
+        )
+        pub_res = fetch_source(pub_src, fetcher=fake_fetcher)
+        self.assertIsNone(pub_res.error)
+        self.assertEqual(len(pub_res.items), 4)
+
+        heis_item = pub_res.items[0]
+        self.assertEqual(heis_item.plan_code, "2026-0578T-SJ")
+        self.assertEqual(heis_item.status, "正在审批")
+        self.assertEqual(heis_item.org, "人形机器人与具身智能标准化技术委员会")
+        self.assertEqual(len(heis_item.drafting_orgs), 3)
+        self.assertIn("2027-01-21", heis_item.summary)
+        self.assertNotIn("路由器", heis_item.summary)
+
+        # Internal submission ID in lxgs must NOT become official plan_code
+        bionic_item = pub_res.items[2]
+        self.assertEqual(bionic_item.plan_code, "")
+        self.assertEqual(bionic_item.raw_payload.get("submission_code"), "120210254497553-2026")
+        self.assertEqual(bionic_item.status, "拟立项")
+
+        # Unrelated fertilizer item inside a batch whose batch title mentions "人形机器人"
+        # MUST NOT leak batch_title into summary and MUST be filtered out by classify_item
+        rules = FilteringRules.from_dict(
+            {"core_keywords": ["人形机器人", "仿生机器人", "人形机器人与具身智能"], "related_keywords": []}
+        )
+        kept = [classify_item(it, pub_src, rules) for it in pub_res.items]
+        kept_titles = [k.title for k in kept if k is not None]
+        self.assertEqual(
+            kept_titles,
+            ["人形机器人 整机通用技术要求", "仿生机器人用连接器 第1部分：通用技术要求"],
+        )
+
+        # 2. Plans mode (bzlx, skipping batches without announcementNumber)
+        plan_src = SourceConfig(
+            id="std-miit-plans",
+            name="工信部标准信息平台 · 计划下达",
+            track="standard",
+            adapter="std_miit_api",
+            url="https://std.miit.gov.cn/kjsStandproject/front/project/notice/queryNoticeByPage",
+            level="行标",
+            require_domain_match=True,
+            params={"mode": "plans", "batch_delay": 0},
+        )
+        plan_res = fetch_source(plan_src, fetcher=fake_fetcher)
+        self.assertIsNone(plan_res.error)
+        self.assertEqual(len(plan_res.items), 1)
+        self.assertEqual(plan_res.items[0].plan_code, "2026-1809T-SJ")
+        self.assertEqual(plan_res.items[0].status, "立项")
+
+        # 3. Published mode (bzfb)
+        rel_src = SourceConfig(
+            id="std-miit-published",
+            name="工信部标准信息平台 · 批准发布",
+            track="standard",
+            adapter="std_miit_api",
+            url="https://std.miit.gov.cn/kjsStandproject/front/project/notice/queryNoticeByPage",
+            level="行标",
+            require_domain_match=True,
+            params={"mode": "published", "batch_delay": 0},
+        )
+        rel_res = fetch_source(rel_src, fetcher=fake_fetcher)
+        self.assertIsNone(rel_res.error)
+        self.assertEqual(len(rel_res.items), 1)
+        self.assertEqual(rel_res.items[0].std_code, "SJ/T 12357-2026")
+        self.assertEqual(rel_res.items[0].status, "已发布")
 
 
 if __name__ == "__main__":

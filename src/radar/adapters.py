@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import html
 import http.client
 import json
@@ -1068,6 +1069,528 @@ def fetch_samr_gb_api(
                 enriched_count += 1
             except HttpFetchError:
                 continue
+
+    return AdapterResult(
+        items=items,
+        http_status=last_http_status,
+        latency_ms=total_latency,
+        error=None,
+        fetched_count=len(items),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Adapter 1b: std_miit_api (MIIT Industry Standard Platform — std.miit.gov.cn)
+# ---------------------------------------------------------------------------
+
+_MIIT_OFFICIAL_PLAN_CODE_RE = re.compile(
+    r"^(?:20\d{2}\d{4}-[A-Z]-\d{3}|20\d{2}-\d{3,5}[A-Z]?-[A-Z]{2,4})$",
+    re.IGNORECASE,
+)
+_MIIT_ORG_SPLIT_RE = re.compile(r"[、,，;；\n\r]+")
+
+
+def _miit_extract_records(payload: Any) -> tuple[list[dict[str, Any]], int | None]:
+    if not isinstance(payload, dict):
+        return [], None
+    data = payload.get("data")
+    if isinstance(data, list):
+        recs = [r for r in data if isinstance(r, dict)]
+        return recs, len(recs)
+    if isinstance(data, dict):
+        total = data.get("total")
+        total_int = int(total) if isinstance(total, int) else None
+        for key in ("objects", "records", "list", "rows"):
+            val = data.get(key)
+            if isinstance(val, list):
+                return [r for r in val if isinstance(r, dict)], total_int
+    return [], None
+
+
+def _miit_split_drafting_orgs(raw: Any) -> list[str]:
+    if not raw:
+        return []
+    text = clean_text(raw)
+    if not text:
+        return []
+    parts = [clean_text(p) for p in _MIIT_ORG_SPLIT_RE.split(text)]
+    return dedupe_str_list([p for p in parts if p and len(p) >= 2])
+
+
+def _miit_notice_descriptor(notice_type: str, mode: str) -> dict[str, str]:
+    nt = (notice_type or "").strip()
+    nt_low = nt.lower()
+    if nt_low == "bpgs":
+        return {
+            "status": "正在审批",
+            "stage_label": "报批公示",
+            "level": "行标",
+            "view_path": "/ShowMoreView/3",
+            "view_t": "hb",
+        }
+    if nt_low in ("tgb_bpgs", "qgb_bpgs"):
+        return {
+            "status": "正在审批",
+            "stage_label": "国标报批公示",
+            "level": "国标",
+            "view_path": "/ShowMoreViewGb/3",
+            "view_t": "gb",
+        }
+    if nt_low == "lxgs":
+        return {
+            "status": "拟立项",
+            "stage_label": "立项公示",
+            "level": "行标",
+            "view_path": "/ShowMoreView/2",
+            "view_t": "hb",
+        }
+    if nt_low in ("tgb_lxgs", "qgb_lxgs"):
+        return {
+            "status": "拟立项",
+            "stage_label": "国标立项公示",
+            "level": "国标",
+            "view_path": "/ShowMoreViewGb/2",
+            "view_t": "gb",
+        }
+    if nt == "QGB_ZQYJ":
+        return {
+            "status": "征求意见",
+            "stage_label": "强标草案征求意见",
+            "level": "国标",
+            "view_path": "/ShowMoreViewGb/2",
+            "view_t": "gb",
+        }
+    if nt in ("HB_FSGS", "QGB_FSGS", "TGB_FSGS"):
+        is_gb = nt.startswith(("QGB_", "TGB_"))
+        return {
+            "status": "正在审查",
+            "stage_label": "复审公示",
+            "level": "国标" if is_gb else "行标",
+            "view_path": "/ShowMoreViewGb/4" if is_gb else "/ShowMoreView/4",
+            "view_t": "gb" if is_gb else "hb",
+        }
+    if nt_low in ("bzlx", "tgb_bzlx", "qgb_bzlx") or mode == "plans":
+        is_gb = nt_low.startswith(("tgb_", "qgb_"))
+        return {
+            "status": "立项",
+            "stage_label": "国标计划下达" if is_gb else "计划下达",
+            "level": "国标" if is_gb else "行标",
+            "view_path": "/ShowMoreViewGb/1" if is_gb else "/ShowMoreView/1",
+            "view_t": "gb" if is_gb else "hb",
+        }
+    if nt_low in ("bzfb", "bzfs", "tgb_bzfb", "qgb_bzfb", "hb_bzfb") or mode == "published":
+        is_gb = nt_low.startswith(("tgb_", "qgb_"))
+        return {
+            "status": "已发布",
+            "stage_label": "国标批准发布" if is_gb else "批准发布",
+            "level": "国标" if is_gb else "行标",
+            "view_path": "/ShowMoreViewGb/4" if is_gb else "/ShowMoreView/4",
+            "view_t": "gb" if is_gb else "hb",
+        }
+    return {
+        "status": "",
+        "stage_label": "标准动态",
+        "level": "行标",
+        "view_path": "/ShowMoreView/3",
+        "view_t": "hb",
+    }
+
+
+def _miit_build_item_url(
+    base_url: str,
+    *,
+    view_path: str,
+    notice_type: str,
+    view_t: str,
+    notice_id: str,
+    item_key: str,
+) -> str:
+    query = urllib.parse.urlencode(
+        {
+            "noticeType": notice_type,
+            "t": view_t,
+            "noticeId": notice_id,
+            "code": item_key,
+        }
+    )
+    return f"{base_url.rstrip('/')}/#{view_path}?{query}"
+
+
+@register_adapter("std_miit_api")
+def fetch_std_miit_api(
+    source: SourceConfig,
+    fetcher: Fetcher = http_fetch,
+    enrich_details: bool = False,
+) -> AdapterResult:
+    """Adapter for MIIT Industry Standard Information Service Platform (std.miit.gov.cn).
+
+    Expands packaged MIIT publicity/plan/publication notices into individual standard records
+    so domain matching runs per standard & TC rather than against first-item batch titles.
+    """
+    del enrich_details
+    params = source.params
+    mode = str(params.get("mode") or "publicity").strip().lower()
+    timeout = int(params.get("timeout", 25))
+    max_batches = int(params.get("max_batches", 20 if mode == "publicity" else (6 if mode == "plans" else 8)))
+    page_size = int(params.get("page_size", 500 if mode != "published" else 1000))
+    max_pages = int(params.get("max_pages", 4))
+    batch_delay = float(params.get("batch_delay", 0.15 if fetcher is http_fetch else 0.0))
+    default_level = str(params.get("default_level") or source.level or "行标")
+    default_org = str(params.get("default_org") or "工业和信息化部")
+
+    default_notice_type = {
+        "publicity": "xmgs",
+        "plans": "bzlx,qgb_bzlx,tgb_bzlx",
+        "published": "bzfb,bzfs,qgb_bzfb,tgb_bzfb",
+    }.get(mode, "xmgs")
+    notice_type_query = str(params.get("notice_type") or default_notice_type)
+
+    parsed_base = urllib.parse.urlsplit(source.url)
+    base_url = f"{parsed_base.scheme}://{parsed_base.netloc}" if parsed_base.netloc else "https://std.miit.gov.cn"
+
+    common_headers = {
+        "Accept": "application/json, text/plain, */*",
+        "Referer": f"{base_url}/",
+        "Origin": base_url,
+    }
+    if isinstance(params.get("headers"), dict):
+        common_headers.update({str(k): str(v) for k, v in params["headers"].items()})
+    json_headers = {**common_headers, "Content-Type": "application/json;charset=UTF-8"}
+    form_headers = {**common_headers, "Content-Type": "application/x-www-form-urlencoded;charset=utf-8"}
+
+    total_latency = 0
+    last_http_status: int | None = None
+    errors: list[str] = []
+    success_calls = 0
+
+    def _post_json(path: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+        nonlocal total_latency, last_http_status, success_calls
+        try:
+            resp = fetcher(
+                f"{base_url}{path}",
+                method="POST",
+                headers=json_headers,
+                body=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                timeout=timeout,
+            )
+        except HttpFetchError as exc:
+            total_latency += exc.latency_ms
+            if exc.http_status is not None:
+                last_http_status = exc.http_status
+            errors.append(str(exc))
+            return None
+        total_latency += resp.latency_ms
+        last_http_status = resp.status_code
+        success_calls += 1
+        try:
+            return json.loads(resp.text)
+        except json.JSONDecodeError as exc:
+            errors.append(f"Invalid JSON from {path}: {exc}")
+            return None
+
+    def _post_form(path: str, form_params: dict[str, Any]) -> dict[str, Any] | None:
+        nonlocal total_latency, last_http_status, success_calls
+        encoded = urllib.parse.urlencode({k: v for k, v in form_params.items() if v is not None}).encode("utf-8")
+        try:
+            resp = fetcher(
+                f"{base_url}{path}",
+                method="POST",
+                headers=form_headers,
+                body=encoded,
+                timeout=timeout,
+            )
+        except HttpFetchError as exc:
+            total_latency += exc.latency_ms
+            if exc.http_status is not None:
+                last_http_status = exc.http_status
+            errors.append(str(exc))
+            return None
+        total_latency += resp.latency_ms
+        last_http_status = resp.status_code
+        success_calls += 1
+        try:
+            return json.loads(resp.text)
+        except json.JSONDecodeError as exc:
+            errors.append(f"Invalid JSON from {path}: {exc}")
+            return None
+
+    # Step 1: Fetch batch list
+    notice_list_path = str(
+        params.get("notice_list_path") or "/kjsStandproject/front/project/notice/queryNoticeByPage"
+    )
+    list_payload = _post_json(
+        notice_list_path,
+        {"noticeType": notice_type_query, "pageNo": 1, "pageSize": max_batches},
+    )
+    if not list_payload or list_payload.get("code") not in (0, "0", None):
+        err_msg = (list_payload or {}).get("msg") if isinstance(list_payload, dict) else None
+        return AdapterResult(
+            items=[],
+            http_status=last_http_status,
+            latency_ms=total_latency,
+            error=err_msg or ("; ".join(errors[:3]) if errors else "Failed to query MIIT notices"),
+            fetched_count=0,
+        )
+
+    batches, _ = _miit_extract_records(list_payload)
+    items: list[RawItem] = []
+    seen_urls: set[str] = set()
+
+    # Step 2: Expand each batch into individual standard records
+    for b_idx, batch in enumerate(batches[:max_batches]):
+        notice_id = str(batch.get("noticeId") or "").strip()
+        ntype = str(batch.get("noticeType") or "").strip()
+        batch_title = clean_text(batch.get("title") or batch.get("titleJ") or "")
+        if not notice_id or not ntype:
+            continue
+
+        if b_idx > 0 and batch_delay > 0:
+            time.sleep(batch_delay)
+
+        desc = _miit_notice_descriptor(ntype, mode)
+        nt_low = ntype.lower()
+        pub_date = parse_date(batch.get("displayTime")) or parse_date(batch.get("createTime"))
+        end_date = parse_date(batch.get("endTime"))
+
+        # Determine detail endpoint and base form params for this batch subtype
+        detail_path = ""
+        base_form: dict[str, Any] = {}
+        if nt_low == "bpgs":
+            detail_path = "/kjsStandproject/front/zxd/gsBatch/queryGsProjectInfoByPage"
+            base_form = {
+                "noticeId": notice_id,
+                "noticeid": notice_id,
+                "modelType": "bpgs",
+                "searchType": 1,
+                "keyword": "",
+            }
+        elif nt_low in ("tgb_bpgs", "qgb_bpgs"):
+            detail_path = "/kjsGbStandproject/front/zxd/gsBatch/queryGsProjectInfoByPage"
+            base_form = {
+                "noticeId": notice_id,
+                "noticeid": notice_id,
+                "modelType": ntype,
+                "searchType": 1,
+                "keyword": "",
+            }
+        elif nt_low == "lxgs":
+            detail_path = "/kjsStandproject/front/gsyj/KjsLxgsyjProject/queryGsProjectInfoByPage"
+            base_form = {
+                "noticeId": notice_id,
+                "modelType": "lxgs",
+                "searchType": 1,
+                "keyWord": "",
+            }
+        elif nt_low in ("tgb_lxgs", "qgb_lxgs"):
+            detail_path = "/kjsGbStandproject/gb/front/gsyj/KjsLxgsyjProject/queryGsProjectInfoByPage"
+            base_form = {
+                "noticeId": notice_id,
+                "modelType": ntype,
+                "searchType": 1,
+                "keyWord": "",
+            }
+        elif ntype in ("HB_FSGS", "QGB_FSGS", "TGB_FSGS", "QGB_ZQYJ", "HB_BZFB", "QGB_BZFB", "TGB_BZFB"):
+            detail_path = "/commGs/notice/project/findProjectByPage"
+            base_form = {"niId": notice_id}
+        elif nt_low == "bzlx":
+            info_resp = _post_form(
+                "/kjsStandproject/front/gsyj/KjsLxgsyjProject/queryNoticeInfo",
+                {"noticeId": notice_id, "noticeType": ntype},
+            )
+            info_data = (info_resp or {}).get("data") if isinstance(info_resp, dict) else None
+            ann_num = ""
+            if isinstance(info_data, dict):
+                ann_num = str(
+                    info_data.get("announcementnumber") or info_data.get("announcementNumber") or ""
+                ).strip()
+            if not ann_num:
+                # Without announcementNumber the API returns all 39k+ historical plans; skip safely
+                continue
+            detail_path = "/kjsStandproject/front/project/projectRevision/queryGsBaoPiInfoByPage"
+            base_form = {
+                "noticeId": notice_id,
+                "noticeid": notice_id,
+                "modelType": "bzlx",
+                "announcementNumber": ann_num,
+                "searchType": 1,
+                "keyword": "",
+            }
+        elif nt_low in ("tgb_bzlx", "qgb_bzlx"):
+            info_resp = _post_form(
+                "/kjsGbStandproject/gb/front/gsyj/KjsLxgsyjProject/queryNoticeInfo",
+                {"noticeId": notice_id, "noticeType": ntype},
+            )
+            info_data = (info_resp or {}).get("data") if isinstance(info_resp, dict) else None
+            ann_num = ""
+            if isinstance(info_data, dict):
+                ann_num = str(
+                    info_data.get("announcementnumber") or info_data.get("announcementNumber") or ""
+                ).strip()
+            if not ann_num:
+                continue
+            detail_path = "/kjsGbStandproject/gb/lxProjectInfo/queryPlanGsInfoByPage"
+            base_form = {
+                "noticeId": notice_id,
+                "noticeid": notice_id,
+                "modelType": ntype,
+                "announcementNumber": ann_num,
+                "searchType": 1,
+                "keyword": "",
+            }
+        elif nt_low in ("bzfb", "bzfs"):
+            detail_path = "/kjsStandproject/front/project/projectReview/queryGsReviewInfoByPage"
+            base_form = {
+                "noticeId": notice_id,
+                "modelType": "fsjlgb",
+                "searchType": 1,
+                "keyword": "",
+            }
+        elif nt_low in ("tgb_bzfb", "qgb_bzfb"):
+            detail_path = "/kjsGbStandproject/front/zxd/gsBatch/queryGgProjectInfoByPage"
+            base_form = {
+                "noticeid": notice_id,
+                "modelType": "fsjlgb",
+                "searchType": 1,
+                "keyword": "",
+            }
+        else:
+            continue
+
+        batch_records: list[dict[str, Any]] = []
+        for page_no in range(1, max_pages + 1):
+            page_form = {**base_form, "pageNo": page_no, "pageSize": page_size}
+            page_resp = _post_form(detail_path, page_form)
+            if not page_resp or page_resp.get("code") not in (0, "0", None):
+                break
+            recs, total_count = _miit_extract_records(page_resp)
+            if not recs:
+                break
+            batch_records.extend(recs)
+            if len(recs) < page_size:
+                break
+            if total_count is not None and len(batch_records) >= total_count:
+                break
+
+        for rec in batch_records:
+            title = clean_text(
+                rec.get("piStandardname")
+                or rec.get("piProjectname")
+                or rec.get("fsiName")
+                or rec.get("bpiBzm")
+                or rec.get("standardName")
+                or rec.get("projectName")
+            )
+            if not title:
+                continue
+
+            std_code = normalize_code(
+                rec.get("standardNum") or rec.get("bpiBzh") or rec.get("piBzh") or ""
+            )
+            raw_plan_or_sub = clean_text(
+                rec.get("bpiJhno") or rec.get("piProjectcode") or rec.get("projectCode") or ""
+            )
+            norm_plan_candidate = normalize_code(raw_plan_or_sub)
+            plan_code = (
+                norm_plan_candidate
+                if norm_plan_candidate and _MIIT_OFFICIAL_PLAN_CODE_RE.match(norm_plan_candidate)
+                else ""
+            )
+            submission_code = "" if plan_code else raw_plan_or_sub
+
+            item_key = (
+                std_code
+                or plan_code
+                or submission_code
+                or hashlib.sha1(title.encode("utf-8")).hexdigest()[:12]
+            )
+            item_url = _miit_build_item_url(
+                base_url,
+                view_path=desc["view_path"],
+                notice_type=ntype,
+                view_t=desc["view_t"],
+                notice_id=notice_id,
+                item_key=item_key,
+            )
+            if item_url in seen_urls:
+                continue
+            seen_urls.add(item_url)
+
+            tc_org = clean_text(
+                rec.get("piTechnicalfocus")
+                or rec.get("fsiUnitname")
+                or rec.get("piGkdw")
+                or rec.get("tcName")
+                or ""
+            )
+            org = tc_org or default_org
+            drafting_orgs = _miit_split_drafting_orgs(
+                rec.get("piDraftingunit") or rec.get("fsiCyunit") or rec.get("bpiQcdw")
+            )
+            industry = clean_text(
+                rec.get("industryName") or rec.get("piHyname") or rec.get("fsiHy") or ""
+            )
+            period = clean_text(rec.get("piPeriod") or "")
+
+            # Build factual summary WITHOUT copying arbitrary first-standard publicity batch titles
+            # (so unrelated items in a publicity batch never falsely match domain keywords)
+            summary_parts: list[str] = []
+            if mode == "publicity":
+                deadline_note = f"（截止 {end_date}）" if end_date else ""
+                summary_parts.append(f"工信部{desc['stage_label']}{deadline_note}")
+            elif batch_title:
+                summary_parts.append(f"工信部{desc['stage_label']}（{batch_title}）")
+            else:
+                summary_parts.append(f"工信部{desc['stage_label']}")
+            if industry:
+                summary_parts.append(f"行业：{industry}")
+            if tc_org:
+                summary_parts.append(f"归口：{tc_org}")
+            if period and period.isdigit() and int(period) <= 120:
+                summary_parts.append(f"周期：{period}个月")
+            if drafting_orgs:
+                summary_parts.append(f"起草单位：{len(drafting_orgs)}家")
+
+            tags = dedupe_str_list([desc["stage_label"], industry])
+            raw_meta = {
+                "notice_id": notice_id,
+                "notice_type": ntype,
+                "batch_title": batch_title,
+                "end_date": end_date,
+                "industry": industry,
+                "period": period,
+            }
+            if submission_code:
+                raw_meta["submission_code"] = submission_code
+
+            items.append(
+                RawItem(
+                    source_id=source.id,
+                    source_name=source.name,
+                    track=source.track,
+                    level=desc["level"] or default_level,
+                    title=title,
+                    url=item_url,
+                    summary="｜".join(summary_parts),
+                    published_at=pub_date,
+                    std_code=std_code,
+                    plan_code=plan_code,
+                    status=desc["status"],
+                    org=org,
+                    drafting_orgs=drafting_orgs,
+                    tags=tags,
+                    raw_payload=raw_meta,
+                    extra_text=tc_org,
+                )
+            )
+
+    if success_calls == 0 and errors:
+        return AdapterResult(
+            items=[],
+            http_status=last_http_status,
+            latency_ms=total_latency,
+            error="; ".join(errors[:3]),
+            fetched_count=0,
+        )
 
     return AdapterResult(
         items=items,

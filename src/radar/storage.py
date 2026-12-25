@@ -175,7 +175,7 @@ def resolve_db_path(cli_db: str | Path | None = None) -> Path:
 
 def _source_authority(adapter: str, track: str, has_code: bool) -> int:
     """Rank source authority so official standard registries outrank news/committee notices."""
-    if adapter == "samr_gb_api":
+    if adapter in ("samr_gb_api", "std_miit_api"):
         return 4 if track == "standard" else 3
     if track == "standard":
         return 3 if has_code else 2
@@ -584,13 +584,24 @@ class RadarStorage:
         ):
             merged_title = item.title
 
+        old_status = str(existing["status"] or "")
+        old_rank = stage_rank(old_status)
+        new_rank = stage_rank(item.status) if item.status else old_rank
+        stage_advances = bool(item.status) and new_rank > old_rank
+        stage_regresses = bool(item.status) and new_rank < old_rank
+
         merged_summary = existing["summary"]
-        if item.summary and (
-            not existing["summary"]
-            or incoming_more_auth
-            or len(item.summary) > len(existing["summary"]) + 20
-        ):
-            merged_summary = item.summary
+        if item.summary:
+            if not existing["summary"]:
+                merged_summary = item.summary
+            elif stage_advances and incoming_auth >= existing_auth:
+                merged_summary = item.summary
+            elif not stage_regresses and (
+                incoming_more_auth
+                or existing["primary_source_id"] == item.source_id
+                or len(item.summary) > len(existing["summary"]) + 20
+            ):
+                merged_summary = item.summary
 
         merged_org = existing["org"] or item.org
         if item.org and incoming_more_auth:
