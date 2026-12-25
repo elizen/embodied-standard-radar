@@ -411,6 +411,7 @@
         "headers": {
           "Referer": "https://miittc1.caict.ac.cn/news"
         },
+        "timeout": 30,
         "items_path": "page.list",
         "max_items": 25,
         "default_level": "标委会",
@@ -444,6 +445,7 @@
         "headers": {
           "Referer": "https://miittc1.caict.ac.cn/approvalList"
         },
+        "timeout": 30,
         "items_path": "page.list",
         "max_items": 20,
         "default_level": "行标",
@@ -490,8 +492,9 @@
         "link_include_regex": "/art/\\d{4}/art_[a-f0-9]+\\.html",
         "prefer_title_attr": true,
         "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
-        "expand_batch_regex": "等\\s*\\d+\\s*项.*(?:强制性国家标准|报批稿|征求意见稿)",
-        "max_batch_drills": 6,
+        "timeout": 30,
+        "expand_batch_regex": "等\\s*\\d+\\s*项.*强制性国家标准",
+        "max_batch_drills": 4,
         "default_level": "行标",
         "default_org": "工信部科技司 / MIIT TC8"
       },
@@ -921,6 +924,7 @@
         "headers": {
           "Referer": "https://miittc1.caict.ac.cn/standardList"
         },
+        "timeout": 30,
         "items_path": "page.list",
         "max_items": 40,
         "default_level": "行标",
@@ -1166,6 +1170,7 @@
         "link_include_regex": "/art/\\d{4}/art_[a-f0-9]+\\.html",
         "prefer_title_attr": true,
         "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "timeout": 30,
         "default_level": "部委",
         "default_org": "工业和信息化部科技司"
       },
@@ -1202,6 +1207,7 @@
         "link_include_regex": "/art/\\d{4}/art_[a-f0-9]+\\.html",
         "prefer_title_attr": true,
         "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "timeout": 30,
         "default_level": "部委",
         "default_org": "工业和信息化部装备工业一司"
       },

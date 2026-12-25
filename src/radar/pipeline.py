@@ -446,9 +446,9 @@ def run_update(
 
         def _fetch_with_host_limit(src: SourceConfig) -> AdapterResult:
             host = (urllib.parse.urlsplit(src.url).hostname or "").lower()
-            if "std.miit.gov.cn" in host:
+            if host in ("std.miit.gov.cn", "www.miit.gov.cn", "miittc1.caict.ac.cn"):
                 cap = 1
-            elif "samr.gov.cn" in host:
+            elif host.endswith((".samr.gov.cn", ".sac.gov.cn")):
                 cap = 2
             else:
                 cap = 3
