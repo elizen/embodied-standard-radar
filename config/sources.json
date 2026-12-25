@@ -11,6 +11,8 @@
       "足式机器人",
       "四足机器人",
       "仿生机器人",
+      "外骨骼机器人",
+      "可穿戴机器人",
       "具身大模型",
       "具身操作",
       "物理人工智能",
@@ -19,6 +21,7 @@
       "人形机器人与具身智能",
       "世界模型",
       "触觉传感",
+      "力触觉",
       "六维力",
       "行星滚柱丝杠",
       "人工智能安全治理",
@@ -125,6 +128,7 @@
       "高质量数据集",
       "大模型",
       "多模态",
+      "激光雷达",
       "仿真测试",
       "智能制造",
       "智能工厂",
@@ -486,11 +490,13 @@
         "link_include_regex": "/art/\\d{4}/art_[a-f0-9]+\\.html",
         "prefer_title_attr": true,
         "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "expand_batch_regex": "等\\s*\\d+\\s*项.*(?:强制性国家标准|报批稿|征求意见稿)",
+        "max_batch_drills": 6,
         "default_level": "行标",
         "default_org": "工信部科技司 / MIIT TC8"
       },
       "cadence": "daily",
-      "notes": "MIIT 科技司标准规范 JPAAS 真实列表接口，承载 MIIT TC8 标委会及人形机器人强制性国标/行标立项与报批公示"
+      "notes": "MIIT 科技司标准规范 JPAAS 真实列表接口，承载 MIIT TC8 标委会及人形机器人强制性国标/行标立项与报批公示，并对强标打包报批稿自动钻取正文附件展开"
     },
     {
       "id": "sac-tc28-news",
@@ -531,7 +537,7 @@
           "TC591"
         ],
         "page_size": 30,
-        "max_pages": 1,
+        "max_pages": 3,
         "default_level": "国标",
         "default_org": "全国机器人标委会（SAC/TC591）",
         "detail_url_template": "https://std.samr.gov.cn/gb/search/gbDetailed?id={id}",
@@ -556,6 +562,8 @@
         ],
         "base_url": "https://www.tc260.org.cn",
         "item_regex": "<div\\s+class=\"item\">\\s*<a\\s+href=\"(?P<url>/tc260/(?:tzgg|xwdt1)/\\d{6}/[a-f0-9]+\\.shtml)\"[^>]*title=['\"](?P<title>[^'\"]+)['\"][^>]*>.*?</a>\\s*<span\\s+class=\"date\">\\s*(?P<date>\\d{4}-\\d{2}-\\d{2})\\s*</span>",
+        "expand_batch_regex": "等\\s*\\d+\\s*项",
+        "max_batch_drills": 6,
         "default_level": "标委会",
         "default_org": "全国网络安全标准化技术委员会（SAC/TC260）"
       },
@@ -620,8 +628,32 @@
       "notes": "ITU 官方新闻与标准 RSS 源（ITU-T FG-EAI 上级机构），过滤聚焦 AI 标准与具身/机器人治理动态"
     },
     {
+      "id": "samr-gb-suggestion-publicity",
+      "name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+      "track": "standard",
+      "level": "国标",
+      "adapter": "samr_gb_api",
+      "url": "https://std.samr.gov.cn/gb/search/gbSuggestionPlanPage",
+      "homepage": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "mode": "suggestion_plan",
+        "state": 0,
+        "page_size": 100,
+        "max_pages": 6,
+        "default_level": "国标",
+        "default_org": "国家标准化管理委员会（SAC）",
+        "exclude_title_patterns": [
+          "^(?!.*(?:人形机器人|具身智能|灵巧手|仿生机器人|外骨骼|世界模型|力触觉|触觉|智能体身份)).*(?:商业秘密|政务|银行|金融|电力|区块链|煤炭|煤矿|钢铁|冶金|食品|农业|医药|医疗|纺织|化工|石油|大规模个性化定制)"
+        ]
+      },
+      "cadence": "6h",
+      "notes": "直连全国标准信息平台拟立项公示全量分页接口（state=0 公示中），彻底堵住国标委“等112/108项”打包拟立项公告正文无清单的漏抓盲区，第一时间发现强标/推标拟立项项目"
+    },
+    {
       "id": "samr-gb-plans",
-      "name": "全国标准信息平台 · 国家标准计划（人形/具身/灵巧手）",
+      "name": "全国标准信息平台 · 国家标准计划（人形/具身/灵巧手/世界模型/外骨骼/智能体）",
       "track": "standard",
       "level": "国标",
       "adapter": "samr_gb_api",
@@ -636,21 +668,30 @@
         "queries": [
           "人形机器人",
           "具身智能",
-          "灵巧手"
+          "灵巧手",
+          "世界模型",
+          "外骨骼",
+          "仿生机器人",
+          "足式机器人",
+          "可穿戴机器人",
+          "智能体"
         ],
         "page_size": 50,
         "max_pages": 2,
         "default_level": "国标",
         "default_org": "国家标准委",
         "detail_url_template": "https://std.samr.gov.cn/gb/search/gbDetailed?id={id}",
-        "download_url_prefix": "https://std.samr.gov.cn/dcpspTools/gbPlan/download?path="
+        "download_url_prefix": "https://std.samr.gov.cn/dcpspTools/gbPlan/download?path=",
+        "exclude_title_patterns": [
+          "^(?!.*(?:人形机器人|具身智能|灵巧手|仿生机器人|世界模型)).*(?:政务|电力|银行|金融|区块链|智能体域网|医保|教育|税务|司法|烟草|纺织|建材|煤矿|化工|石油|农业|厨电|烹饪|锄草|经营管理系统|工艺设计系统|医用机器人)"
+        ]
       },
       "cadence": "6h",
-      "notes": "权威国标计划全生命周期接口（BV_GB_PLAN），直接返回起草单位、审批阶段、征求意见稿与编制说明 PDF 下载路径"
+      "notes": "权威国标计划全生命周期接口（BV_GB_PLAN），覆盖人形/具身/灵巧手/世界模型/外骨骼/可穿戴机器人及基础安全类智能体国标计划（过滤政务/经营/体域网噪声）"
     },
     {
       "id": "samr-gb-standards",
-      "name": "全国标准信息平台 · 现行/即将实施国标（人形/具身）",
+      "name": "全国标准信息平台 · 现行/即将实施国标（人形/具身/世界模型/外骨骼/智能体）",
       "track": "standard",
       "level": "国标",
       "adapter": "samr_gb_api",
@@ -665,20 +706,29 @@
         "queries": [
           "人形机器人",
           "具身智能",
-          "灵巧手"
+          "灵巧手",
+          "世界模型",
+          "外骨骼",
+          "仿生机器人",
+          "足式机器人",
+          "可穿戴机器人",
+          "智能体"
         ],
         "page_size": 50,
         "max_pages": 2,
         "default_level": "国标",
         "default_org": "国家标准委",
-        "detail_url_template": "https://std.samr.gov.cn/gb/search/gbDetailed?id={id}"
+        "detail_url_template": "https://std.samr.gov.cn/gb/search/gbDetailed?id={id}",
+        "exclude_title_patterns": [
+          "^(?!.*(?:人形机器人|具身智能|灵巧手|仿生机器人|世界模型)).*(?:政务|电力|银行|金融|区块链|智能体域网|医保|教育|税务|司法|烟草|纺织|建材|煤矿|化工|石油|农业|厨电|烹饪|锄草|医用机器人)"
+        ]
       },
       "cadence": "6h",
-      "notes": "覆盖已发布现行及即将实施国家标准（GB/T 48316/48317 系列、GB/Z 312/313/320 等）"
+      "notes": "覆盖已发布现行及即将实施国家标准（GB/T 48316/48317 系列、GB/Z 312/313/320、GB/Z 185/242/318 智能体基础系列等）"
     },
     {
       "id": "samr-gbz-registry",
-      "name": "全国标准信息平台 · 国家标准化指导性技术文件登记（具身/人形）",
+      "name": "全国标准信息平台 · 国家标准化指导性技术文件登记（具身/人形/世界模型/外骨骼/智能体）",
       "track": "standard",
       "level": "国标",
       "adapter": "samr_gb_api",
@@ -692,21 +742,29 @@
         "query_field": "std_p8",
         "queries": [
           "具身智能",
-          "人形机器人"
+          "人形机器人",
+          "灵巧手",
+          "世界模型",
+          "外骨骼",
+          "仿生机器人",
+          "智能体"
         ],
         "page_size": 50,
         "max_pages": 2,
         "default_level": "国标",
         "default_org": "国家标准委",
         "detail_url_template": "https://std.samr.gov.cn/gb/search/gbDetailed?id={id}",
-        "download_url_prefix": "https://std.samr.gov.cn/dcpspTools/gbPlan/download?path="
+        "download_url_prefix": "https://std.samr.gov.cn/dcpspTools/gbPlan/download?path=",
+        "exclude_title_patterns": [
+          "^(?!.*(?:人形机器人|具身智能|灵巧手|仿生机器人|世界模型)).*(?:政务|电力|银行|金融|区块链|智能体域网|医保|教育|税务|司法|烟草|纺织|建材|煤矿|化工|石油|油气|石化|钢铁|新闻行业|农业|厨电|烹饪|锄草|通信网络|电信|航运|港口|交通|物流管理|文旅|气象|水利|智能家居)"
+        ]
       },
       "cadence": "6h",
-      "notes": "实测发现 tid=5 为国家标准化指导性技术文件（GB/Z）登记项目通道，包含 38 项最新具身智能与人形机器人登记项目"
+      "notes": "覆盖国家标准化指导性技术文件（GB/Z）登记项目通道，涵盖具身智能、人形机器人、世界模型评测、外骨骼工效学及核心基础/互联/GUI 智能体登记项目"
     },
     {
       "id": "samr-hb-standards",
-      "name": "全国标准信息平台 · 行业标准（具身/人形）",
+      "name": "全国标准信息平台 · 行业标准（具身/人形/灵巧手/外骨骼/智能体）",
       "track": "standard",
       "level": "行标",
       "adapter": "samr_gb_api",
@@ -721,20 +779,27 @@
         "queries": [
           "具身智能",
           "人形机器人",
-          "灵巧手"
+          "灵巧手",
+          "世界模型",
+          "外骨骼",
+          "仿生机器人",
+          "智能体"
         ],
         "page_size": 50,
         "max_pages": 1,
         "default_level": "行标",
         "default_org": "工业和信息化部",
-        "detail_url_template": "https://std.samr.gov.cn/hb/search/stdHBDetailed?id={id}"
+        "detail_url_template": "https://std.samr.gov.cn/hb/search/stdHBDetailed?id={id}",
+        "exclude_title_patterns": [
+          "^(?!.*(?:人形机器人|具身智能|灵巧手|仿生机器人|世界模型)).*(?:政务|电力|银行|金融|区块链|医用下肢|医保|教育|农业|烹饪|客服)"
+        ]
       },
       "cadence": "6h",
-      "notes": "覆盖工信部通信/电子等行业标准（YD/T 6770、YD/T 6771、SJ/T 12118 等），详情页 URL 区分大小写 stdHBDetailed"
+      "notes": "覆盖工信部/民政/机械等行业标准（YD/T 6770/6771、SJ/T 12118/12121、JB/T 15682 外骨骼、YD/T 7360~7363 智能体基础系列等）"
     },
     {
       "id": "std-miit-publicity",
-      "name": "工信部标准信息平台 · 项目公示（报批/立项逐条展开）",
+      "name": "工信部标准信息平台 · 项目公示（行标+国标报批/立项逐条展开）",
       "track": "standard",
       "level": "行标",
       "adapter": "std_miit_api",
@@ -745,6 +810,13 @@
       "params": {
         "mode": "publicity",
         "notice_type": "xmgs",
+        "gb_notice_types": [
+          "qgb_bpgs",
+          "tgb_bpgs",
+          "qgb_lxgs",
+          "tgb_lxgs"
+        ],
+        "gb_max_batches": 8,
         "max_batches": 20,
         "page_size": 500,
         "max_pages": 4,
@@ -753,7 +825,7 @@
         "default_org": "工业和信息化部"
       },
       "cadence": "6h",
-      "notes": "展开工信部打包公示（报批公示 bpgs、立项公示 lxgs、国标立项/报批 tgb/qgb）至单条标准粒度，仅保留核心相关（含人形机器人与具身智能标委会 HEIS 归口全部行标及仿生/具身/灵巧手/世界模型项目），避免被打包标题首项掩盖且零行业噪声"
+      "notes": "展开工信部行标打包公示（/kjsStandproject/ xmgs）与工信部归口国标打包公示（/kjsGbStandproject/ qgb/tgb 报批与立项）至单条标准粒度，仅保留核心相关，避免被打包标题首项掩盖且零行业噪声"
     },
     {
       "id": "std-miit-plans",
@@ -817,7 +889,10 @@
         "query_field": "std_p8",
         "queries": [
           "人形机器人",
-          "具身智能"
+          "具身智能",
+          "灵巧手",
+          "外骨骼",
+          "仿生机器人"
         ],
         "page_size": 50,
         "max_pages": 1,
@@ -893,11 +968,13 @@
         "json_html_path": "data.html",
         "base_url": "https://www.sac.gov.cn",
         "item_regex": "<div\\s+class=\"ll\">\\s*<a\\s+href=\"(?P<url>/xw/zqyj/art/\\d{4}/art_[a-f0-9]+\\.html)\"[^>]*title=\"(?P<title>[^\"]+)\"[^>]*>.*?</a>\\s*</div>\\s*<div\\s+class=\"lr\">\\s*(?P<date>\\d{4}-\\d{2}-\\d{2})\\s*</div>",
+        "expand_batch_regex": "等\\s*\\d+\\s*项.*(?:报批稿|征求意见稿)",
+        "max_batch_drills": 8,
         "default_level": "国标",
         "default_org": "国家标准化管理委员会（SAC）"
       },
       "cadence": "6h",
-      "notes": "国家标准委官方征求意见栏目（JPAAS 接口），第一时间捕捉强制性国标拟立项与报批稿意见征求（如《人形机器人 信息安全要求》）"
+      "notes": "国家标准委官方征求意见栏目（JPAAS 接口），第一时间捕捉强制性国标拟立项与报批稿意见征求，并对打包报批稿公告自动钻取正文附件列表展开单条标准"
     },
     {
       "id": "sac-tc28-consult",
@@ -914,6 +991,8 @@
         "link_include_regex": "/tc28/yjzj/\\d{6}/[a-f0-9]+\\.shtml",
         "prefer_title_attr": true,
         "date_regex": "(\\d{4}-\\d{2}-\\d{2})",
+        "expand_batch_regex": "等\\s*\\d+\\s*项",
+        "max_batch_drills": 6,
         "default_level": "国标",
         "default_org": "全国信息技术标准化技术委员会（SAC/TC28）"
       },

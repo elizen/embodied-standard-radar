@@ -277,6 +277,14 @@ jobs:
               fh.write("\n".join(lines) + "\n")
           PY
 
+      - name: Run self-evolution audit
+        if: always() && steps.checkpoint.outputs.db_exists == 'true'
+        run: |
+          {
+            echo ""
+            python3 tracker.py audit --db .state/standards.db
+          } >> "$GITHUB_STEP_SUMMARY" || true
+
       - name: Manage source health alert issue
         if: always()
         uses: actions/github-script@v7

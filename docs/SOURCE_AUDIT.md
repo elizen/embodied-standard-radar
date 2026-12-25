@@ -8,7 +8,12 @@
 
 ## 一、v2.0 审计汇总
 
-- **当前启用信源 (`enabled: true`)**：**67 个**（v1 留存 36 个 + v2.0 新增 28 个 + v2.1 新增 `std.miit.gov.cn` 逐条展开源 3 个；详见下方 v2.1 增量说明）
+- **当前启用信源 (`enabled: true`)**：**68 个**（v1 留存 36 个 + v2.0 新增 28 个 + v2.1 新增 `std.miit.gov.cn` 逐条展开源 3 个 + v2.2 新增 `samr-gb-suggestion-publicity` 国标拟立项公示源 1 个）
+  - **2026-12-25 v2.2 增量（全组织打包公告与国标检索覆盲治理，+1 个 `standard` 启用源 & 4 项架构增强）**：
+    - 新增 `samr-gb-suggestion-publicity`（`std.samr.gov.cn/gb/search/gbSuggestionPlanPage?state=0`）：全量展开公示中国标拟立项项目（约 371 项），彻底堵住 `sac-zqyj`“等 112/108 项”打包拟立项公告漏抓盲区（首轮直接捕获强标《人工智能 智能体身份标识码》、《世界模型》第 1～3 部分、力触觉交互系统等 8 项）。
+    - `std-miit-publicity` 扩展 `/kjsGbStandproject/`（`qgb_bpgs / tgb_bpgs / qgb_lxgs / tgb_lxgs`），实现工信部行标 + 归口国标公示全覆盖。
+    - 扩充 `samr-gb-plans / standards / gbz / hb / db` 检索词至覆盖 `世界模型 / 外骨骼 / 仿生机器人 / 足式机器人 / 可穿戴机器人 / 智能体`（附负向前瞻过滤非关注垂直行业噪声），并将 `sac-tc591-plans` 翻页扩至 3 页。
+    - 为 `sac-zqyj`、`miit-kjs-bzgf`、`sac-tc28-consult`、`tc260-news` 启用 `html_list` 打包公告正文附件钻取（`expand_batch_regex`），并上线 `python3 tracker.py audit` 自进化审计命令（接入每日 CI Job Summary）。
   - **2026-12-25 v2.1 增量（`std_miit_api` 适配器，+3 个 `standard` 启用源）**：
     - `std-miit-publicity`（工信部项目公示：`bpgs` 报批公示 / `lxgs` 立项公示 / `tgb` & `qgb` 国标立项报批）：展开打包公示至单条标准粒度，彻底消除“公告标题仅列首项标准、正文无清单”的漏抓盲区（首轮 804 抓 / 14 核心留存，直接捕获 2026-12-22 批 6 项人形机器人与具身智能标委会行标报批稿 + 7 项仿生机器人用连接器 + 1 项具身智能网络评测）。
     - `std-miit-plans`（工信部行业标准制修订计划下达：`bzlx` 最新 6 批）：按批次 `announcementNumber` 逐条展开，首轮 2,807 抓 / 26 核心留存（覆盖 2026 年第 1～5 批 20 项人形机器人/具身智能/世界模型新立项，并与报批公示按计划号自动归并生命周期）。

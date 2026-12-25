@@ -13,6 +13,7 @@ import urllib.parse
 from pathlib import Path
 from typing import Any, Sequence
 
+from .auditor import format_audit_markdown, run_self_audit
 from .digest import DEFAULT_LIBRARY_DIR, build_digest, list_digests
 from .exporter import export_all, export_public_site
 from .feedback import DEFAULT_FEEDBACK_PATH, FeedbackEngine
@@ -791,6 +792,26 @@ def _cmd_digest(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_audit(args: argparse.Namespace) -> int:
+    report = run_self_audit(
+        config_path=args.config,
+        db_path=args.db,
+        feedback_path=args.feedback_path,
+    )
+    if args.json:
+        text = json.dumps(report.to_dict(), ensure_ascii=False, indent=2)
+    else:
+        text = format_audit_markdown(report)
+    if args.output:
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(text + "\n", encoding="utf-8")
+    print(text)
+    if args.strict and report.count_by_severity("high") > 0:
+        return 1
+    return 0
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
     server = create_server(
         host=args.host,
@@ -936,6 +957,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_dig_list.add_argument("--library-dir", default=argparse.SUPPRESS, help="研报库根目录（默认 library/）")
     p_dig_list.set_defaults(func=_cmd_digest)
     p_dig.set_defaults(func=_cmd_digest)
+
+    # audit
+    p_aud = sub.add_parser("audit", help="执行自进化健康审计（信源衰减、打包公告盲区、归并质量与反馈漂移）")
+    p_aud.add_argument("--config", default=str(DEFAULT_CONFIG_PATH), help="信源配置文件路径")
+    p_aud.add_argument("--db", default=None, help="SQLite 数据库路径")
+    p_aud.add_argument("--feedback-path", default=None, help="反馈文件路径（默认 config/feedback.json）")
+    p_aud.add_argument("--json", action="store_true", help="以 JSON 格式输出审计结果")
+    p_aud.add_argument("--output", default=None, help="将审计报告写入指定文件路径")
+    p_aud.add_argument("--strict", action="store_true", help="严格模式：存在 HIGH 级别告警时返回非零退出码")
+    p_aud.set_defaults(func=_cmd_audit)
 
     # serve
     p_srv = sub.add_parser("serve", help="启动本地 Web 服务与 /api/health, /api/refresh, /api/feedback 接口")

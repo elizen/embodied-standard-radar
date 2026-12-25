@@ -764,6 +764,133 @@ def fetch_samr_gb_api(
     default_level = str(params.get("default_level") or source.level or "国标")
     default_org = str(params.get("default_org") or source.name)
 
+    # Mode: GB proposed-project publicity (std.samr.gov.cn/gb/search/gbSuggestionPlanPage)
+    if mode == "suggestion_plan":
+        state = str(params.get("state", "0"))
+        search_text = str(params.get("search_text") or "")
+        headers.setdefault("Referer", f"https://std.samr.gov.cn/gb/gbSuggestionPlan?state={state}")
+        headers.setdefault("Accept", "application/json, text/javascript, */*; q=0.01")
+        page_size = int(params.get("page_size", 100))
+        max_pages = int(params.get("max_pages", 6))
+
+        total_latency = 0
+        last_http_status: int | None = None
+        items = []
+        seen_urls: set[str] = set()
+        errors: list[str] = []
+        success_calls = 0
+
+        for page_num in range(1, max_pages + 1):
+            qp = {
+                "searchText": search_text,
+                "state": state,
+                "pageNumber": page_num,
+                "pageSize": page_size,
+            }
+            try:
+                resp = fetcher(source.url, method="GET", params=qp, headers=headers, timeout=timeout)
+            except HttpFetchError as exc:
+                total_latency += exc.latency_ms
+                if exc.http_status is not None:
+                    last_http_status = exc.http_status
+                errors.append(str(exc))
+                break
+
+            total_latency += resp.latency_ms
+            last_http_status = resp.status_code
+            success_calls += 1
+
+            try:
+                payload = json.loads(resp.text)
+            except json.JSONDecodeError as exc:
+                errors.append(f"Invalid JSON response: {exc}")
+                break
+
+            rows = _find_json_records(payload, params.get("items_path"))
+            if not rows:
+                break
+
+            for row in rows:
+                title = clean_text(row.get("C_C_NAME") or row.get("TITLE") or row.get("title"))
+                if not title:
+                    continue
+                rec_id = str(
+                    row.get("id") or row.get("DETAIL_ID") or row.get("PLAN_CODE") or ""
+                ).strip()
+                if not rec_id:
+                    rec_id = hashlib.sha1(title.encode("utf-8")).hexdigest()[:12]
+                item_url = (
+                    f"https://std.samr.gov.cn/gb/gbSuggestionPlan?"
+                    f"{urllib.parse.urlencode({'state': state, 'id': rec_id})}"
+                )
+                if item_url in seen_urls:
+                    continue
+                seen_urls.add(item_url)
+
+                raw_code = clean_text(row.get("PLAN_CODE") or row.get("PROJECT_ID") or "")
+                norm_code = normalize_code(raw_code)
+                plan_code = (
+                    norm_code
+                    if norm_code and _MIIT_OFFICIAL_PLAN_CODE_RE.match(norm_code)
+                    else ""
+                )
+                proposal_code = "" if plan_code else raw_code
+                nature = clean_text(row.get("STD_NATURE") or "")
+                end_date = parse_date(row.get("END_DATE"))
+                summary_bits = ["国标委拟立项公示"]
+                if nature:
+                    summary_bits.append(f"{nature}国标")
+                if end_date:
+                    summary_bits.append(f"截止 {end_date}")
+                if raw_code:
+                    summary_bits.append(f"申报号：{raw_code}")
+                tags = dedupe_str_list(
+                    ["拟立项公示", f"{nature}国标" if nature else ""]
+                )
+                raw_meta = dict(row)
+                if proposal_code:
+                    raw_meta["proposal_code"] = proposal_code
+
+                items.append(
+                    RawItem(
+                        source_id=source.id,
+                        source_name=source.name,
+                        track=source.track,
+                        level=default_level,
+                        title=title,
+                        url=item_url,
+                        summary="｜".join(summary_bits),
+                        published_at=parse_date(row.get("PUBLICITY_START_DATE") or row.get("PUBLISH_DATE")),
+                        plan_code=plan_code,
+                        status="拟立项",
+                        org=default_org,
+                        tags=tags,
+                        raw_payload=raw_meta,
+                    )
+                )
+
+            total_count = payload.get("total") if isinstance(payload, dict) else None
+            if len(rows) < page_size:
+                break
+            if isinstance(total_count, int) and page_num * page_size >= total_count:
+                break
+
+        if success_calls == 0 and errors:
+            return AdapterResult(
+                items=[],
+                http_status=last_http_status,
+                latency_ms=total_latency,
+                error="; ".join(errors[:3]),
+                fetched_count=0,
+            )
+        return AdapterResult(
+            items=items,
+            http_status=last_http_status,
+            latency_ms=total_latency,
+            error=None,
+            fetched_count=len(items),
+        )
+
     # Mode: ISO standards HTML cards mirror on std.samr.gov.cn/search/isoPage
     if mode == "iso_search":
         headers.setdefault("Referer", source.homepage or "https://std.samr.gov.cn/search/iso")
@@ -1333,11 +1460,47 @@ def fetch_std_miit_api(
         )
 
     batches, _ = _miit_extract_records(list_payload)
+    seen_batches: set[tuple[str, str]] = {
+        (str(b.get("noticeId") or "").strip(), str(b.get("noticeType") or "").strip())
+        for b in batches
+    }
+
+    # Optional: Also fetch MIIT-managed national standard publicity batches (/kjsGbStandproject/)
+    gb_notice_types = params.get("gb_notice_types") or []
+    gb_max_batches = int(params.get("gb_max_batches", 8))
+    if isinstance(gb_notice_types, list) and gb_notice_types:
+        gb_list_path = str(
+            params.get("gb_notice_list_path")
+            or "/kjsGbStandproject/gb/front/project/notice/queryNoticeByPage"
+        )
+        for gnt in gb_notice_types:
+            gnt_str = str(gnt or "").strip()
+            if not gnt_str:
+                continue
+            if batch_delay > 0:
+                time.sleep(batch_delay)
+            gb_payload = _post_json(
+                gb_list_path,
+                {"noticeType": gnt_str, "pageNo": 1, "pageSize": gb_max_batches},
+            )
+            if not gb_payload or gb_payload.get("code") not in (0, "0", None):
+                continue
+            gb_recs, _ = _miit_extract_records(gb_payload)
+            for gb_rec in gb_recs[:gb_max_batches]:
+                gid = str(gb_rec.get("noticeId") or "").strip()
+                gt = str(gb_rec.get("noticeType") or gnt_str).strip()
+                if gid and (gid, gt) not in seen_batches:
+                    seen_batches.add((gid, gt))
+                    if not gb_rec.get("noticeType"):
+                        gb_rec = {**gb_rec, "noticeType": gt}
+                    batches.append(gb_rec)
+
     items: list[RawItem] = []
     seen_urls: set[str] = set()
 
     # Step 2: Expand each batch into individual standard records
-    for b_idx, batch in enumerate(batches[:max_batches]):
+    total_batch_cap = max_batches + (gb_max_batches * len(gb_notice_types) if isinstance(gb_notice_types, list) else 0)
+    for b_idx, batch in enumerate(batches[:total_batch_cap]):
         notice_id = str(batch.get("noticeId") or "").strip()
         ntype = str(batch.get("noticeType") or "").strip()
         batch_title = clean_text(batch.get("title") or batch.get("titleJ") or "")
@@ -2345,6 +2508,49 @@ def _compile_patterns(value: Any) -> list[re.Pattern[str]]:
     return compiled
 
 
+_BATCH_ATTACH_LINK_RE = re.compile(
+    r"""<a[^>]+href=["']([^"']+\.(?:pdf|docx?|xlsx?|zip)(?:\?[^"']*)?)["'][^>]*>(.*?)</a>""",
+    re.IGNORECASE | re.DOTALL,
+)
+_BATCH_NUMBERED_PREFIX_RE = re.compile(r"^\s*(?:\d{1,3}[\.、．)\）]\s*|附件\s*\d+\s*[:：.、]?\s*)")
+_BATCH_SUFFIX_STRIP_RE = re.compile(
+    r"(?:\.(?:pdf|docx?|xlsx?|zip)|[（(]\s*(?:报批稿|征求意见稿|草案|送审稿|编制说明|附件)\s*[）)])+\s*$",
+    re.IGNORECASE,
+)
+_BATCH_SKIP_ATTACHMENT_RE = re.compile(
+    r"(?:意见反馈表|反馈意见表|征求意见表|意见汇总表|汇总表|一览表|编制说明|起草说明|联系表|申报书)",
+    re.IGNORECASE,
+)
+
+
+def _extract_batch_detail_standards(
+    detail_html: str,
+    detail_url: str,
+) -> list[tuple[str, str]]:
+    """Extract (clean_standard_title, attachment_url) pairs from packaged notice detail HTML."""
+    cleaned_html = _HTML_COMMENT_RE.sub("", detail_html)
+    results: list[tuple[str, str]] = []
+    seen_titles: set[str] = set()
+
+    for m in _BATCH_ATTACH_LINK_RE.finditer(cleaned_html):
+        raw_href = html.unescape(m.group(1).strip())
+        raw_label = clean_text(m.group(2))
+        if not raw_label or _BATCH_SKIP_ATTACHMENT_RE.search(raw_label):
+            continue
+        title = _BATCH_NUMBERED_PREFIX_RE.sub("", raw_label)
+        title = _BATCH_SUFFIX_STRIP_RE.sub("", title)
+        title = clean_text(title).strip("《》")
+        if len(title) < 4 or title in seen_titles:
+            continue
+        if _BATCH_SKIP_ATTACHMENT_RE.search(title):
+            continue
+        abs_att = safe_url(urllib.parse.urljoin(detail_url, raw_href))
+        seen_titles.add(title)
+        results.append((title, abs_att))
+
+    return results
+
+
 @register_adapter("html_list")
 def fetch_html_list(
     source: SourceConfig,
@@ -2556,6 +2762,76 @@ def fetch_html_list(
             error="; ".join(errors[:3]),
             fetched_count=0,
         )
+
+    # Optional packaged-notice drill-down: expand "等N项" HTML notices into per-standard items
+    expand_batch_re_str = params.get("expand_batch_regex")
+    if expand_batch_re_str and items:
+        try:
+            expand_batch_re = re.compile(str(expand_batch_re_str), re.IGNORECASE)
+        except re.error:
+            expand_batch_re = None
+        if expand_batch_re is not None:
+            max_drills = int(params.get("max_batch_drills", 8))
+            drill_timeout = int(params.get("batch_drill_timeout", min(timeout, 15)))
+            drilled = 0
+            expanded_children: list[RawItem] = []
+            for parent in list(items):
+                if drilled >= max_drills:
+                    break
+                if not expand_batch_re.search(parent.title):
+                    continue
+                drilled += 1
+                try:
+                    d_resp = fetcher(
+                        parent.url,
+                        method="GET",
+                        headers=headers,
+                        timeout=drill_timeout,
+                        encoding=params.get("encoding"),
+                    )
+                    total_latency += d_resp.latency_ms
+                except HttpFetchError:
+                    continue
+                extracted = _extract_batch_detail_standards(d_resp.text, d_resp.url or parent.url)
+                if not extracted:
+                    continue
+                # Infer stage from parent notice title without copying unrelated 1st-standard name
+                inferred_status = parent.status
+                if not inferred_status:
+                    if "报批" in parent.title:
+                        inferred_status = "正在审批"
+                    elif "拟立项" in parent.title or "立项" in parent.title:
+                        inferred_status = "拟立项"
+                    elif "征求意见" in parent.title:
+                        inferred_status = "征求意见"
+                for idx, (std_title, att_url) in enumerate(extracted, 1):
+                    child_url = safe_url(f"{parent.url}#item-{idx}")
+                    if not child_url or child_url in seen_urls:
+                        continue
+                    seen_urls.add(child_url)
+                    attachments = [{"title": f"{std_title}（附件）", "url": att_url}] if att_url else []
+                    expanded_children.append(
+                        RawItem(
+                            source_id=source.id,
+                            source_name=source.name,
+                            track=source.track,
+                            level=parent.level or default_level,
+                            title=std_title,
+                            url=child_url,
+                            summary=f"摘自官方打包公示附件（本批共 {len(extracted)} 项）",
+                            published_at=parent.published_at,
+                            status=inferred_status,
+                            org=parent.org or default_org,
+                            attachments=attachments,
+                            tags=dedupe_str_list([inferred_status, "打包公示展开"]),
+                            raw_payload={
+                                "expanded_from": parent.url,
+                                "batch_title": parent.title,
+                                "batch_size": len(extracted),
+                            },
+                        )
+                    )
+            items.extend(expanded_children)
 
     return AdapterResult(
         items=items,

@@ -833,6 +833,173 @@ class TestAdapters(unittest.TestCase):
         self.assertEqual(rel_res.items[0].std_code, "SJ/T 12357-2026")
         self.assertEqual(rel_res.items[0].status, "已发布")
 
+    def test_samr_suggestion_plan_and_miit_gb_and_html_batch_drill(self) -> None:
+        from radar.auditor import format_audit_markdown, run_self_audit
+        from radar.pipeline import FilteringRules, classify_item
+        import tempfile
+
+        # 1. SAMR gbSuggestionPlanPage mode
+        def samr_sug_fetcher(url, *, method="GET", params=None, headers=None, body=None, timeout=20, encoding=None):
+            payload = {
+                "total": 2,
+                "rows": [
+                    {
+                        "id": "61A1ACD5953D44D8E06397BE0A0A32AB",
+                        "C_C_NAME": "人工智能 智能体身份标识码",
+                        "PLAN_CODE": "2026004466",
+                        "STD_NATURE": "强制性",
+                        "END_DATE": "2027-01-01",
+                    },
+                    {
+                        "id": "61A23ACC2EB18AF0E06397BE0A0ADC21",
+                        "C_C_NAME": "工业智能模型与系统 世界模型 第1部分：总体框架",
+                        "PLAN_CODE": "2026006740",
+                        "STD_NATURE": "推荐性",
+                        "END_DATE": "2027-01-01",
+                    },
+                ],
+            }
+            return _mock_resp(url, json.dumps(payload, ensure_ascii=False))
+
+        sug_src = SourceConfig(
+            id="samr-gb-suggestion-publicity",
+            name="国标委拟立项公示",
+            track="standard",
+            adapter="samr_gb_api",
+            url="https://std.samr.gov.cn/gb/search/gbSuggestionPlanPage",
+            level="国标",
+            params={"mode": "suggestion_plan", "state": 0},
+        )
+        sug_res = fetch_source(sug_src, fetcher=samr_sug_fetcher)
+        self.assertIsNone(sug_res.error)
+        self.assertEqual(len(sug_res.items), 2)
+        self.assertEqual(sug_res.items[0].plan_code, "")
+        self.assertEqual(sug_res.items[0].raw_payload.get("proposal_code"), "2026004466")
+        self.assertIn("强制性国标", sug_res.items[0].summary)
+        self.assertIn("2027-01-01", sug_res.items[0].summary)
+        self.assertEqual(sug_res.items[0].status, "拟立项")
+
+        # 2. MIIT GB publicity (gb_notice_types -> /kjsGbStandproject/)
+        def miit_gb_fetcher(url, *, method="GET", params=None, headers=None, body=None, timeout=20, encoding=None):
+            body_text = (body or b"").decode("utf-8")
+            if "/kjsStandproject/front/project/notice/queryNoticeByPage" in url:
+                return _mock_resp(url, json.dumps({"code": 0, "data": {"records": [], "total": 0}}))
+            if "/kjsGbStandproject/gb/front/project/notice/queryNoticeByPage" in url:
+                req = json.loads(body_text)
+                if req.get("noticeType") == "tgb_bpgs":
+                    return _mock_resp(
+                        url,
+                        json.dumps(
+                            {
+                                "code": 0,
+                                "data": {
+                                    "total": 1,
+                                    "records": [
+                                        {
+                                            "noticeId": "gb-batch-1",
+                                            "noticeType": "tgb_bpgs",
+                                            "title": "关于公开征求《某某》等2项推荐性国标报批意见的公示",
+                                            "displayTime": "2026-12-20 00:00:00",
+                                            "endTime": "2027-01-20 00:00:00",
+                                        }
+                                    ],
+                                },
+                            },
+                            ensure_ascii=False,
+                        ),
+                    )
+                return _mock_resp(url, json.dumps({"code": 0, "data": {"records": [], "total": 0}}))
+            if "/kjsGbStandproject/front/zxd/gsBatch/queryGsProjectInfoByPage" in url:
+                return _mock_resp(
+                    url,
+                    json.dumps(
+                        {
+                            "code": 0,
+                            "data": {
+                                "total": 1,
+                                "records": [
+                                    {
+                                        "bpiJhno": "20261234-T-339",
+                                        "piStandardname": "人形机器人 核心控制器接口规范",
+                                        "piTechnicalfocus": "人形机器人与具身智能标准化技术委员会",
+                                        "piDraftingunit": "中国电子技术标准化研究院",
+                                    }
+                                ],
+                            },
+                        },
+                        ensure_ascii=False,
+                    ),
+                )
+            raise AssertionError(f"Unexpected URL: {url}")
+
+        miit_src = SourceConfig(
+            id="std-miit-publicity",
+            name="工信部标准信息平台",
+            track="standard",
+            adapter="std_miit_api",
+            url="https://std.miit.gov.cn/kjsStandproject/front/project/notice/queryNoticeByPage",
+            level="行标",
+            params={"mode": "publicity", "gb_notice_types": ["qgb_bpgs", "tgb_bpgs"], "batch_delay": 0},
+        )
+        miit_res = fetch_source(miit_src, fetcher=miit_gb_fetcher)
+        self.assertIsNone(miit_res.error)
+        self.assertEqual(len(miit_res.items), 1)
+        self.assertEqual(miit_res.items[0].level, "国标")
+        self.assertEqual(miit_res.items[0].plan_code, "20261234-T-339")
+        self.assertEqual(miit_res.items[0].status, "正在审批")
+
+        # 3. html_list packaged-notice drill-down (expand_batch_regex)
+        list_html = """
+        <div class="ll"><a href="/xw/zqyj/art/2026/art_abc123.html" title="关于征求《淀粉糖分类通则》等2项推荐性国家标准（报批稿）意见的通知">关于征求《淀粉糖分类通则》等2项推荐性国家标准（报批稿）意见的通知</a></div><div class="lr">2026-12-20</div>
+        """
+        detail_html = """
+        <html><body>
+        <a href="/attach/1.pdf">1.淀粉糖分类通则（报批稿）.pdf</a>
+        <a href="/attach/2.pdf">2.人形机器人 关节模组安全规范（报批稿）.pdf</a>
+        <a href="/attach/form.docx">3.意见反馈表.docx</a>
+        </body></html>
+        """
+
+        def html_drill_fetcher(url, *, method="GET", params=None, headers=None, body=None, timeout=20, encoding=None):
+            if "art_abc123.html" in url:
+                return _mock_resp(url, detail_html)
+            return _mock_resp(url, list_html)
+
+        sac_src = SourceConfig(
+            id="sac-zqyj",
+            name="国家标准委征求意见",
+            track="standard",
+            adapter="html_list",
+            url="https://www.sac.gov.cn/xw/zqyj/index.html",
+            level="国标",
+            require_domain_match=True,
+            params={
+                "base_url": "https://www.sac.gov.cn",
+                "item_regex": r'<div\s+class="ll">\s*<a\s+href="(?P<url>/xw/zqyj/art/\d{4}/art_[a-f0-9]+\.html)"[^>]*title="(?P<title>[^"]+)"[^>]*>.*?</a>\s*</div>\s*<div\s+class="lr">\s*(?P<date>\d{4}-\d{2}-\d{2})\s*</div>',
+                "expand_batch_regex": r"等\s*\d+\s*项.*报批稿",
+                "max_batch_drills": 5,
+            },
+        )
+        drill_res = fetch_source(sac_src, fetcher=html_drill_fetcher)
+        self.assertIsNone(drill_res.error)
+        # 1 parent + 2 standard children (意见反馈表 skipped)
+        self.assertEqual(len(drill_res.items), 3)
+        rules = FilteringRules.from_dict({"core_keywords": ["人形机器人"], "related_keywords": []})
+        kept = [classify_item(it, sac_src, rules) for it in drill_res.items]
+        kept_items = [k for k in kept if k is not None]
+        self.assertEqual(len(kept_items), 1)
+        self.assertEqual(kept_items[0].title, "人形机器人 关节模组安全规范")
+        self.assertEqual(kept_items[0].status, "正在审批")
+        self.assertEqual(kept_items[0].attachments[0]["url"], "https://www.sac.gov.cn/attach/2.pdf")
+
+        # 4. Self-audit smoke test on temp DB
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = Path(tmpdir) / "audit.db"
+            rep = run_self_audit(db_path=db_path)
+            md = format_audit_markdown(rep)
+            self.assertIn("雷达自检审计报告", md)
+            self.assertGreater(rep.enabled_sources, 60)
+
 
 if __name__ == "__main__":
     unittest.main()
