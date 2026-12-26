@@ -161,10 +161,11 @@ test('normalizeItem classifies YouTube videos vs formal docs and retains preview
 test('sanitizeEditorialLines strips all backstage kitchen metadata lines cleanly', () => {
   const md = [
     '# 具身智能与标准周报（2026-W52）',
-    '统计周期：2026-12-18 ~ 2026-12-24 | 全文归档：12 条 | 赛道分布：标准 5',
-    '- 元数据：2026-12-24 | 工信部 | 归档文件：`sources/01_miit.md`',
+    '**统计周期**：2026-12-18 ~ 2026-12-24 | **全文归档**：12 条 | **赛道分布**：标准 5',
+    '- **元数据**：2026-12-24 | 工信部 | 归档文件：`sources/01_miit.md`',
     '> 核心判断：强标立项窗口已进入实质公示阶段。',
     '## 一、本周核心研判（深度逐篇解读）',
+    '- **深度解读与洞见**：',
     '工信部公示首批人形机器人行业标准立项计划。 | 归档文件：sources/01.md | 查看原文',
   ].join('\n');
 

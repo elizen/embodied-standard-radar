@@ -202,8 +202,8 @@ class PublicSiteExportTests(unittest.TestCase):
     def test_sanitize_editorial_markdown_strips_kitchen_lines(self) -> None:
         raw = (
             "# 具身智能周报\n"
-            "统计周期：2026-12-18 ~ 2026-12-24 | 全文归档：10 条 | 赛道分布：标准 4\n"
-            "- 元数据：2026-12-20 | 工信部 | 归档文件：`sources/01.md`\n"
+            "**统计周期**：2026-12-18 ~ 2026-12-24 | **全文归档**：10 条 | **赛道分布**：标准 4\n"
+            "- **元数据**：2026-12-20 | 工信部 | 归档文件：`sources/01.md`\n"
             "## 一、核心观察（深度逐篇解读）\n"
             "正文第一段。\n"
         )

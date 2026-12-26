@@ -167,7 +167,7 @@ export function sanitizeEditorialLines(rawMd) {
   const out = [];
   for (const line of lines) {
     if (/^#\s+/.test(line) || /^---+$/.test(line)) continue;
-    if (/^(?:-\s*)?(?:\*\*)?(?:统计周期|全文归档|赛道分布|元数据|归档文件|数据口径|覆盖信源)\s*[:：]/.test(line)) continue;
+    if (/^(?:-\s*)?(?:\*\*)?(?:统计周期|全文归档|赛道分布|元数据|归档文件|数据口径|覆盖信源)(?:\*\*)?\s*[:：]/.test(line)) continue;
     const clean = line
       .replace(/^>\s*/, '')
       .replace(/^#+\s*/, '')
@@ -180,7 +180,7 @@ export function sanitizeEditorialLines(rawMd) {
       .replace(/\s*[|｜]\s*归档文件[:：][^|｜]+/g, '')
       .replace(/\s*[|｜]\s*查看原文\s*$/g, '')
       .trim();
-    if (!clean || /^(?:核心事实|深度解读与洞察)[:：]?$/.test(clean)) continue;
+    if (!clean || /^(?:核心事实|深度解读与洞[见察])[:：]?$/.test(clean)) continue;
     const kind = line.startsWith('>') ? 'quote' : (/^#{2,3}\s+/.test(line) ? 'heading' : 'paragraph');
     out.push({ kind, text: clean });
   }
