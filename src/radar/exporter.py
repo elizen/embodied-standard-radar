@@ -37,8 +37,8 @@ _YT_ID_RE = re.compile(r"(?:youtube\.com/watch\?v=|youtu\.be/)([A-Za-z0-9_-]{11}
 _DEADLINE_RE = re.compile(r"截止\s*(\d{4}-\d{2}-\d{2})")
 
 _TRACK_INFER_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("standard", re.compile(r"标准体系|国标|行标|立项|报批|征求意见|GB/|YD/|SJ/|ISO|IEC", re.I)),
-    ("committee", re.compile(r"标委会|TC\d+|WG\d+|工作组|IEEE\s+RAS", re.I)),
+    ("standard", re.compile(r"标准体系|国标|行标|立项|报批|征求意见|GB/|YD/|SJ/|\b(?:ISO|IEC)\b")),
+    ("committee", re.compile(r"标委会|\bTC\d+\b|\bWG\d+\b|工作组|IEEE\s+RAS")),
     ("policy", re.compile(r"部委|工信部|市场监管|市监|发改委|行动方案|指导意见|政策|九部门|办公厅|通知", re.I)),
     ("industry", re.compile(r"量产|融资|出货|产线|整机|本体|优必选|宇树|智元|Figure|1X|Tesla|Agility|Boston\s+Dynamics|Apptronik|Sanctuary|企业|产业|商业化", re.I)),
     ("tech", re.compile(r"世界模型|VLA|灵巧手|触觉|强化学习|论文|arXiv|Hugging\s+Face|World\s+Model|Manipulation|Humanoid|Physical\s+Intelligence|DeepMind|Dwarkesh|Robot\s+Brains", re.I)),

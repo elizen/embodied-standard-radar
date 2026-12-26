@@ -113,6 +113,14 @@ test('computeItemTracks preserves backend tracks or infers up to 3 cross-domain 
   assert.equal(crossDomain[0], 'policy');
   assert.ok(crossDomain.includes('standard'));
   assert.ok(crossDomain.length <= 3);
+
+  // Regression: English words like "episode" or "piece" must NEVER falsely trigger standard track
+  const episodeTracks = computeItemTracks({
+    track: 'tech',
+    title: 'A Conversation with Jensen Huang',
+    summary: 'In this special episode of No Priors, we discuss a key piece of AI infrastructure.',
+  });
+  assert.equal(episodeTracks.includes('standard'), false);
 });
 
 test('normalizeItem classifies YouTube videos vs formal docs and retains preview metadata', () => {

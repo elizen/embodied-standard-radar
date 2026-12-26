@@ -117,8 +117,8 @@ export function computeItemTracks(it) {
   };
   add(it?.track);
   const hay = `${it?.title || ''} ${it?.summary || ''} ${it?.org || ''} ${(it?.tags || []).join(' ')}`;
-  if (/标准体系|国标|行标|立项|报批|征求意见|GB\/|YD\/|SJ\/|ISO|IEC/i.test(hay)) add('standard');
-  if (/标委会|TC\d+|WG\d+|工作组|IEEE\s+RAS/i.test(hay)) add('committee');
+  if (/标准体系|国标|行标|立项|报批|征求意见|GB\/|YD\/|SJ\/|\b(?:ISO|IEC)\b/.test(hay)) add('standard');
+  if (/标委会|\bTC\d+\b|\bWG\d+\b|工作组|IEEE\s+RAS/.test(hay)) add('committee');
   if (/部委|工信部|市场监管|市监|发改委|行动方案|指导意见|政策|九部门|办公厅|通知/i.test(hay)) add('policy');
   if (/量产|融资|出货|产线|整机|本体|优必选|宇树|智元|Figure|1X|Tesla|Agility|Boston\s+Dynamics|企业|产业|商业化/i.test(hay)) add('industry');
   if (/世界模型|VLA|灵巧手|触觉|强化学习|论文|arXiv|Hugging\s+Face|World\s+Model|Manipulation|Humanoid|Physical\s+Intelligence|Dwarkesh/i.test(hay)) add('tech');
@@ -492,7 +492,10 @@ function bootApp() {
         const hd = el('div', 'wire-head');
         const aw = el('div', 'wire-author-wrap');
         const authorName = w.author_name || w.source_name || w.org || '速递';
-        aw.appendChild(el('span', 'wire-avatar', authorName.slice(0, 2).toUpperCase()));
+        const initials = /^[\u4e00-\u9fff]/.test(authorName)
+          ? authorName.slice(0, 1)
+          : authorName.slice(0, 2).toUpperCase();
+        aw.appendChild(el('span', 'wire-avatar', initials));
         aw.appendChild(el('span', 'wire-name', authorName));
         if (w.author_handle) aw.appendChild(el('span', 'wire-handle', w.author_handle));
         hd.appendChild(aw);
