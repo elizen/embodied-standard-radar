@@ -16,15 +16,18 @@ from typing import Any, Sequence
 from .auditor import format_audit_markdown, run_self_audit
 from .digest import DEFAULT_LIBRARY_DIR, build_digest, list_digests
 from .exporter import (
+    DEFAULT_EDGE_ADMIN_ENDPOINT,
     DEFAULT_EDGE_SYNC_ENDPOINT,
     export_all,
     export_public_site,
     publish_public_to_edge,
+    register_pro_access_key,
 )
 from .feedback import DEFAULT_FEEDBACK_PATH, FeedbackEngine
 from .models import TRACKS, UpdateReport
 from .pipeline import DEFAULT_CONFIG_PATH, DEFAULT_OUTPUT_DIR, PROJECT_ROOT, run_update
 from .storage import RadarStorage, resolve_db_path
+from .x_sync import DEFAULT_X_ACCOUNTS_PATH, sync_x_wire
 
 DEFAULT_SITE_DIR = PROJECT_ROOT / "site"
 
@@ -613,8 +616,8 @@ def _cmd_export(args: argparse.Namespace) -> int:
 
 
 def _cmd_export_public(args: argparse.Namespace) -> int:
-    paths = export_public_site(args.site_dir, args.out_dir)
-    print(f"已构建脱敏公网静态站点（仅前厅数据，不含信源监控与偏好配置）至 {Path(args.out_dir)}")
+    paths = export_public_site(args.site_dir, args.out_dir, pro_dir=args.pro_dir)
+    print(f"已构建脱敏公网静态站点（前厅公开层，不含后厨与未鉴权 Pro 全量数据）至 {Path(args.out_dir)}")
     for key, p in paths.items():
         print(f"  - {key}: {p}")
     return 0
@@ -622,18 +625,62 @@ def _cmd_export_public(args: argparse.Namespace) -> int:
 
 def _cmd_publish_kv(args: argparse.Namespace) -> int:
     data_dir = args.data_dir
+    pro_dir = args.pro_dir
     if args.site_dir:
-        export_public_site(args.site_dir, args.out_dir)
+        export_public_site(args.site_dir, args.out_dir, pro_dir=pro_dir)
         data_dir = str(Path(args.out_dir) / "data")
     results = publish_public_to_edge(
         data_dir,
+        pro_dir=pro_dir,
+        include_wire=bool(args.include_wire),
         endpoint=args.endpoint,
         token=args.token,
         timeout=args.timeout,
     )
-    print(f"已同步公网脱敏数据至 Cloudflare KV ({args.endpoint})，无需重建静态网页:")
+    print(f"已同步数据至 Cloudflare KV ({args.endpoint})，无需重建静态网页:")
     for r in results:
         print(f"  - {r['file']}: {r['bytes']} bytes (HTTP {r['status']}, updated_at={r['updated_at']})")
+    return 0
+
+
+def _cmd_keygen(args: argparse.Namespace) -> int:
+    res = register_pro_access_key(
+        days=args.days,
+        note=args.note or "",
+        endpoint=args.endpoint,
+        token=args.token,
+        timeout=args.timeout,
+    )
+    print("已生成并注册新的 Pro 订阅码（仅显示一次，请妥善保存后发送给订阅者）:")
+    print(f"  订阅码:   {res['key']}")
+    print(f"  有效期至: {res['expires_at']}")
+    if res["note"]:
+        print(f"  备注:     {res['note']}")
+    print(f"  Hash前8位:{res['hash'][:8]}")
+    return 0
+
+
+def _cmd_sync_x(args: argparse.Namespace) -> int:
+    res = sync_x_wire(
+        args.output,
+        config_path=args.accounts,
+        per_account_limit=args.per_account,
+        max_total=args.max_total,
+    )
+    print(
+        f"X 快讯同步完成 (模式={res['mode']}) · 账号 {res['accounts_fetched']}/{res['accounts_configured']} · 收录 {res['items_count']} 条 -> {res['output_path']}"
+    )
+    if res["errors"]:
+        print(f"  部分账号跳过 ({len(res['errors'])}): " + "; ".join(res["errors"][:3]))
+    if args.publish_kv and res["items_count"] > 0:
+        out_path = Path(args.output)
+        publish_public_to_edge(
+            out_path.parent,
+            include_wire=True,
+            endpoint=args.endpoint,
+            token=args.token,
+        )
+        print(f"  已同步 wire.json 至 Cloudflare KV ({args.endpoint})")
     return 0
 
 
@@ -914,20 +961,43 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp.set_defaults(func=_cmd_export)
 
     # export-public
-    p_pub = sub.add_parser("export-public", help="生成不含后厨信源监控与偏好配置的公网发布目录")
+    p_pub = sub.add_parser("export-public", help="生成不含后厨信源监控与未鉴权 Pro 全量数据的公网发布目录")
     p_pub.add_argument("--site-dir", default=str(DEFAULT_SITE_DIR), help="源前端目录（默认 site/）")
     p_pub.add_argument("--out-dir", default=str(PROJECT_ROOT / "dist-public"), help="公网发布输出目录（默认 dist-public/）")
+    p_pub.add_argument("--pro-dir", default=None, help="可选：独立导出 Pro 鉴权数据目录（如 dist-pro/，绝不放入静态站目录）")
     p_pub.set_defaults(func=_cmd_export_public)
 
     # publish-kv
-    p_kv = sub.add_parser("publish-kv", help="将脱敏公网 JSON 推送至 Cloudflare KV 边缘数据层（免 GitHub/Pages 重建）")
+    p_kv = sub.add_parser("publish-kv", help="将脱敏公网 JSON 与可选 Pro 鉴权数据推送至 Cloudflare KV（免 Pages 重建）")
     p_kv.add_argument("--data-dir", default=str(PROJECT_ROOT / "dist-public" / "data"), help="脱敏公网数据目录（默认 dist-public/data）")
+    p_kv.add_argument("--pro-dir", default=None, help="可选：同步推送 Pro 鉴权快照目录（pro-standards.json / pro-digests.json）")
+    p_kv.add_argument("--include-wire", action="store_true", help="若存在非空 wire.json，一并推送至 KV")
     p_kv.add_argument("--site-dir", default=None, help="可选：先从指定 site/ 重新执行 export-public 再推送")
     p_kv.add_argument("--out-dir", default=str(PROJECT_ROOT / "dist-public"), help="与 --site-dir 配合使用的输出目录")
     p_kv.add_argument("--endpoint", default=DEFAULT_EDGE_SYNC_ENDPOINT, help=f"边缘写入端点（默认 {DEFAULT_EDGE_SYNC_ENDPOINT}）")
     p_kv.add_argument("--token", default=None, help="写入令牌（默认读 RADAR_SYNC_TOKEN 或本地 sync-token）")
     p_kv.add_argument("--timeout", type=int, default=30, help="单文件上传超时秒数（默认 30）")
     p_kv.set_defaults(func=_cmd_publish_kv)
+
+    # keygen
+    p_kg = sub.add_parser("keygen", help="生成并向 Cloudflare KV 注册一枚新的 Pro 订阅码 (rbt_live_...)")
+    p_kg.add_argument("--days", type=int, default=365, help="有效天数（默认 365）")
+    p_kg.add_argument("--note", default="", help="订阅者备注（不会暴露到前端）")
+    p_kg.add_argument("--endpoint", default=DEFAULT_EDGE_ADMIN_ENDPOINT, help=f"管理员密钥注册端点（默认 {DEFAULT_EDGE_ADMIN_ENDPOINT}）")
+    p_kg.add_argument("--token", default=None, help="管理员同步令牌（默认读 RADAR_SYNC_TOKEN 或本地 sync-token）")
+    p_kg.add_argument("--timeout", type=int, default=20, help="超时秒数（默认 20）")
+    p_kg.set_defaults(func=_cmd_keygen)
+
+    # sync-x
+    p_sx = sub.add_parser("sync-x", help="通过 X_BEARER_TOKEN 或本机 opencli 抓取精选 X 账号快讯至 site/data/wire.json")
+    p_sx.add_argument("--accounts", default=str(DEFAULT_X_ACCOUNTS_PATH), help="X 精选账号配置文件（默认 config/x_accounts.json）")
+    p_sx.add_argument("--output", default=str(DEFAULT_OUTPUT_DIR / "wire.json"), help="输出 wire.json 路径")
+    p_sx.add_argument("--per-account", type=int, default=4, help="每个账号抓取上限（默认 4）")
+    p_sx.add_argument("--max-total", type=int, default=36, help="总快讯条数上限（默认 36）")
+    p_sx.add_argument("--publish-kv", action="store_true", help="抓取成功后同步推送 wire.json 至 Cloudflare KV")
+    p_sx.add_argument("--endpoint", default=DEFAULT_EDGE_SYNC_ENDPOINT, help="KV 写入端点")
+    p_sx.add_argument("--token", default=None, help="同步令牌")
+    p_sx.set_defaults(func=_cmd_sync_x)
 
     # feedback
     p_fb = sub.add_parser("feedback", help="管理用户 👍/👎 反馈与自适应降权规则")

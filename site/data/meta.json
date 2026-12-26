@@ -1,27 +1,28 @@
 {
-  "generated_at": "2026-12-24T11:24:17+08:00",
-  "run_id": 3,
-  "total_items": 623,
-  "total_projects": 595,
-  "new_items_count": 0,
+  "generated_at": "2026-12-26T19:31:46+08:00",
+  "run_id": 65,
+  "total_items": 954,
+  "total_projects": 899,
+  "new_items_count": 1,
   "status_changes_count": 0,
-  "healthy_sources": 65,
+  "healthy_sources": 88,
   "degraded_sources": 0,
   "error_sources": 0,
   "tracks": {
-    "committee": 91,
-    "standard": 177,
+    "committee": 123,
+    "standard": 268,
     "policy": 31,
-    "industry": 135,
-    "tech": 161
+    "industry": 208,
+    "tech": 269
   },
   "feedback_summary": {
-    "up_count": 0,
-    "down_count": 0,
+    "up_count": 7,
+    "down_count": 1,
     "downweighted_sources": [],
     "downweighted_patterns_count": 0,
     "summary_lines": [
-      "暂无偏好反馈记录，当前所有信源与条目按默认权重排序。"
+      "累计偏好反馈：关注 👍 7 条，降权 👎 1 条。",
+      "已加权高信噪比信源（2 个）：sac-tc28-news（+8）、samr-gb-standards（+8）。"
     ]
   },
   "digests_count": {

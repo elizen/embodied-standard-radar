@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from radar.exporter import export_public_site, sanitize_public_markdown
+from radar.exporter import export_public_site, sanitize_editorial_markdown, sanitize_public_markdown
 
 
 class PublicSiteExportTests(unittest.TestCase):
@@ -198,6 +198,132 @@ class PublicSiteExportTests(unittest.TestCase):
             uploaded_files = [f for _, f in calls]
             # Must upload data payloads first, meta.json last, and never backstage JSONs
             self.assertEqual(uploaded_files, ["radar.json", "changes.json", "digests.json", "meta.json"])
+
+    def test_sanitize_editorial_markdown_strips_kitchen_lines(self) -> None:
+        raw = (
+            "# 具身智能周报\n"
+            "统计周期：2026-12-18 ~ 2026-12-24 | 全文归档：10 条 | 赛道分布：标准 4\n"
+            "- 元数据：2026-12-20 | 工信部 | 归档文件：`sources/01.md`\n"
+            "## 一、核心观察（深度逐篇解读）\n"
+            "正文第一段。\n"
+        )
+        cleaned = sanitize_editorial_markdown(raw)
+        self.assertNotIn("统计周期", cleaned)
+        self.assertNotIn("全文归档", cleaned)
+        self.assertNotIn("赛道分布", cleaned)
+        self.assertNotIn("元数据", cleaned)
+        self.assertNotIn("sources/01.md", cleaned)
+        self.assertNotIn("深度逐篇解读", cleaned)
+        self.assertIn("正文第一段。", cleaned)
+
+    def test_two_tier_export_isolates_pro_data_and_locks_archive_digests(self) -> None:
+        from radar.exporter import publish_public_to_edge
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            site = root / "site"
+            data = site / "data"
+            assets = site / "assets"
+            data.mkdir(parents=True)
+            assets.mkdir(parents=True)
+            (site / "index.html").write_text('<html><script src="./assets/app.js"></script></html>', encoding="utf-8")
+            (assets / "app.js").write_text("// ok", encoding="utf-8")
+
+            (data / "meta.json").write_text(json.dumps({"generated_at": "2026-12-26T12:00:00+08:00"}), encoding="utf-8")
+            (data / "changes.json").write_text(json.dumps({"new_items": [], "status_changes": []}), encoding="utf-8")
+            (data / "radar.json").write_text(
+                json.dumps(
+                    {
+                        "generated_at": "2026-12-26T12:00:00+08:00",
+                        "items": [
+                            {
+                                "id": "std-1",
+                                "project_key": "std:GB/T 1000-2026",
+                                "track": "standard",
+                                "relevance": "core",
+                                "level": "国标",
+                                "status": "正在审批",
+                                "title": "人形机器人 安全要求",
+                                "summary": "公示截止 2027-01-15",
+                                "org": "SAC/TC591",
+                                "drafting_orgs": ["单位A", "单位B", "单位C", "单位D", "单位E"],
+                                "events": [
+                                    {"date": "2026-08-01", "type": "立项"},
+                                    {"date": "2026-12-20", "type": "正在审批"},
+                                ],
+                                "url": "https://std.samr.gov.cn/1",
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (data / "digests.json").write_text(
+                json.dumps(
+                    {
+                        "generated_at": "2026-12-26T12:00:00+08:00",
+                        "weekly": [
+                            {"key": "2026-W52", "title": "最新周报", "markdown": "第一段最新周报内容。\n\n第二段深度内容。", "items": []},
+                            {"key": "2026-W51", "title": "往期周报", "markdown": "往期第一段。\n\n往期第二段。\n\n往期机密第三段。", "items": []},
+                        ],
+                        "monthly": [
+                            {"key": "2026-12", "title": "12月月报", "markdown": "月报第一段。\n\n月报第二段。\n\n月报机密第三段。", "items": []},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            out_pub = root / "dist-public"
+            out_pro = root / "dist-pro"
+            export_public_site(site, out_pub, pro_dir=out_pro)
+
+            # Pro files MUST exist in dist-pro and NEVER in dist-public
+            self.assertTrue((out_pro / "pro-standards.json").is_file())
+            self.assertTrue((out_pro / "pro-digests.json").is_file())
+            self.assertFalse((out_pub / "data" / "pro-standards.json").exists())
+            self.assertFalse((out_pub / "data" / "pro-digests.json").exists())
+
+            # Public radar strips full drafting_orgs & multi-node events
+            pub_radar = json.loads((out_pub / "data" / "radar.json").read_text(encoding="utf-8"))
+            std_pub = pub_radar["items"][0]
+            self.assertEqual(std_pub["drafting_orgs"], [])
+            self.assertEqual(std_pub["drafting_orgs_count"], 5)
+            self.assertEqual(std_pub["drafting_orgs_preview"], ["单位A", "单位B", "单位C"])
+            self.assertEqual(len(std_pub["events"]), 1)
+            self.assertEqual(pub_radar["standards_summary"]["total"], 1)
+
+            # Public digests: latest weekly unlocked; older weekly + monthly locked without full text
+            pub_dig = json.loads((out_pub / "data" / "digests.json").read_text(encoding="utf-8"))
+            self.assertFalse(pub_dig["weekly"][0]["locked"])
+            self.assertIn("第二段深度内容", pub_dig["weekly"][0]["markdown"])
+            self.assertTrue(pub_dig["weekly"][1]["locked"])
+            self.assertEqual(pub_dig["weekly"][1]["markdown"], "")
+            self.assertNotIn("往期机密第三段", pub_dig["weekly"][1]["preview_markdown"])
+            self.assertTrue(pub_dig["monthly"][0]["locked"])
+            self.assertEqual(pub_dig["monthly"][0]["markdown"], "")
+            self.assertNotIn("月报机密第三段", pub_dig["monthly"][0]["preview_markdown"])
+
+            # Pro payloads keep full drafting_orgs, full events, and full monthly markdown
+            pro_std = json.loads((out_pro / "pro-standards.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(pro_std["items"][0]["drafting_orgs"]), 5)
+            self.assertEqual(len(pro_std["items"][0]["events"]), 2)
+            pro_dig = json.loads((out_pro / "pro-digests.json").read_text(encoding="utf-8"))
+            self.assertFalse(pro_dig["monthly"][0]["locked"])
+            self.assertIn("月报机密第三段", pro_dig["monthly"][0]["markdown"])
+
+            # Edge publish with pro_dir uploads Pro files first and meta.json last
+            uploaded: list[str] = []
+
+            def fake_up(url: str, body: bytes, headers: dict[str, str], timeout: int) -> tuple[int, str]:
+                uploaded.append(url.rsplit("/", 1)[-1])
+                return 200, json.dumps({"ok": True})
+
+            publish_public_to_edge(out_pub / "data", pro_dir=out_pro, token="tok", uploader=fake_up)
+            self.assertEqual(
+                uploaded,
+                ["pro-standards.json", "pro-digests.json", "radar.json", "changes.json", "digests.json", "meta.json"],
+            )
 
 
 if __name__ == "__main__":

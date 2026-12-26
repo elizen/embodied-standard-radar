@@ -17,6 +17,13 @@ venv/
 /data/
 /.state/
 /dist-public/
+/dist-pro/
+
+# Design exploration prototypes & local marketing cards (excluded from public repo)
+/site/showcase/
+/site/studio/
+/site/visions/
+/docs/social-cards/
 
 # Local third-party full-text archives & downloaded PDFs (copyright/privacy: keep local in OneDrive only)
 # Keep library/*/*/REPORT.md, library/*/*/manifest.json, config/feedback*.json, and site/data/*.json tracked.

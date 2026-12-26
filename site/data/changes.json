@@ -1,5 +1,52 @@
 {
-  "generated_at": "2026-12-24T11:24:17+08:00",
-  "new_items": [],
+  "generated_at": "2026-12-26T19:31:46+08:00",
+  "new_items": [
+    {
+      "id": "title:93ceb52d834cf369",
+      "project_key": "title:93ceb52d834cf369",
+      "track": "tech",
+      "relevance": "core",
+      "level": "视频",
+      "std_code": "",
+      "plan_code": "",
+      "status": "大佬访谈",
+      "title": "Anthropic, Claude, Claude Code, AI Agents & the Future of Programming | Lex Fridman Podcast #507",
+      "summary": "Boris Cherny is the creator & lead of Claude Code at Anthropic. Katelyn Lesse leads Claude platform engineering at Anthropic. Thank you for listening ❤ Check out our sponsors: See below for timestamps, transcript, and to give feedback, submit questions, contact Lex, etc. *Transc…",
+      "org": "Lex Fridman Podcast",
+      "drafting_orgs": [],
+      "published_at": "2026-12-20",
+      "first_seen": "2026-12-26T19:31:46+08:00",
+      "last_seen": "2026-12-26T19:31:46+08:00",
+      "source_id": "yt-lex-fridman",
+      "source_name": "Lex Fridman Podcast（AI 与机器人精选）",
+      "url": "https://www.youtube.com/watch?v=Ghu6Od2nCuA",
+      "attachments": [],
+      "tags": [
+        "视频",
+        "大佬访谈",
+        "Lex Fridman Podcast"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-20",
+          "type": "大佬访谈",
+          "source_name": "Lex Fridman Podcast（AI 与机器人精选）",
+          "url": "https://www.youtube.com/watch?v=Ghu6Od2nCuA"
+        }
+      ],
+      "score": 79,
+      "weight_delta": 0,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "video",
+      "video_id": "Ghu6Od2nCuA",
+      "thumbnail_url": "https://i.ytimg.com/vi/Ghu6Od2nCuA/maxresdefault.jpg",
+      "video_category": "interview"
+    }
+  ],
   "status_changes": []
 }

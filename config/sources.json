@@ -2106,6 +2106,444 @@
       },
       "cadence": "weekly",
       "notes": "实测 HTTP 200 且 XML 合法，但官网与 RSS 均停更于 2025-08-14（2026 年 0 更新），暂置 enabled: false 避免陈旧源占位"
+    },
+    {
+      "id": "yt-dwarkesh",
+      "name": "Dwarkesh Podcast",
+      "track": "tech",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCXl4i9dYBrFOabk0xGmbkRA",
+      "homepage": "https://www.youtube.com/@DwarkeshPatel",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 10,
+        "video_category": "interview",
+        "default_status": "大佬访谈",
+        "default_org": "Dwarkesh Podcast",
+        "default_relevance": "core",
+        "require_keywords": [
+          "AI", "AGI", "robot", "robotics", "embodied", "humanoid", "world model",
+          "scaling", "LLM", "Claude", "OpenAI", "DeepMind", "Anthropic", "NVIDIA",
+          "Sergey Levine", "Demis Hassabis", "Dario Amodei", "Ilya", "Karpathy",
+          "Physical Intelligence", "reinforcement learning", "neural"
+        ]
+      },
+      "cadence": "daily",
+      "notes": "全球顶级 AI 与机器人领军人物深度访谈（仅收录 AI/具身/机器人相关期数）"
+    },
+    {
+      "id": "yt-robot-brains",
+      "name": "The Robot Brains Podcast",
+      "track": "tech",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCXNviQjBONXljxkJzNV-Xbw",
+      "homepage": "https://www.youtube.com/@TheRobotBrainsPodcast",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 10,
+        "video_category": "interview",
+        "default_status": "大佬访谈",
+        "default_org": "The Robot Brains Podcast",
+        "default_relevance": "core"
+      },
+      "cadence": "daily",
+      "notes": "UC Berkeley Pieter Abbeel 主持，专攻机器人与具身智能科学家和创始人访谈"
+    },
+    {
+      "id": "yt-no-priors",
+      "name": "No Priors Podcast",
+      "track": "tech",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCSI7h9hydQ40K5MJHnCrQvw",
+      "homepage": "https://www.youtube.com/@NoPriorsPodcast",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 10,
+        "video_category": "interview",
+        "default_status": "大佬访谈",
+        "default_org": "No Priors Podcast",
+        "default_relevance": "core",
+        "require_keywords": [
+          "AI", "robotics", "robot", "humanoid", "embodied", "physical AI",
+          "Jensen Huang", "Fei-Fei Li", "NVIDIA", "world model", "foundation model",
+          "agent", "compute", "scaling", "Anthropic", "OpenAI", "DeepMind"
+        ]
+      },
+      "cadence": "daily",
+      "notes": "Sarah Guo & Elad Gil 主持，聚焦前沿 AI、Physical AI 与具身创始人深度访谈"
+    },
+    {
+      "id": "yt-lex-fridman",
+      "name": "Lex Fridman Podcast（AI 与机器人精选）",
+      "track": "tech",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCSHZKyawb77ixDdsGog4iWA",
+      "homepage": "https://www.youtube.com/@lexfridman",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 10,
+        "video_category": "interview",
+        "default_status": "大佬访谈",
+        "default_org": "Lex Fridman Podcast",
+        "default_relevance": "core",
+        "require_keywords": [
+          "AI", "AGI", "robot", "robotics", "humanoid", "embodied",
+          "Anthropic", "OpenAI", "DeepMind", "NVIDIA", "Claude", "world model",
+          "Tesla", "Optimus", "Boston Dynamics", "Figure", "reinforcement learning"
+        ]
+      },
+      "cadence": "daily",
+      "notes": "仅按 AI 与机器人关键词精选长程深度访谈，自动过滤泛话题期数"
+    },
+    {
+      "id": "yt-latent-space",
+      "name": "Latent Space Podcast",
+      "track": "tech",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCxBcwypKK-W3GHd_RZ9FZrQ",
+      "homepage": "https://www.youtube.com/@LatentSpacePod",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 8,
+        "video_category": "talk",
+        "default_status": "前沿圆桌",
+        "default_org": "Latent Space Podcast",
+        "default_relevance": "core",
+        "require_keywords": [
+          "AI", "robot", "robotics", "world model", "agent", "multimodal",
+          "embodied", "VLA", "reasoning", "foundation model", "NVIDIA", "DeepMind"
+        ]
+      },
+      "cadence": "daily",
+      "notes": "硬核 AI 工程与模型架构访谈"
+    },
+    {
+      "id": "yt-sequoia",
+      "name": "Sequoia Capital（AI 与具身访谈）",
+      "track": "industry",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCWrF0oN6unbXrWsTN7RctTw",
+      "homepage": "https://www.youtube.com/@SequoiaCapital",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 8,
+        "video_category": "interview",
+        "default_status": "大佬访谈",
+        "default_org": "Sequoia Capital",
+        "default_relevance": "core",
+        "require_keywords": [
+          "AI", "robot", "robotics", "humanoid", "embodied", "Physical Intelligence",
+          "OpenAI", "Anthropic", "DeepMind", "NVIDIA", "world model", "foundation model", "agent"
+        ]
+      },
+      "cadence": "daily",
+      "notes": "Sequoia Training Data / AI Ascent 系列深度访谈"
+    },
+    {
+      "id": "yt-stanford-hai",
+      "name": "Stanford HAI",
+      "track": "tech",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UChugFTK0KyrES9terTid8vA",
+      "homepage": "https://www.youtube.com/@stanfordhai",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 8,
+        "video_category": "talk",
+        "default_status": "前沿圆桌",
+        "default_org": "Stanford HAI",
+        "default_relevance": "core",
+        "require_keywords": [
+          "AI", "robotics", "robot", "embodied", "spatial intelligence",
+          "Fei-Fei Li", "governance", "safety", "standard", "foundation model"
+        ]
+      },
+      "cadence": "daily",
+      "notes": "斯坦福以人为本人工智能研究院峰会与圆桌"
+    },
+    {
+      "id": "yt-mlst",
+      "name": "Machine Learning Street Talk",
+      "track": "tech",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCMLtBahI5DMrt0NPvDSoIRQ",
+      "homepage": "https://www.youtube.com/@MachineLearningStreetTalk",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 8,
+        "video_category": "talk",
+        "default_status": "前沿圆桌",
+        "default_org": "Machine Learning Street Talk",
+        "default_relevance": "core",
+        "require_keywords": [
+          "AI", "AGI", "robot", "robotics", "world model", "embodied",
+          "reasoning", "scaling", "reinforcement learning", "neuro", "causal"
+        ]
+      },
+      "cadence": "daily",
+      "notes": "硬核 AI 学者与理论前沿深度圆桌"
+    },
+    {
+      "id": "yt-figure-ai",
+      "name": "Figure AI 官方视频",
+      "track": "industry",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCYlq-KmwPjc1DtsGmthFqSQ",
+      "homepage": "https://www.youtube.com/@figureai",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 8,
+        "video_category": "demo",
+        "default_status": "真机与系统",
+        "default_org": "Figure AI",
+        "default_relevance": "core"
+      },
+      "cadence": "daily",
+      "notes": "Figure 02/03、Helix VLA 与 The Loop 车队强化学习官方演示"
+    },
+    {
+      "id": "yt-boston-dynamics",
+      "name": "Boston Dynamics 官方视频",
+      "track": "industry",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UC7vVhkEfw4nOGp8TyDk7RcQ",
+      "homepage": "https://www.youtube.com/@BostonDynamics",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 8,
+        "video_category": "demo",
+        "default_status": "真机与系统",
+        "default_org": "Boston Dynamics",
+        "default_relevance": "core"
+      },
+      "cadence": "daily",
+      "notes": "电动版 Atlas 进厂作业与全身运动控制技术拆解（自动过滤节日视频）"
+    },
+    {
+      "id": "yt-1x-tech",
+      "name": "1X Technologies 官方视频",
+      "track": "industry",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCoHslVexR2q57wUoCRfdUsg",
+      "homepage": "https://www.youtube.com/@1X-tech",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 8,
+        "video_category": "demo",
+        "default_status": "真机与系统",
+        "default_org": "1X Technologies",
+        "default_relevance": "core"
+      },
+      "cadence": "daily",
+      "notes": "NEO / NEO Gamma 家庭人形机器人与灵巧手实测"
+    },
+    {
+      "id": "yt-agibot",
+      "name": "智元机器人 AgiBot 官方视频",
+      "track": "industry",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCuKcqTxz_fe1PbrsIAQXr5A",
+      "homepage": "https://www.youtube.com/@AGIBOTofficial",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 8,
+        "video_category": "demo",
+        "default_status": "真机与系统",
+        "default_org": "智元机器人 AgiBot",
+        "default_relevance": "core"
+      },
+      "cadence": "daily",
+      "notes": "智元远征/灵犀真机操作与数采开源项目演示"
+    },
+    {
+      "id": "yt-skild-ai",
+      "name": "Skild AI 官方视频",
+      "track": "tech",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCQPoxR_17d1lv7_MKPTY97w",
+      "homepage": "https://www.youtube.com/@SkildAI",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 8,
+        "video_category": "demo",
+        "default_status": "真机与系统",
+        "default_org": "Skild AI",
+        "default_relevance": "core"
+      },
+      "cadence": "daily",
+      "notes": "Skild Brain 跨本体通用机器人大脑真机演示"
+    },
+    {
+      "id": "yt-tri",
+      "name": "Toyota Research Institute",
+      "track": "tech",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCrwv6xSZGc05necevuufEog",
+      "homepage": "https://www.youtube.com/@toyotaresearchinstitute",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 8,
+        "video_category": "demo",
+        "default_status": "真机与系统",
+        "default_org": "Toyota Research Institute",
+        "default_relevance": "core",
+        "require_keywords": ["robot", "robotics", "manipulation", "dexterous", "gripper", "behavior", "embodied", "tactile", "humanoid"]
+      },
+      "cadence": "daily",
+      "notes": "TRI 灵巧操作、大行为模型（LBM）与触觉抓握研究演示"
+    },
+    {
+      "id": "yt-unitree",
+      "name": "宇树科技 Unitree 官方视频",
+      "track": "industry",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCuXNVb7GMwjt_faKJOAmh_Q",
+      "homepage": "https://www.youtube.com/@UnitreeOfficial",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 6,
+        "video_category": "demo",
+        "default_status": "真机与系统",
+        "default_org": "宇树科技 Unitree",
+        "default_relevance": "core"
+      },
+      "cadence": "daily",
+      "notes": "宇树人形与四足真机技术测试（自动过滤格斗/娱乐花絮）"
+    },
+    {
+      "id": "yt-agility",
+      "name": "Agility Robotics 官方视频",
+      "track": "industry",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCN-StetwWuVYf-MU2_NVj4A",
+      "homepage": "https://www.youtube.com/@AgilityRobotics",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 6,
+        "video_category": "demo",
+        "default_status": "真机与系统",
+        "default_org": "Agility Robotics",
+        "default_relevance": "core"
+      },
+      "cadence": "daily",
+      "notes": "Digit 仓储物流部署与安全工程系列"
+    },
+    {
+      "id": "yt-apptronik",
+      "name": "Apptronik 官方视频",
+      "track": "industry",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCo9jdosoSQtDgyTThukoCgg",
+      "homepage": "https://www.youtube.com/@apptronikofficial",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 6,
+        "video_category": "demo",
+        "default_status": "真机与系统",
+        "default_org": "Apptronik",
+        "default_relevance": "core"
+      },
+      "cadence": "daily",
+      "notes": "Apollo 人形机器人产线实训与 Robot Park 数采基地"
+    },
+    {
+      "id": "yt-sanctuary-ai",
+      "name": "Sanctuary AI 官方视频",
+      "track": "industry",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UC_d_dGoi2ztmAgiDwRh3uJw",
+      "homepage": "https://www.youtube.com/@sanctuaryai",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 6,
+        "video_category": "demo",
+        "default_status": "真机与系统",
+        "default_org": "Sanctuary AI",
+        "default_relevance": "core"
+      },
+      "cadence": "daily",
+      "notes": "Phoenix 液压高灵巧手与 Carbon 通用具身控制系统"
+    },
+    {
+      "id": "yt-deepmind",
+      "name": "Google DeepMind 官方视频",
+      "track": "tech",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCP7jMXSY2xbc3KCAE0MHQ-A",
+      "homepage": "https://www.youtube.com/@googledeepmind",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 8,
+        "video_category": "talk",
+        "default_status": "前沿圆桌",
+        "default_org": "Google DeepMind",
+        "default_relevance": "core",
+        "require_keywords": [
+          "robot", "robotics", "embodied", "world model", "Genie", "Gemini",
+          "Demis Hassabis", "agent", "Alpha", "AI"
+        ]
+      },
+      "cadence": "daily",
+      "notes": "DeepMind 官方发布与科学家对谈（Gemini Robotics / Genie 世界模型）"
+    },
+    {
+      "id": "yt-ieee-spectrum",
+      "name": "IEEE Spectrum 视频（机器人精选）",
+      "track": "tech",
+      "level": "视频",
+      "adapter": "youtube_rss",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCFQDtftsHGzSh1-TReNT4lA",
+      "homepage": "https://www.youtube.com/@ieeespectrum",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "max_items": 6,
+        "video_category": "demo",
+        "default_status": "真机与系统",
+        "default_org": "IEEE Spectrum",
+        "default_relevance": "core",
+        "require_keywords": ["robot", "robotics", "humanoid", "embodied", "dexterous", "drone", "actuator"]
+      },
+      "cadence": "daily",
+      "notes": "IEEE 权威工程媒体机器人一手采访与实验室探访"
     }
   ]
 }

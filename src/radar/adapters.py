@@ -2842,6 +2842,138 @@ def fetch_html_list(
     )
 
 
+_YT_ATOM_NS = {
+    "atom": "http://www.w3.org/2005/Atom",
+    "yt": "http://www.youtube.com/xml/schemas/2015",
+    "media": "http://search.yahoo.com/mrss/",
+}
+_YT_NOISE_TITLE_RE = re.compile(
+    r"(?:#shorts\b|\bhappy\s+holidays?\b|\bmerry\s+christmas\b|\bboxing\b|\bcombat\s+competition\b"
+    r"|\bgrand\s+prix\b|\bteaser\b|\btrailer\b|\bgiveaway\b|\bmerch\b|\bparade\b|\bces\s+20\d{2}\s*$)",
+    re.IGNORECASE,
+)
+_YT_DESC_CUT_RE = re.compile(
+    r"(?:^|\n)\s*(?:sponsors?|timestamps?|chapters?|outline|links?|follow\s+me|subscribe|"
+    r"connect\s+with|listen\s+on|podcast\s+links?|00:00|0:00)\b",
+    re.IGNORECASE,
+)
+_YT_URL_RE = re.compile(r"https?://\S+")
+
+
+def _clean_youtube_description(raw_desc: str, max_len: int = 280) -> str:
+    if not raw_desc:
+        return ""
+    cut = _YT_DESC_CUT_RE.split(raw_desc, maxsplit=1)[0]
+    cut = _YT_URL_RE.sub("", cut)
+    paragraphs = [clean_text(p) for p in re.split(r"\n\s*\n", cut) if clean_text(p)]
+    chosen = " ".join(paragraphs[:2]) if paragraphs else clean_text(cut)
+    return clean_text(chosen, max_len=max_len)
+
+
+@register_adapter("youtube_rss")
+def fetch_youtube_rss(
+    source: SourceConfig,
+    fetcher: Fetcher = http_fetch,
+    enrich_details: bool = False,
+) -> AdapterResult:
+    """Fetch official YouTube channel Atom RSS with Shorts/promo filtering and clean descriptions."""
+    params = source.params
+    timeout = int(params.get("timeout", 20))
+    max_items = int(params.get("max_items", 12))
+    video_cat = str(params.get("video_category") or "interview").strip().lower()
+    cat_label = str(
+        params.get("default_status")
+        or {"interview": "大佬访谈", "demo": "真机与系统", "talk": "前沿圆桌"}.get(video_cat, "大佬访谈")
+    )
+    default_org = str(params.get("default_org") or source.name)
+
+    try:
+        resp = fetcher(source.url, method="GET", timeout=timeout)
+    except HttpFetchError as exc:
+        return AdapterResult(
+            items=[],
+            http_status=exc.http_status,
+            latency_ms=exc.latency_ms,
+            error=str(exc),
+            fetched_count=0,
+        )
+
+    try:
+        root = ET.fromstring(resp.raw_bytes)
+    except ET.ParseError as exc:
+        return AdapterResult(
+            items=[],
+            http_status=resp.status_code,
+            latency_ms=resp.latency_ms,
+            error=f"YouTube XML parse error: {exc}",
+            fetched_count=0,
+        )
+
+    items: list[RawItem] = []
+    seen_ids: set[str] = set()
+    entries = root.findall("atom:entry", _YT_ATOM_NS)
+
+    for entry in entries:
+        vid = (entry.findtext("yt:videoId", "", _YT_ATOM_NS) or "").strip()
+        title = clean_text(entry.findtext("atom:title", "", _YT_ATOM_NS))
+        link_el = entry.find("atom:link", _YT_ATOM_NS)
+        href = (link_el.attrib.get("href") if link_el is not None else "") or ""
+        if not vid and href:
+            m_vid = re.search(r"[?&]v=([A-Za-z0-9_-]{11})", href)
+            if m_vid:
+                vid = m_vid.group(1)
+        if not vid or vid in seen_ids or not title:
+            continue
+        # Skip YouTube Shorts and obvious holiday/marketing noise
+        if "/shorts/" in href.lower() or _YT_NOISE_TITLE_RE.search(title):
+            continue
+
+        watch_url = f"https://www.youtube.com/watch?v={vid}"
+        pub_raw = entry.findtext("atom:published", "", _YT_ATOM_NS) or ""
+        pub_date = parse_date(pub_raw)
+        media_grp = entry.find("media:group", _YT_ATOM_NS)
+        raw_desc = ""
+        if media_grp is not None:
+            raw_desc = media_grp.findtext("media:description", "", _YT_ATOM_NS) or ""
+        summary = _clean_youtube_description(raw_desc, max_len=280)
+        author_name = clean_text(entry.findtext("atom:author/atom:name", "", _YT_ATOM_NS)) or default_org
+
+        seen_ids.add(vid)
+        items.append(
+            RawItem(
+                source_id=source.id,
+                source_name=source.name,
+                track=source.track,
+                level="视频",
+                title=title,
+                url=watch_url,
+                summary=summary,
+                published_at=pub_date,
+                status=cat_label,
+                org=default_org,
+                tags=dedupe_str_list(["视频", cat_label, default_org]),
+                extra_text=f"{author_name} {raw_desc[:600]}",
+                raw_payload={
+                    "media_type": "video",
+                    "video_id": vid,
+                    "video_category": video_cat,
+                    "channel": author_name,
+                    "thumbnail_url": f"https://i.ytimg.com/vi/{vid}/maxresdefault.jpg",
+                },
+            )
+        )
+        if len(items) >= max_items:
+            break
+
+    return AdapterResult(
+        items=items,
+        http_status=resp.status_code,
+        latency_ms=resp.latency_ms,
+        error=None,
+        fetched_count=len(entries),
+    )
+
+
 def fetch_source(
     source: SourceConfig,
     *,

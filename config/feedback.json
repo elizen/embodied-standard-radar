@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-25T13:54:57+08:00",
+  "votes": {
+    "title:787fc5c95fdeec56": {
+      "vote": "up",
+      "reason": "",
+      "title": "工信部等九部门印发《国家人形机器人产业标准体系建设指南（2026版）》",
+      "source_id": "sac-tc28-news",
+      "track": "committee",
+      "tags": [
+        "人形机器人",
+        "机器人"
+      ],
+      "voted_at": "2026-12-25T11:55:08+08:00"
+    },
+    "title:ad8b6e6a7f325137": {
+      "vote": "up",
+      "reason": "",
+      "title": "关于公开征求《人形机器人 电气安全要求》等9项强制性国家标准制修订计划项目意见的公示",
+      "source_id": "miit-kjs-bzgf",
+      "track": "committee",
+      "tags": [
+        "人形机器人",
+        "机器人"
+      ],
+      "voted_at": "2026-12-25T11:55:32+08:00"
+    },
+    "title:0580d14255b0aa9b": {
+      "vote": "up",
+      "reason": "",
+      "title": "MIIT TC1 WG6具身智能工作组2026年第4次工作组会议成功召开",
+      "source_id": "miit-tc1-news",
+      "track": "committee",
+      "tags": [
+        "人形机器人",
+        "具身智能",
+        "机器人",
+        "人工智能",
+        "人工智能标准化技术委员会",
+        "具身"
+      ],
+      "voted_at": "2026-12-25T11:55:39+08:00"
+    },
+    "title:53ebfbd7531c08cc": {
+      "vote": "down",
+      "reason": "",
+      "title": "【钛晨报】REITs发行交易机制再优化：上交所强调评估定价审慎，推动“长钱长投”；央行与证监会就资本市场流动性保障及稳市机制进行深入讨论；吴永辉将离开字节跳动",
+      "source_id": "tmtpost-rss",
+      "track": "industry",
+      "tags": [
+        "主编精选文章",
+        "钛早了！晨报",
+        "具身智能",
+        "具身"
+      ],
+      "voted_at": "2026-12-25T13:51:29+08:00"
+    },
+    "title:768ccbd6416925fb": {
+      "vote": "up",
+      "reason": "",
+      "title": "《人工智能 具身智能 智能化分级》等5项信标委归口国家标准化指导性技术文件获批发布",
+      "source_id": "sac-tc28-news",
+      "track": "committee",
+      "tags": [
+        "具身智能",
+        "人工智能",
+        "具身"
+      ],
+      "voted_at": "2026-12-25T13:52:22+08:00"
+    },
+    "std:GB/Z 313-2026": {
+      "vote": "up",
+      "reason": "",
+      "title": "人工智能 具身智能大模型系统技术要求",
+      "source_id": "samr-gb-standards",
+      "track": "standard",
+      "tags": [
+        "具身智能",
+        "国标",
+        "TC28",
+        "人形机器人",
+        "通用机器人",
+        "embodied intelligence",
+        "机器人",
+        "人工智能",
+        "大模型",
+        "具身"
+      ],
+      "voted_at": "2026-12-25T13:54:51+08:00"
+    },
+    "std:GB/Z 320-2026": {
+      "vote": "up",
+      "reason": "",
+      "title": "人工智能 具身智能系统技术规范",
+      "source_id": "samr-gb-standards",
+      "track": "standard",
+      "tags": [
+        "具身智能",
+        "国标",
+        "TC28",
+        "人形机器人",
+        "机器人",
+        "人工智能",
+        "artificial intelligence",
+        "优必选",
+        "北京人形",
+        "具身"
+      ],
+      "voted_at": "2026-12-25T13:54:54+08:00"
+    },
+    "std:GB/Z 312-2026": {
+      "vote": "up",
+      "reason": "",
+      "title": "人工智能 具身智能智能化分级",
+      "source_id": "samr-gb-standards",
+      "track": "standard",
+      "tags": [
+        "具身智能",
+        "国标",
+        "TC28",
+        "人形机器人",
+        "通用机器人",
+        "embodied intelligence",
+        "机器人",
+        "人工智能",
+        "artificial intelligence",
+        "具身"
+      ],
+      "voted_at": "2026-12-25T13:54:57+08:00"
+    }
+  }
+}

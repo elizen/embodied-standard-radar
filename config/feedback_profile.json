@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-25T13:54:57+08:00",
+  "generated_at": "2026-12-25T13:54:57+08:00",
+  "stats": {
+    "up_count": 7,
+    "down_count": 1,
+    "total_votes": 8
+  },
+  "source_weights": {
+    "miit-kjs-bzgf": {
+      "source_id": "miit-kjs-bzgf",
+      "up": 1,
+      "down": 0,
+      "total": 1,
+      "down_rate": 0.0,
+      "weight_delta": 0,
+      "status": "normal"
+    },
+    "miit-tc1-news": {
+      "source_id": "miit-tc1-news",
+      "up": 1,
+      "down": 0,
+      "total": 1,
+      "down_rate": 0.0,
+      "weight_delta": 0,
+      "status": "normal"
+    },
+    "sac-tc28-news": {
+      "source_id": "sac-tc28-news",
+      "up": 2,
+      "down": 0,
+      "total": 2,
+      "down_rate": 0.0,
+      "weight_delta": 8,
+      "status": "boosted"
+    },
+    "samr-gb-standards": {
+      "source_id": "samr-gb-standards",
+      "up": 3,
+      "down": 0,
+      "total": 3,
+      "down_rate": 0.0,
+      "weight_delta": 8,
+      "status": "boosted"
+    },
+    "tmtpost-rss": {
+      "source_id": "tmtpost-rss",
+      "up": 0,
+      "down": 1,
+      "total": 1,
+      "down_rate": 1.0,
+      "weight_delta": 0,
+      "status": "normal"
+    }
+  },
+  "tag_weights": {
+    "TC28": {
+      "tag": "TC28",
+      "up": 3,
+      "down": 0,
+      "total": 3,
+      "down_rate": 0.0,
+      "weight_delta": 5,
+      "status": "boosted"
+    },
+    "artificial intelligence": {
+      "tag": "artificial intelligence",
+      "up": 2,
+      "down": 0,
+      "total": 2,
+      "down_rate": 0.0,
+      "weight_delta": 5,
+      "status": "boosted"
+    },
+    "embodied intelligence": {
+      "tag": "embodied intelligence",
+      "up": 2,
+      "down": 0,
+      "total": 2,
+      "down_rate": 0.0,
+      "weight_delta": 5,
+      "status": "boosted"
+    },
+    "人工智能": {
+      "tag": "人工智能",
+      "up": 5,
+      "down": 0,
+      "total": 5,
+      "down_rate": 0.0,
+      "weight_delta": 5,
+      "status": "boosted"
+    },
+    "人形机器人": {
+      "tag": "人形机器人",
+      "up": 6,
+      "down": 0,
+      "total": 6,
+      "down_rate": 0.0,
+      "weight_delta": 5,
+      "status": "boosted"
+    },
+    "国标": {
+      "tag": "国标",
+      "up": 3,
+      "down": 0,
+      "total": 3,
+      "down_rate": 0.0,
+      "weight_delta": 5,
+      "status": "boosted"
+    },
+    "机器人": {
+      "tag": "机器人",
+      "up": 6,
+      "down": 0,
+      "total": 6,
+      "down_rate": 0.0,
+      "weight_delta": 5,
+      "status": "boosted"
+    },
+    "通用机器人": {
+      "tag": "通用机器人",
+      "up": 2,
+      "down": 0,
+      "total": 2,
+      "down_rate": 0.0,
+      "weight_delta": 5,
+      "status": "boosted"
+    }
+  },
+  "downweighted_patterns": [],
+  "reason_counts": {},
+  "summary_lines": [
+    "累计偏好反馈：关注 👍 7 条，降权 👎 1 条。",
+    "已加权高信噪比信源（2 个）：sac-tc28-news（+8）、samr-gb-standards（+8）。"
+  ],
+  "recent_votes": [
+    {
+      "project_key": "std:GB/Z 312-2026",
+      "vote": "up",
+      "reason": "",
+      "title": "人工智能 具身智能智能化分级",
+      "source_id": "samr-gb-standards",
+      "track": "standard",
+      "voted_at": "2026-12-25T13:54:57+08:00"
+    },
+    {
+      "project_key": "std:GB/Z 320-2026",
+      "vote": "up",
+      "reason": "",
+      "title": "人工智能 具身智能系统技术规范",
+      "source_id": "samr-gb-standards",
+      "track": "standard",
+      "voted_at": "2026-12-25T13:54:54+08:00"
+    },
+    {
+      "project_key": "std:GB/Z 313-2026",
+      "vote": "up",
+      "reason": "",
+      "title": "人工智能 具身智能大模型系统技术要求",
+      "source_id": "samr-gb-standards",
+      "track": "standard",
+      "voted_at": "2026-12-25T13:54:51+08:00"
+    },
+    {
+      "project_key": "title:768ccbd6416925fb",
+      "vote": "up",
+      "reason": "",
+      "title": "《人工智能 具身智能 智能化分级》等5项信标委归口国家标准化指导性技术文件获批发布",
+      "source_id": "sac-tc28-news",
+      "track": "committee",
+      "voted_at": "2026-12-25T13:52:22+08:00"
+    },
+    {
+      "project_key": "title:53ebfbd7531c08cc",
+      "vote": "down",
+      "reason": "",
+      "title": "【钛晨报】REITs发行交易机制再优化：上交所强调评估定价审慎，推动“长钱长投”；央行与证监会就资本市场流动性保障及稳市机制进行深入讨论；吴永辉将离开字节跳动",
+      "source_id": "tmtpost-rss",
+      "track": "industry",
+      "voted_at": "2026-12-25T13:51:29+08:00"
+    },
+    {
+      "project_key": "title:0580d14255b0aa9b",
+      "vote": "up",
+      "reason": "",
+      "title": "MIIT TC1 WG6具身智能工作组2026年第4次工作组会议成功召开",
+      "source_id": "miit-tc1-news",
+      "track": "committee",
+      "voted_at": "2026-12-25T11:55:39+08:00"
+    },
+    {
+      "project_key": "title:ad8b6e6a7f325137",
+      "vote": "up",
+      "reason": "",
+      "title": "关于公开征求《人形机器人 电气安全要求》等9项强制性国家标准制修订计划项目意见的公示",
+      "source_id": "miit-kjs-bzgf",
+      "track": "committee",
+      "voted_at": "2026-12-25T11:55:32+08:00"
+    },
+    {
+      "project_key": "title:787fc5c95fdeec56",
+      "vote": "up",
+      "reason": "",
+      "title": "工信部等九部门印发《国家人形机器人产业标准体系建设指南（2026版）》",
+      "source_id": "sac-tc28-news",
+      "track": "committee",
+      "voted_at": "2026-12-25T11:55:08+08:00"
+    }
+  ]
+}

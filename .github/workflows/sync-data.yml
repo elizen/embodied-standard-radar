@@ -86,15 +86,17 @@ jobs:
           path: .state/standards.db
           key: standards-db-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Export sanitized public JSON & push to Cloudflare KV
+      - name: Export sanitized public JSON & Pro KV bundle & push to Cloudflare KV
         if: success()
         env:
           RADAR_SYNC_TOKEN: ${{ secrets.RADAR_SYNC_TOKEN }}
         run: |
-          python3 tracker.py export-public --site-dir site --out-dir dist-public
+          python3 tracker.py export-public --site-dir site --out-dir dist-public --pro-dir dist-pro
           test ! -e dist-public/data/sources.json
           test ! -e dist-public/data/feedback_profile.json
-          python3 tracker.py publish-kv --data-dir dist-public/data --endpoint https://robotics.elizen.me/data/_sync
+          test ! -e dist-public/data/pro-standards.json
+          test ! -e dist-public/data/pro-digests.json
+          python3 tracker.py publish-kv --data-dir dist-public/data --pro-dir dist-pro --endpoint https://robotics.elizen.me/data/_sync
 
       - name: Write hourly job summary & self-audit
         if: always() && steps.checkpoint.outputs.db_exists == 'true'

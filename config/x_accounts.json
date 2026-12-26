@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "description": "Curated top AI, Embodied AI & Humanoid Robotics accounts on X (Twitter) for local opencli or X API v2 wire sync.",
+  "accounts": [
+    { "handle": "DrJimFan", "name": "Jim Fan", "org": "NVIDIA GEAR", "tracks": ["tech", "industry"] },
+    { "handle": "sergey_levine", "name": "Sergey Levine", "org": "Physical Intelligence / UC Berkeley", "tracks": ["tech", "industry"] },
+    { "handle": "chelseabfinn", "name": "Chelsea Finn", "org": "Physical Intelligence / Stanford", "tracks": ["tech", "industry"] },
+    { "handle": "karol_hausman", "name": "Karol Hausman", "org": "Physical Intelligence", "tracks": ["tech", "industry"] },
+    { "handle": "LerrelPinto", "name": "Lerrel Pinto", "org": "NYU", "tracks": ["tech"] },
+    { "handle": "shuransong", "name": "Shuran Song", "org": "Stanford", "tracks": ["tech"] },
+    { "handle": "RussTedrake", "name": "Russ Tedrake", "org": "MIT / TRI", "tracks": ["tech"] },
+    { "handle": "GuanyaShi", "name": "Guanya Shi", "org": "CMU", "tracks": ["tech"] },
+    { "handle": "zipengfu", "name": "Zipeng Fu", "org": "Stanford", "tracks": ["tech"] },
+    { "handle": "tonyzhaozh", "name": "Tony Zhao", "org": "Sunday Robotics", "tracks": ["tech", "industry"] },
+    { "handle": "pabbeel", "name": "Pieter Abbeel", "org": "UC Berkeley / Covariant", "tracks": ["tech", "industry"] },
+    { "handle": "_tedxiao", "name": "Ted Xiao", "org": "Google DeepMind", "tracks": ["tech"] },
+    { "handle": "Physical_Int", "name": "Physical Intelligence", "org": "Physical Intelligence", "tracks": ["tech", "industry"] },
+    { "handle": "Figure_robot", "name": "Figure", "org": "Figure AI", "tracks": ["industry", "tech"] },
+    { "handle": "adcock_brett", "name": "Brett Adcock", "org": "Figure AI", "tracks": ["industry", "tech"] },
+    { "handle": "1x_tech", "name": "1X Technologies", "org": "1X", "tracks": ["industry", "tech"] },
+    { "handle": "SkildAI", "name": "Skild AI", "org": "Skild AI", "tracks": ["tech", "industry"] },
+    { "handle": "Tesla_Optimus", "name": "Tesla Optimus", "org": "Tesla", "tracks": ["industry", "tech"] },
+    { "handle": "UnitreeRobotics", "name": "Unitree Robotics", "org": "宇树科技", "tracks": ["industry", "tech"] },
+    { "handle": "AGIBOT_zhiyuan", "name": "AgiBot", "org": "智元机器人", "tracks": ["industry", "tech"] },
+    { "handle": "TheHumanoidHub", "name": "The Humanoid Hub", "org": "Humanoid Hub", "tracks": ["industry"] }
+  ]
+}

@@ -480,9 +480,9 @@ jobs:
           test -s site/data/digests.json
           touch site/.nojekyll
 
-      - name: Build sanitized public site (front-of-house only)
+      - name: Build sanitized public site (front-of-house only) & private Pro KV bundle
         run: |
-          python3 tracker.py export-public --site-dir site --out-dir dist-public
+          python3 tracker.py export-public --site-dir site --out-dir dist-public --pro-dir dist-pro
           test -s dist-public/index.html
           test -s dist-public/data/meta.json
           test -s dist-public/data/radar.json
@@ -490,13 +490,15 @@ jobs:
           test -s dist-public/data/digests.json
           test ! -e dist-public/data/sources.json
           test ! -e dist-public/data/feedback_profile.json
+          test ! -e dist-public/data/pro-standards.json
+          test ! -e dist-public/data/pro-digests.json
 
-      - name: Sync latest snapshot to Cloudflare KV edge data layer
+      - name: Sync latest public & Pro snapshots to Cloudflare KV edge data layer
         if: env.RADAR_SYNC_TOKEN != ''
         env:
           RADAR_SYNC_TOKEN: ${{ secrets.RADAR_SYNC_TOKEN }}
         run: |
-          python3 tracker.py publish-kv --data-dir dist-public/data --endpoint https://robotics.elizen.me/data/_sync
+          python3 tracker.py publish-kv --data-dir dist-public/data --pro-dir dist-pro --endpoint https://robotics.elizen.me/data/_sync
 
       - name: Publish public site to gh-pages branch (Cloudflare Pages)
         run: |

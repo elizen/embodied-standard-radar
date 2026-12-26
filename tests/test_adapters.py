@@ -1000,6 +1000,59 @@ class TestAdapters(unittest.TestCase):
             self.assertIn("雷达自检审计报告", md)
             self.assertGreater(rep.enabled_sources, 60)
 
+    def test_youtube_rss_filters_shorts_and_promo_noise(self) -> None:
+        yt_atom = """<?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015"
+              xmlns:media="http://search.yahoo.com/mrss/"
+              xmlns="http://www.w3.org/2005/Atom">
+          <title>Dwarkesh Podcast</title>
+          <entry>
+            <yt:videoId>abcDEF12345</yt:videoId>
+            <title>Sergey Levine — Why Generalist Robot Foundation Models Are Finally Working</title>
+            <link rel="alternate" href="https://www.youtube.com/watch?v=abcDEF12345"/>
+            <author><name>Dwarkesh Patel</name></author>
+            <published>2026-12-20T16:00:00+00:00</published>
+            <media:group>
+              <media:description>Deep conversation with Sergey Levine on VLA models and embodied intelligence.
+Subscribe to our newsletter: https://example.com
+00:00 Intro</media:description>
+            </media:group>
+          </entry>
+          <entry>
+            <yt:videoId>short123456</yt:videoId>
+            <title>Quick Robot Clip #Shorts</title>
+            <link rel="alternate" href="https://www.youtube.com/shorts/short123456"/>
+            <author><name>Dwarkesh Patel</name></author>
+            <published>2026-12-21T16:00:00+00:00</published>
+          </entry>
+          <entry>
+            <yt:videoId>promo999999</yt:videoId>
+            <title>Merry Christmas Holiday Greetings From Our Robot</title>
+            <link rel="alternate" href="https://www.youtube.com/watch?v=promo999999"/>
+            <author><name>Demo Lab</name></author>
+            <published>2026-12-24T16:00:00+00:00</published>
+          </entry>
+        </feed>
+        """
+        src = SourceConfig(
+            id="yt-dwarkesh",
+            name="Dwarkesh Podcast",
+            track="tech",
+            adapter="youtube_rss",
+            url="https://www.youtube.com/feeds/videos.xml?channel_id=UCXl4i9dYBrFOabk0xGmbkRA",
+            level="视频",
+            params={"video_category": "大佬访谈"},
+        )
+        res = fetch_source(src, fetcher=lambda url, **kw: _mock_resp(url, yt_atom))
+        self.assertIsNone(res.error)
+        self.assertEqual(len(res.items), 1)
+        it = res.items[0]
+        self.assertEqual(it.url, "https://www.youtube.com/watch?v=abcDEF12345")
+        self.assertEqual(it.status, "大佬访谈")
+        self.assertEqual(it.level, "视频")
+        self.assertIn("VLA models", it.summary)
+        self.assertNotIn("Subscribe", it.summary)
+
 
 if __name__ == "__main__":
     unittest.main()

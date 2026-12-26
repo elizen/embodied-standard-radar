@@ -24,6 +24,10 @@
     {
       "pattern": "robotics.elizen.me/data/*",
       "zone_name": "elizen.me"
+    },
+    {
+      "pattern": "robotics.elizen.me/api/*",
+      "zone_name": "elizen.me"
     }
   ]
   // Secret binding set out-of-band (never stored in git):
