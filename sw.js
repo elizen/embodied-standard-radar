@@ -1,0 +1,73 @@
+/* Embodied AI & Standard Radar — Lightweight Cache Service Worker
+ * - /assets/* and /thumb/*: Cache-First (immutable / long-lived)
+ * - / and /data/*.json: Stale-While-Revalidate (instant repeat load, quiet refresh)
+ * - /api/* and non-GET requests: Always bypass SW (never cache authenticated/mutating traffic)
+ */
+
+const SW_VERSION = 'a3e84c8bf1';
+const CACHE_NAME = `radar-sw-${SW_VERSION}`;
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE_NAME));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('radar-sw-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  const p = url.pathname;
+  if (p.startsWith('/api/') || p.startsWith('/cdn-cgi/') || p === '/sw.js') return;
+
+  // Immutable hashed static assets & proxied video thumbnails: Cache-First
+  if (p.startsWith('/assets/') || p.startsWith('/thumb/')) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(req);
+        if (cached) return cached;
+        const fresh = await fetch(req);
+        if (fresh && fresh.ok && fresh.status === 200) {
+          cache.put(req, fresh.clone()).catch(() => {});
+        }
+        return fresh;
+      })
+    );
+    return;
+  }
+
+  // HTML shell & public JSON snapshots: Stale-While-Revalidate
+  if (p === '/' || p === '/index.html' || p.startsWith('/data/')) {
+    const cacheKey = (p === '/' || p === '/index.html') ? new Request(`${url.origin}/`) : req;
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(cacheKey);
+        const networkPromise = fetch(req)
+          .then((fresh) => {
+            if (fresh && fresh.ok && fresh.status === 200) {
+              cache.put(cacheKey, fresh.clone()).catch(() => {});
+            }
+            return fresh;
+          })
+          .catch(() => null);
+
+        if (cached) {
+          event.waitUntil(networkPromise);
+          return cached;
+        }
+        const fresh = await networkPromise;
+        return fresh || new Response('Offline', { status: 503 });
+      })
+    );
+  }
+});
