@@ -22,6 +22,14 @@
   ],
   "routes": [
     {
+      "pattern": "robotics.elizen.me/",
+      "zone_name": "elizen.me"
+    },
+    {
+      "pattern": "robotics.elizen.me/thumb/*",
+      "zone_name": "elizen.me"
+    },
+    {
       "pattern": "robotics.elizen.me/data/*",
       "zone_name": "elizen.me"
     },

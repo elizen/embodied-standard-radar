@@ -75,6 +75,15 @@ export function parseYouTubeId(rawUrl) {
   return m ? m[1] : '';
 }
 
+export function getYouTubeThumbUrl(vid, { isLocal = false, highRes = false } = {}) {
+  const clean = String(vid || '').trim();
+  if (!/^[A-Za-z0-9_-]{11}$/.test(clean)) return '';
+  if (isLocal) {
+    return `https://i.ytimg.com/vi/${clean}/${highRes ? 'maxresdefault' : 'mqdefault'}.jpg`;
+  }
+  return `/thumb/${clean}.jpg${highRes ? '?q=max' : ''}`;
+}
+
 export function formatDateShort(raw) {
   if (!raw) return '';
   const s = String(raw).trim();
@@ -242,12 +251,23 @@ function bootApp() {
     items: [],
     videos: [],
     wireItems: [],
+    bootCounts: null,
+    hasWeeklyDigest: false,
+    fullArchiveLoaded: false,
+    videosLoaded: false,
+    digestsLoaded: false,
+    sessionChecked: false,
     standardsSummary: null,
     publicDigests: { weekly: [], monthly: [] },
     proStandards: null,
     proDigests: null,
     generatedAt: '',
   };
+
+  let _fullArchivePromise = null;
+  let _videosPromise = null;
+  let _digestsPromise = null;
+  let _sessionPromise = null;
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -370,14 +390,17 @@ function bootApp() {
 
   function makeYouTubeThumbImg(vid, altText, lazy) {
     const img = document.createElement('img');
-    img.src = `https://i.ytimg.com/vi/${vid}/maxresdefault.jpg`;
+    img.src = getYouTubeThumbUrl(vid, { isLocal: state.isLocal, highRes: !lazy });
     img.alt = altText;
+    img.decoding = 'async';
     if (lazy) img.loading = 'lazy';
     img.addEventListener('error', () => {
       if (!img.dataset.fb) {
         img.dataset.fb = '1';
-        img.src = `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`;
-        img.style.transform = 'scale(1.18)';
+        img.src = state.isLocal
+          ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`
+          : `/thumb/${vid}.jpg`;
+        if (state.isLocal) img.style.transform = 'scale(1.18)';
       }
     });
     return img;
@@ -394,10 +417,15 @@ function bootApp() {
     canvas.appendChild(hero);
 
     const docPool = state.items.filter((it) => it.media_type !== 'video' && (state.relevance === 'core' ? it.relevance === 'core' : true));
+    const bc = !state.fullArchiveLoaded ? state.bootCounts : null;
     const strip = el('div', 'track-strip');
     const tabs = el('div', 'track-tabs');
     for (const t of TRACKS) {
-      const cnt = t.id === 'all' ? docPool.length : docPool.filter((x) => x.tracks.includes(t.id)).length;
+      const cnt = bc
+        ? (t.id === 'all'
+          ? (state.relevance === 'core' ? bc.core_docs : bc.all_docs)
+          : ((state.relevance === 'core' ? bc.core_tracks : bc.all_tracks)?.[t.id] ?? 0))
+        : (t.id === 'all' ? docPool.length : docPool.filter((x) => x.tracks.includes(t.id)).length);
       const btn = el('button', `track-tab${state.track === t.id ? ' is-active' : ''}`);
       btn.type = 'button';
       btn.appendChild(document.createTextNode(t.label));
@@ -406,6 +434,9 @@ function bootApp() {
         state.track = t.id;
         state.limit = 24;
         renderView();
+        if (!state.fullArchiveLoaded) {
+          ensureFullArchive().then(() => { if (state.view === 'feed') renderView(); });
+        }
       });
       tabs.appendChild(btn);
     }
@@ -420,6 +451,9 @@ function bootApp() {
       state.query = e.target.value;
       state.limit = 24;
       paintMainRows();
+      if (!state.fullArchiveLoaded && state.query.trim()) {
+        ensureFullArchive().then(() => { if (state.view === 'feed') paintMainRows(); });
+      }
     });
     ctrls.appendChild(inp);
 
@@ -431,6 +465,9 @@ function bootApp() {
         state.relevance = val;
         state.limit = 24;
         renderView();
+        if (!state.fullArchiveLoaded && val === 'all') {
+          ensureFullArchive().then(() => { if (state.view === 'feed') renderView(); });
+        }
       });
       rel.appendChild(b);
     });
@@ -440,10 +477,10 @@ function bootApp() {
 
     // Subtle editorial whisper bar (zero backstage stats)
     const dlCount = state.proStandards?.deadlines?.length ?? state.standardsSummary?.open_deadlines_count ?? 0;
-    const latestW = state.publicDigests.weekly?.[0];
+    const hasWeekly = state.hasWeeklyDigest || Boolean(state.publicDigests.weekly?.[0]);
     const wh = el('div', 'pro-whisper');
     const whLeft = el('span');
-    whLeft.appendChild(el('strong', '', `${latestW ? '最新一期深度周报全文开放试读' : '深度周报与标准图谱'}${dlCount ? ` · 近期有 ${dlCount} 项标准处于公示期` : ''}`));
+    whLeft.appendChild(el('strong', '', `${hasWeekly ? '最新一期深度周报全文开放试读' : '深度周报与标准图谱'}${dlCount ? ` · 近期有 ${dlCount} 项标准处于公示期` : ''}`));
     wh.appendChild(whLeft);
     const whLinks = el('div', 'pro-whisper-links');
     const bRep = el('button', 'text-btn', '免费读本周研报 →');
@@ -557,6 +594,20 @@ function bootApp() {
         btn.type = 'button';
         btn.addEventListener('click', () => { state.limit += 30; paintMainRows(); });
         mw.appendChild(btn);
+      } else if (!state.fullArchiveLoaded) {
+        const totalHint = state.bootCounts
+          ? ((state.relevance === 'core' ? state.bootCounts.core_tracks?.[state.track] : state.bootCounts.all_tracks?.[state.track])
+            ?? (state.relevance === 'core' ? state.bootCounts.core_docs : state.bootCounts.all_docs))
+          : 0;
+        if (totalHint > filtered.length) {
+          const btn = el('button', 'text-btn is-muted', `载入全部动态（共 ${totalHint} 条）`);
+          btn.type = 'button';
+          btn.addEventListener('click', () => {
+            btn.textContent = '载入中…';
+            ensureFullArchive().then(() => { state.limit += 30; if (state.view === 'feed') paintMainRows(); });
+          });
+          mw.appendChild(btn);
+        }
       }
     }
     paintMainRows();
@@ -1285,6 +1336,11 @@ function bootApp() {
     inp.value = '';
     paintCmd('');
     inp.focus();
+    if (!state.fullArchiveLoaded) {
+      ensureFullArchive().then(() => {
+        if (!document.getElementById('cmd-dialog').hidden) paintCmd(inp.value);
+      });
+    }
   }
   function closeCmd() {
     document.getElementById('cmd-overlay').hidden = true;
@@ -1392,6 +1448,170 @@ function bootApp() {
     window.history.replaceState(null, '', u.toString());
     window.scrollTo({ top: 0, behavior: 'instant' });
     renderView();
+    if (state.view === 'videos' && !state.videosLoaded) {
+      ensureVideos().then(() => { if (state.view === 'videos') renderView(); });
+    } else if (state.view === 'reports' && !state.digestsLoaded) {
+      ensureDigests().then(() => { if (state.view === 'reports') renderView(); });
+    } else if (state.view === 'standards') {
+      if (!state.fullArchiveLoaded) {
+        ensureFullArchive().then(() => { if (state.view === 'standards') renderView(); });
+      }
+      ensureSessionChecked();
+    }
+  }
+
+  function applyItemsArray(rawList) {
+    return (rawList || [])
+      .filter((it) => !(it.feedback && it.feedback.vote === 'down'))
+      .map(normalizeItem)
+      .sort((a, b) => (b.effective_date || '').localeCompare(a.effective_date || ''));
+  }
+
+  function applyBootstrapPayload(boot) {
+    if (!boot || !Array.isArray(boot.items)) return false;
+    state.generatedAt = boot.generated_at || state.generatedAt;
+    state.items = applyItemsArray(boot.items);
+    if (Array.isArray(boot.wire)) state.wireItems = boot.wire;
+    if (boot.counts) state.bootCounts = boot.counts;
+    if (boot.has_weekly_digest !== undefined) state.hasWeeklyDigest = Boolean(boot.has_weekly_digest);
+    if (boot.standards_summary) state.standardsSummary = boot.standards_summary;
+    return true;
+  }
+
+  function saveBootCache(boot) {
+    try {
+      localStorage.setItem('radar_boot_cache_v1', JSON.stringify(boot));
+    } catch { /* ignore quota */ }
+  }
+
+  function loadBootCache() {
+    try {
+      const raw = localStorage.getItem('radar_boot_cache_v1');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && Array.isArray(parsed.items) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function ensureFullArchive() {
+    if (state.fullArchiveLoaded) return;
+    if (_fullArchivePromise) return _fullArchivePromise;
+    _fullArchivePromise = (async () => {
+      try {
+        const resp = await fetch('./data/radar.json');
+        if (!resp.ok) return;
+        const radar = await resp.json();
+        state.generatedAt = radar.generated_at || state.generatedAt;
+        state.items = applyItemsArray(radar.items || []);
+        const vids = state.items.filter((it) => it.media_type === 'video' && it.video_id);
+        if (vids.length > 0 || !state.videosLoaded) {
+          state.videos = vids;
+          state.videosLoaded = true;
+        }
+        if (radar.standards_summary) state.standardsSummary = radar.standards_summary;
+        state.fullArchiveLoaded = true;
+        if (state.isLocal && !state.proStandards) {
+          state.proStandards = buildLocalStandardsPayload(state.items, formatDateShort(state.generatedAt) || '2026-12-26');
+        }
+        if (!state.standardsSummary) {
+          const built = buildLocalStandardsPayload(state.items, formatDateShort(state.generatedAt) || '2026-12-26');
+          state.standardsSummary = {
+            total: built.total,
+            stage_counts: built.stage_counts,
+            open_deadlines_count: built.deadlines.length,
+            level_breakdown: built.level_breakdown,
+            top_orgs_preview: built.top_orgs.slice(0, 3),
+            top_committees_preview: built.top_committees.slice(0, 3),
+            sample_deadlines: built.deadlines.slice(0, 3),
+            sample_standards: built.items.slice(0, 3),
+          };
+        }
+      } catch {
+        // non-fatal; keep bootstrap view usable
+      } finally {
+        _fullArchivePromise = null;
+      }
+    })();
+    return _fullArchivePromise;
+  }
+
+  async function ensureVideos() {
+    if (state.videosLoaded) return;
+    if (_videosPromise) return _videosPromise;
+    _videosPromise = (async () => {
+      try {
+        const resp = await fetch('./data/videos.json');
+        if (resp.ok) {
+          const data = await resp.json();
+          state.videos = applyItemsArray(data.items || []).filter((it) => it.media_type === 'video' && it.video_id);
+          state.videosLoaded = true;
+          return;
+        }
+      } catch { /* fallback below */ }
+      await ensureFullArchive();
+    })().finally(() => { _videosPromise = null; });
+    return _videosPromise;
+  }
+
+  async function ensureDigests() {
+    if (state.digestsLoaded) return;
+    if (_digestsPromise) return _digestsPromise;
+    _digestsPromise = (async () => {
+      try {
+        const resp = await fetch('./data/digests.json');
+        if (resp.ok) {
+          state.publicDigests = await resp.json();
+          state.hasWeeklyDigest = Boolean(state.publicDigests.weekly?.[0]);
+          if (state.isLocal) state.proDigests = state.publicDigests;
+          state.digestsLoaded = true;
+        }
+      } catch { /* ignore */ }
+    })().finally(() => { _digestsPromise = null; });
+    return _digestsPromise;
+  }
+
+  async function ensureSessionChecked(force = false) {
+    if (state.isLocal) return { pro: true };
+    if (state.sessionChecked && !force) return { pro: state.isPro };
+    if (_sessionPromise) return _sessionPromise;
+    _sessionPromise = fetch('/api/auth/session', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : { pro: false }))
+      .catch(() => ({ pro: false }))
+      .then(async (sess) => {
+        state.sessionChecked = true;
+        if (sess && sess.pro) {
+          state.isPro = true;
+          state.proExpiresAt = sess.expires_at || '';
+          try { localStorage.setItem('radar_pro_hint', '1'); } catch { /* ignore */ }
+          await loadProPayloads();
+          syncSubUI();
+          if (state.view === 'standards' || state.view === 'reports') renderView();
+        } else {
+          try { localStorage.removeItem('radar_pro_hint'); } catch { /* ignore */ }
+        }
+        return sess;
+      })
+      .finally(() => { _sessionPromise = null; });
+    return _sessionPromise;
+  }
+
+  function scheduleIdlePrefetch() {
+    const run = () => {
+      ensureFullArchive().then(() => {
+        if (state.view === 'feed' && !state.query) {
+          const prevY = window.scrollY;
+          renderView();
+          if (prevY > 0) window.scrollTo({ top: prevY, behavior: 'instant' });
+        }
+      });
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(run, { timeout: 1800 });
+    } else {
+      setTimeout(run, 800);
+    }
   }
 
   function renderView() {
@@ -1420,6 +1640,12 @@ function bootApp() {
     document.querySelectorAll('#primary-nav .nav-link, #mobile-nav .mnav-btn').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.view === state.view);
       btn.addEventListener('click', () => switchView(btn.dataset.view));
+      btn.addEventListener('pointerenter', () => {
+        const dv = btn.dataset.view;
+        if (dv === 'videos') ensureVideos();
+        else if (dv === 'reports') ensureDigests();
+        else if (dv === 'standards') { ensureFullArchive(); ensureSessionChecked(); }
+      }, { once: true });
     });
     document.getElementById('brand-home').addEventListener('click', () => switchView('feed'));
     document.querySelectorAll('[data-jump]').forEach((btn) => {
@@ -1427,7 +1653,10 @@ function bootApp() {
     });
     document.getElementById('btn-theme').addEventListener('click', () => applyTheme(state.theme === 'light' ? 'dark' : 'light'));
     document.getElementById('btn-search').addEventListener('click', openCmd);
-    document.getElementById('btn-subscribe').addEventListener('click', openSubModal);
+    document.getElementById('btn-subscribe').addEventListener('click', () => {
+      openSubModal();
+      ensureSessionChecked();
+    });
     document.getElementById('sub-close').addEventListener('click', closeSubModal);
     document.getElementById('sub-overlay').addEventListener('click', closeSubModal);
     document.getElementById('cmd-overlay').addEventListener('click', closeCmd);
@@ -1455,6 +1684,7 @@ function bootApp() {
         }
         state.isPro = true;
         state.proExpiresAt = data.expires_at || '';
+        try { localStorage.setItem('radar_pro_hint', '1'); } catch { /* ignore */ }
         input.value = '';
         await loadProPayloads();
         syncSubUI();
@@ -1473,6 +1703,7 @@ function bootApp() {
       state.isPro = false;
       state.proStandards = null;
       state.proDigests = null;
+      try { localStorage.removeItem('radar_pro_hint'); } catch { /* ignore */ }
       syncSubUI();
       closeSubModal();
       renderView();
@@ -1485,55 +1716,90 @@ function bootApp() {
       else if (e.key === 'Escape') { closeCmd(); closeSheet(); closeSubModal(); }
     });
 
-    // Fetch public snapshots + check Pro session on remote host
-    const sessionPromise = state.isLocal
-      ? Promise.resolve({ pro: true })
-      : fetch('/api/auth/session', { credentials: 'same-origin' })
-          .then((r) => (r.ok ? r.json() : { pro: false }))
-          .catch(() => ({ pro: false }));
+    // Register lightweight Service Worker for instant repeat visits on remote host
+    if (!state.isLocal && 'serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }, { once: true });
+    }
 
-    const [rResp, dResp, wResp, sess] = await Promise.all([
-      fetch('./data/radar.json'),
-      fetch('./data/digests.json').catch(() => null),
-      fetch('./data/wire.json').catch(() => null),
-      sessionPromise,
-    ]);
+    // L0: Instant zero-network paint from edge-injected bootstrap payload (single RTT!)
+    let bootLoaded = false;
+    const bootTag = document.getElementById('__RADAR_BOOT__');
+    if (bootTag && bootTag.textContent) {
+      try {
+        const inlineBoot = JSON.parse(bootTag.textContent);
+        if (applyBootstrapPayload(inlineBoot)) {
+          bootLoaded = true;
+          saveBootCache(inlineBoot);
+        }
+      } catch { /* ignore malformed inline payload */ }
+    }
 
-    const radar = await rResp.json();
-    const digests = dResp && dResp.ok ? await dResp.json() : { weekly: [], monthly: [] };
-    const wire = wResp && wResp.ok ? await wResp.json() : { items: [] };
+    // L1: Instant localStorage cache hydration while fetching fresh bootstrap.json (remote only; local dev serves full radar.json)
+    if (!bootLoaded && !state.isLocal) {
+      const cached = loadBootCache();
+      if (cached && applyBootstrapPayload(cached)) {
+        bootLoaded = true;
+        syncSubUI();
+        renderView();
+      }
+      try {
+        const bResp = await fetch('./data/bootstrap.json');
+        if (bResp.ok) {
+          const boot = await bResp.json();
+          if (applyBootstrapPayload(boot)) {
+            bootLoaded = true;
+            saveBootCache(boot);
+          }
+        }
+      } catch { /* fallback below */ }
+    }
 
-    state.generatedAt = radar.generated_at || '';
-    state.items = (radar.items || [])
-      .filter((it) => !(it.feedback && it.feedback.vote === 'down'))
-      .map(normalizeItem)
-      .sort((a, b) => (b.effective_date || '').localeCompare(a.effective_date || ''));
-    state.videos = state.items.filter((it) => it.media_type === 'video' && it.video_id);
-    state.wireItems = Array.isArray(wire.items) ? wire.items : [];
-    state.standardsSummary = radar.standards_summary || null;
-    state.publicDigests = digests;
-
-    if (sess && sess.pro) {
-      state.isPro = true;
-      state.proExpiresAt = sess.expires_at || '';
-      await loadProPayloads();
-    } else if (!state.standardsSummary) {
-      // Fallback summary for local dev when viewing static copy
-      const built = buildLocalStandardsPayload(state.items, formatDateShort(state.generatedAt) || '2026-12-26');
-      state.standardsSummary = {
-        total: built.total,
-        stage_counts: built.stage_counts,
-        open_deadlines_count: built.deadlines.length,
-        level_breakdown: built.level_breakdown,
-        top_orgs_preview: built.top_orgs.slice(0, 3),
-        top_committees_preview: built.top_committees.slice(0, 3),
-        sample_deadlines: built.deadlines.slice(0, 3),
-        sample_standards: built.items.slice(0, 3),
-      };
+    // Local dev or cold fallback: load full radar.json directly
+    if (!bootLoaded) {
+      const [rResp, dResp, wResp] = await Promise.all([
+        fetch('./data/radar.json'),
+        fetch('./data/digests.json').catch(() => null),
+        state.isLocal ? Promise.resolve(null) : fetch('./data/wire.json').catch(() => null),
+      ]);
+      const radar = await rResp.json();
+      const digests = dResp && dResp.ok ? await dResp.json() : { weekly: [], monthly: [] };
+      const wire = wResp && wResp.ok ? await wResp.json() : { items: [] };
+      state.generatedAt = radar.generated_at || '';
+      state.items = applyItemsArray(radar.items || []);
+      state.videos = state.items.filter((it) => it.media_type === 'video' && it.video_id);
+      state.wireItems = Array.isArray(wire.items) ? wire.items : [];
+      state.standardsSummary = radar.standards_summary || null;
+      state.publicDigests = digests;
+      state.fullArchiveLoaded = true;
+      state.videosLoaded = true;
+      state.digestsLoaded = true;
+      if (state.isLocal) {
+        await loadProPayloads();
+      }
     }
 
     syncSubUI();
     renderView();
+
+    // L2: Load view-specific payloads on demand without ever blocking first paint
+    if (state.view === 'videos' && !state.videosLoaded) {
+      ensureVideos().then(() => { if (state.view === 'videos') renderView(); });
+    } else if (state.view === 'reports' && !state.digestsLoaded) {
+      ensureDigests().then(() => { if (state.view === 'reports') renderView(); });
+    } else if (state.view === 'standards' && !state.fullArchiveLoaded) {
+      ensureFullArchive().then(() => { if (state.view === 'standards') renderView(); });
+    } else if (!state.fullArchiveLoaded) {
+      scheduleIdlePrefetch();
+    }
+
+    // Non-blocking background Pro session check ONLY when hinted or viewing gated pages
+    let proHint = false;
+    try { proHint = localStorage.getItem('radar_pro_hint') === '1'; } catch { /* ignore */ }
+    if (!state.isLocal && (proHint || state.view === 'standards' || state.view === 'reports')) {
+      ensureSessionChecked();
+    }
   }
 
   init().catch((err) => {

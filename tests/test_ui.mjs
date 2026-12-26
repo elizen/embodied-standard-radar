@@ -13,6 +13,7 @@ import {
   isLocalHostname,
   safeExternalUrl,
   parseYouTubeId,
+  getYouTubeThumbUrl,
   formatDateShort,
   shortOrgName,
   computeItemTracks,
@@ -78,6 +79,14 @@ test('parseYouTubeId extracts 11-char IDs from watch and youtu.be URLs only', ()
   assert.equal(parseYouTubeId('https://www.youtube.com/shorts/abcdefghijk'), '');
   assert.equal(parseYouTubeId('https://std.samr.gov.cn/gb/123'), '');
   assert.equal(parseYouTubeId(null), '');
+});
+
+test('getYouTubeThumbUrl routes public thumbnails through same-origin /thumb/ proxy', () => {
+  assert.equal(getYouTubeThumbUrl('sGZ0QzPAPuw', { isLocal: false, highRes: false }), '/thumb/sGZ0QzPAPuw.jpg');
+  assert.equal(getYouTubeThumbUrl('sGZ0QzPAPuw', { isLocal: false, highRes: true }), '/thumb/sGZ0QzPAPuw.jpg?q=max');
+  assert.equal(getYouTubeThumbUrl('sGZ0QzPAPuw', { isLocal: true, highRes: false }), 'https://i.ytimg.com/vi/sGZ0QzPAPuw/mqdefault.jpg');
+  assert.equal(getYouTubeThumbUrl('sGZ0QzPAPuw', { isLocal: true, highRes: true }), 'https://i.ytimg.com/vi/sGZ0QzPAPuw/maxresdefault.jpg');
+  assert.equal(getYouTubeThumbUrl('../../etc/passwd', { isLocal: false }), '');
 });
 
 /* ==========================================================================
@@ -247,13 +256,19 @@ test('5-pillar navigation constants remain intact', () => {
    4. Static Security & Backstage Hygiene Audit on Production Frontend Files
    ========================================================================== */
 
-test('production frontend uses zero innerHTML/insertAdjacentHTML and leaks zero backstage telemetry', () => {
+test('production frontend uses zero innerHTML/insertAdjacentHTML, zero Google Fonts, and leaks zero backstage telemetry', () => {
   const jsSrc = fs.readFileSync(path.join(SITE_DIR, 'assets/app.js'), 'utf-8');
   const htmlSrc = fs.readFileSync(path.join(SITE_DIR, 'index.html'), 'utf-8');
+  const cssSrc = fs.readFileSync(path.join(SITE_DIR, 'assets/app.css'), 'utf-8');
+  const swSrc = fs.readFileSync(path.join(SITE_DIR, 'sw.js'), 'utf-8');
 
   assert.equal(/\.innerHTML\s*=/.test(jsSrc), false, 'app.js must never assign innerHTML');
   assert.equal(/insertAdjacentHTML/.test(jsSrc), false, 'app.js must never call insertAdjacentHTML');
   assert.equal(/document\.write/.test(jsSrc), false, 'app.js must never call document.write');
+  assert.equal(/document\.write/.test(htmlSrc), false, 'index.html must never call document.write');
+  assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(htmlSrc), false, 'index.html must not load blocked Google Fonts');
+  assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(cssSrc), false, 'app.css must not load blocked Google Fonts');
+  assert.equal(swSrc.includes("'/api/'"), true, 'sw.js must bypass authenticated /api/ routes');
 
   // Ensure public HTML shell contains zero backstage wording
   for (const forbidden of ['信源健康度', '同步于', '个信源', '数据口径', '本轮新发现']) {

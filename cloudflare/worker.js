@@ -1,10 +1,12 @@
 /**
- * Embodied AI & Standard Radar — Edge Data & Pro Subscription Auth Worker
+ * Embodied AI & Standard Radar — Edge Performance, Data & Pro Auth Worker
  *
  * Routes on robotics.elizen.me:
- *  - GET  /data/{meta,radar,changes,digests,wire}.json -> Public free layer from RADAR_KV
+ *  - GET  /                                            -> Edge HTML with injected __RADAR_BOOT__ + PoP Cache (Single RTT!)
+ *  - GET  /thumb/<11-char-yt-id>.jpg                   -> China-accessible cached YouTube thumbnail proxy (30d immutable)
+ *  - GET  /data/{meta,bootstrap,videos,radar,changes,digests,wire}.json -> PoP-cached public layer from RADAR_KV (+ ETag 304)
  *  - GET  /data/{sources,feedback_profile,pro-*}.json  -> Strict HTTP 404
- *  - PUT  /data/_sync/<file>                           -> Bearer INGEST_TOKEN -> write to RADAR_KV
+ *  - PUT  /data/_sync/<file>                           -> Bearer INGEST_TOKEN -> write to RADAR_KV & purge PoP cache
  *  - PUT  /api/_admin/keys                             -> Bearer INGEST_TOKEN -> register Pro key hash
  *  - DELETE /api/_admin/keys/<hash>                    -> Bearer INGEST_TOKEN -> revoke Pro key
  *  - POST /api/auth/activate                           -> Validate Access Key -> set HttpOnly Pro cookie
@@ -15,6 +17,8 @@
 
 const PUBLIC_FILES = new Set([
   "meta.json",
+  "bootstrap.json",
+  "videos.json",
   "radar.json",
   "changes.json",
   "digests.json",
@@ -32,8 +36,12 @@ const PRO_ROUTES = {
   "/api/pro/digests.json": "pro-digests.json",
 };
 
+const THUMB_RE = /^\/thumb\/([A-Za-z0-9_-]{11})\.jpg$/;
 const MAX_PAYLOAD_BYTES = 16 * 1024 * 1024;
 const SESSION_COOKIE = "radar_pro_session";
+const DATA_CACHE_CONTROL = "public, max-age=120, s-maxage=300, stale-while-revalidate=1800";
+const HTML_CACHE_CONTROL = "public, max-age=30, s-maxage=120, stale-while-revalidate=600";
+const THUMB_CACHE_CONTROL = "public, max-age=2592000, immutable";
 
 const COMMON_SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -111,6 +119,13 @@ function notFoundResponse() {
   );
 }
 
+function etagMatches(ifNoneMatch, currentEtag) {
+  if (!ifNoneMatch || !currentEtag) return false;
+  const norm = (s) => s.trim().replace(/^W\//, "");
+  const target = norm(currentEtag);
+  return ifNoneMatch.split(",").some((part) => part.trim() === "*" || norm(part) === target);
+}
+
 async function lookupActiveProKey(env, keyHash) {
   if (!keyHash || !/^[0-9a-f]{64}$/.test(keyHash)) return null;
   const raw = await env.RADAR_KV.get(`pro_key:${keyHash}`, { type: "json" });
@@ -126,7 +141,6 @@ async function authenticateProRequest(request, env) {
   const secret = env.INGEST_TOKEN || "";
   if (!secret) return null;
 
-  // 1. Check Authorization: Bearer rbt_live_...
   const auth = request.headers.get("Authorization") || "";
   if (auth.startsWith("Bearer ")) {
     const provided = auth.slice(7).trim();
@@ -137,7 +151,6 @@ async function authenticateProRequest(request, env) {
     }
   }
 
-  // 2. Check HttpOnly signed session cookie
   const cookies = parseCookies(request.headers.get("Cookie") || "");
   const token = cookies[SESSION_COOKIE] || "";
   const parts = token.split(".");
@@ -155,8 +168,131 @@ async function authenticateProRequest(request, env) {
   return { hash: keyHash, record };
 }
 
+async function handleRootHtml(request, env, ctx, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return fetch(request);
+  }
+  const cache = caches.default;
+  const cacheKey = new Request(`${url.origin}/`, { method: "GET" });
+
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    const hitHeaders = new Headers(cached.headers);
+    hitHeaders.set("X-Radar-Cache", "HIT");
+    return new Response(request.method === "HEAD" ? null : cached.body, {
+      status: cached.status,
+      headers: hitHeaders,
+    });
+  }
+
+  // Parallel origin HTML + edge KV bootstrap read
+  const [originResp, bootText] = await Promise.all([
+    fetch(new Request(`${url.origin}/index.html`, { method: "GET" }), {
+      cf: { cacheTtl: 120, cacheEverything: true },
+    }).catch(() => fetch(request)),
+    env.RADAR_KV.get("bootstrap.json", { type: "text", cacheTtl: 120 }).catch(() => null),
+  ]);
+
+  if (!originResp || !originResp.ok) {
+    return originResp || fetch(request);
+  }
+
+  let html = await originResp.text();
+  const headers = new Headers(originResp.headers);
+  headers.delete("Content-Length");
+  headers.delete("Content-Encoding");
+  headers.delete("ETag");
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Cache-Control", HTML_CACHE_CONTROL);
+  headers.set("X-Radar-Cache", "MISS");
+  Object.entries(COMMON_SECURITY_HEADERS).forEach(([k, v]) => headers.set(k, v));
+
+  // Extract hashed modulepreload link so Cloudflare can emit 103 Early Hints
+  const jsMatch = html.match(/src="(\.\/assets\/app\.js\?v=[0-9a-f]+)"/);
+  if (jsMatch) {
+    const absJs = jsMatch[1].slice(1); // /assets/app.js?v=...
+    headers.append("Link", `<${absJs}>; rel=modulepreload; as=script`);
+  }
+
+  if (bootText && bootText.startsWith("{")) {
+    const safeJson = bootText.replace(/<\//g, "<\\/");
+    const injectTag = `<script id="__RADAR_BOOT__" type="application/json">${safeJson}</script>\n</body>`;
+    if (html.includes("</body>")) {
+      html = html.replace("</body>", injectTag);
+      headers.set("X-Radar-Boot", "injected");
+    }
+  } else {
+    headers.set("X-Radar-Boot", "none");
+  }
+
+  const response = new Response(html, { status: 200, headers });
+  if (ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(cache.put(cacheKey, response.clone()).catch(() => {}));
+  }
+  return request.method === "HEAD" ? new Response(null, { status: 200, headers }) : response;
+}
+
+async function handleThumbProxy(request, ctx, url, vid) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method Not Allowed", { status: 405 });
+  }
+  const wantMax = url.searchParams.get("q") === "max";
+  const cache = caches.default;
+  const cacheKey = new Request(`${url.origin}/thumb/${vid}.jpg${wantMax ? "?q=max" : ""}`, { method: "GET" });
+
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    const hitHeaders = new Headers(cached.headers);
+    hitHeaders.set("X-Radar-Cache", "HIT");
+    return new Response(request.method === "HEAD" ? null : cached.body, {
+      status: cached.status,
+      headers: hitHeaders,
+    });
+  }
+
+  const candidates = wantMax
+    ? [`https://i.ytimg.com/vi/${vid}/maxresdefault.jpg`, `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`]
+    : [`https://i.ytimg.com/vi/${vid}/mqdefault.jpg`, `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`];
+
+  let upstream = null;
+  for (const target of candidates) {
+    try {
+      const r = await fetch(target, {
+        headers: { "User-Agent": "Mozilla/5.0" },
+        cf: { cacheTtl: 2592000, cacheEverything: true },
+      });
+      if (r.ok && r.status === 200) {
+        upstream = r;
+        break;
+      }
+    } catch {
+      // try fallback
+    }
+  }
+  if (!upstream) {
+    return new Response("Thumbnail unavailable", {
+      status: 404,
+      headers: { "Cache-Control": "public, max-age=300", ...COMMON_SECURITY_HEADERS },
+    });
+  }
+
+  const bodyBuf = await upstream.arrayBuffer();
+  const headers = {
+    "Content-Type": upstream.headers.get("Content-Type") || "image/jpeg",
+    "Cache-Control": THUMB_CACHE_CONTROL,
+    "X-Radar-Cache": "MISS",
+    "Access-Control-Allow-Origin": "*",
+    ...COMMON_SECURITY_HEADERS,
+  };
+  const resp = new Response(bodyBuf, { status: 200, headers });
+  if (ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(cache.put(cacheKey, resp.clone()).catch(() => {}));
+  }
+  return request.method === "HEAD" ? new Response(null, { status: 200, headers }) : resp;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const pathname = url.pathname;
 
@@ -171,6 +307,17 @@ export default {
             "Access-Control-Max-Age": "86400",
           },
         });
+      }
+
+      // 0a. Edge HTML shell with zero-RTT __RADAR_BOOT__ injection
+      if (pathname === "/") {
+        return handleRootHtml(request, env, ctx, url);
+      }
+
+      // 0b. China-accessible YouTube thumbnail proxy (strict 11-char ID whitelist, zero SSRF)
+      const thumbMatch = pathname.match(THUMB_RE);
+      if (thumbMatch) {
+        return handleThumbProxy(request, ctx, url, thumbMatch[1]);
       }
 
       // 1. Authenticated hourly data ingest: PUT /data/_sync/<file>
@@ -207,6 +354,16 @@ export default {
         await env.RADAR_KV.put(filename, buf, {
           metadata: { updatedAt, bytes: buf.byteLength },
         });
+
+        // Best-effort purge of local PoP edge cache for instant freshness after sync
+        if (ctx && typeof ctx.waitUntil === "function") {
+          const cache = caches.default;
+          ctx.waitUntil(cache.delete(new Request(`${url.origin}/data/${filename}`, { method: "GET" })).catch(() => {}));
+          if (filename === "bootstrap.json" || filename === "meta.json") {
+            ctx.waitUntil(cache.delete(new Request(`${url.origin}/`, { method: "GET" })).catch(() => {}));
+          }
+        }
+
         console.log(JSON.stringify({ event: "sync_updated", file: filename, bytes: buf.byteLength, updatedAt }));
         return jsonResponse({ ok: true, file: filename, bytes: buf.byteLength, updated_at: updatedAt });
       }
@@ -240,7 +397,7 @@ export default {
         return jsonResponse({ error: "Method not allowed" }, 405);
       }
 
-      // 3. Subscriber Auth Endpoints: /api/auth/{activate,session,logout}
+      // 3. Subscriber Auth Endpoints (NEVER cached): /api/auth/{activate,session,logout}
       if (pathname === "/api/auth/activate") {
         if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
         const body = await request.json().catch(() => null);
@@ -253,7 +410,7 @@ export default {
         if (!record) {
           return jsonResponse({ ok: false, error: "订阅码无效或已过期" }, 401);
         }
-        const maxAgeSec = 30 * 86400; // 30-day rolling browser session (still re-checks KV on every Pro fetch)
+        const maxAgeSec = 30 * 86400;
         const expSec = Math.floor(Date.now() / 1000) + maxAgeSec;
         const sig = await hmacSignHex(env.INGEST_TOKEN || "", `${keyHash}.${expSec}`);
         const cookieVal = `${SESSION_COOKIE}=${keyHash}.${expSec}.${sig}; Path=/; Max-Age=${maxAgeSec}; HttpOnly; Secure; SameSite=Lax`;
@@ -280,7 +437,7 @@ export default {
         );
       }
 
-      // 4. Strictly Authenticated Pro Data Endpoints: /api/pro/{standards,digests}.json
+      // 4. Strictly Authenticated Pro Data Endpoints (NEVER cached): /api/pro/{standards,digests}.json
       if (PRO_ROUTES[pathname]) {
         if (request.method !== "GET" && request.method !== "HEAD") {
           return jsonResponse({ error: "Method not allowed" }, 405);
@@ -304,7 +461,7 @@ export default {
         return new Response(request.method === "HEAD" ? null : value, { status: 200, headers });
       }
 
-      // 5. Public free data reads: GET/HEAD /data/<file>
+      // 5. Public free data reads with PoP Cache + ETag 304: GET/HEAD /data/<file>
       if (pathname.startsWith("/data/")) {
         if (request.method !== "GET" && request.method !== "HEAD") {
           return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "GET, HEAD, OPTIONS" });
@@ -313,32 +470,85 @@ export default {
         if (!PUBLIC_FILES.has(filename)) {
           return notFoundResponse();
         }
-        const { value, metadata } = await env.RADAR_KV.getWithMetadata(filename, { type: "stream" });
+
+        const cache = caches.default;
+        const cacheKey = new Request(`${url.origin}/data/${filename}`, { method: "GET" });
+        const ifNoneMatch = request.headers.get("If-None-Match") || "";
+
+        const cached = await cache.match(cacheKey);
+        if (cached) {
+          const cEtag = cached.headers.get("ETag") || "";
+          if (etagMatches(ifNoneMatch, cEtag)) {
+            return new Response(null, {
+              status: 304,
+              headers: {
+                ETag: cEtag,
+                "Cache-Control": DATA_CACHE_CONTROL,
+                "X-Radar-Cache": "HIT",
+                ...COMMON_SECURITY_HEADERS,
+              },
+            });
+          }
+          const hitHeaders = new Headers(cached.headers);
+          hitHeaders.set("X-Radar-Cache", "HIT");
+          return new Response(request.method === "HEAD" ? null : cached.body, {
+            status: cached.status,
+            headers: hitHeaders,
+          });
+        }
+
+        const { value, metadata } = await env.RADAR_KV.getWithMetadata(filename, {
+          type: "arrayBuffer",
+          cacheTtl: 120,
+        });
         if (value !== null) {
           const updatedAt = metadata && typeof metadata.updatedAt === "string" ? metadata.updatedAt : "";
+          const etag = updatedAt ? `"kv-${filename}-${updatedAt}"` : "";
+          if (etagMatches(ifNoneMatch, etag)) {
+            return new Response(null, {
+              status: 304,
+              headers: {
+                ETag: etag,
+                "Cache-Control": DATA_CACHE_CONTROL,
+                "X-Radar-Cache": "MISS",
+                ...COMMON_SECURITY_HEADERS,
+              },
+            });
+          }
           const headers = {
             "Content-Type": "application/json; charset=utf-8",
-            "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+            "Cache-Control": DATA_CACHE_CONTROL,
             "X-Radar-Data-Source": "cloudflare-kv",
+            "X-Radar-Cache": "MISS",
             "Access-Control-Allow-Origin": "*",
             ...COMMON_SECURITY_HEADERS,
           };
-          if (updatedAt) {
-            headers["X-Radar-Updated-At"] = updatedAt;
-            headers["ETag"] = `"kv-${filename}-${updatedAt}"`;
+          if (updatedAt) headers["X-Radar-Updated-At"] = updatedAt;
+          if (etag) headers["ETag"] = etag;
+          const resp = new Response(value, { status: 200, headers });
+          if (ctx && typeof ctx.waitUntil === "function") {
+            ctx.waitUntil(cache.put(cacheKey, resp.clone()).catch(() => {}));
           }
-          return new Response(request.method === "HEAD" ? null : value, { status: 200, headers });
+          return request.method === "HEAD" ? new Response(null, { status: 200, headers }) : resp;
         }
 
-        // Cold-start fallback for wire.json (return clean empty wire if not synced yet)
+        // Cold-start fallback for wire.json (cached 60s to prevent repeated slow misses)
         if (filename === "wire.json") {
-          return jsonResponse({ generated_at: "", items: [] }, 200, { "Access-Control-Allow-Origin": "*" });
+          const wireResp = jsonResponse({ generated_at: "", items: [] }, 200, {
+            "Cache-Control": "public, max-age=60, s-maxage=120",
+            "X-Radar-Cache": "MISS",
+            "Access-Control-Allow-Origin": "*",
+          });
+          if (ctx && typeof ctx.waitUntil === "function") {
+            ctx.waitUntil(cache.put(cacheKey, wireResp.clone()).catch(() => {}));
+          }
+          return wireResp;
         }
 
         const originResp = await fetch(request);
         const fallbackHeaders = new Headers(originResp.headers);
         fallbackHeaders.set("X-Radar-Data-Source", "pages-fallback");
-        fallbackHeaders.set("Cache-Control", "public, max-age=60");
+        fallbackHeaders.set("Cache-Control", "public, max-age=60, s-maxage=120");
         return new Response(request.method === "HEAD" ? null : originResp.body, {
           status: originResp.status,
           headers: fallbackHeaders,

@@ -92,6 +92,8 @@ jobs:
           RADAR_SYNC_TOKEN: ${{ secrets.RADAR_SYNC_TOKEN }}
         run: |
           python3 tracker.py export-public --site-dir site --out-dir dist-public --pro-dir dist-pro
+          test -s dist-public/data/bootstrap.json
+          test -s dist-public/data/videos.json
           test ! -e dist-public/data/sources.json
           test ! -e dist-public/data/feedback_profile.json
           test ! -e dist-public/data/pro-standards.json

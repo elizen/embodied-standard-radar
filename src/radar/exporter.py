@@ -21,12 +21,90 @@ from .models import now_iso
 from .storage import RadarStorage
 
 
-def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+def _write_json_atomic(path: Path, payload: dict[str, Any], *, compact: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_name(f".{path.name}.tmp.{os.getpid()}")
-    content = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+    if compact:
+        content = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    else:
+        content = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
     tmp_path.write_text(content, encoding="utf-8")
     os.replace(tmp_path, path)
+
+
+_CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+
+
+def _minify_css(css_text: str) -> str:
+    """Pure-stdlib safe CSS minifier (strips comments & excess whitespace while keeping quoted strings intact)."""
+    out: list[str] = []
+    i = 0
+    n = len(css_text)
+    in_str = ""
+    while i < n:
+        ch = css_text[i]
+        if in_str:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                i += 1
+                out.append(css_text[i])
+            elif ch == in_str:
+                in_str = ""
+            i += 1
+            continue
+        if ch in ('"', "'"):
+            in_str = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and css_text[i + 1] == "*":
+            end = css_text.find("*/", i + 2)
+            i = n if end == -1 else end + 2
+            continue
+        if ch.isspace():
+            if out and not out[-1].isspace() and out[-1] not in "{}:;,>+~(":
+                out.append(" ")
+            i += 1
+            continue
+        if ch in "{}:;,>+~)" and out and out[-1] == " ":
+            out.pop()
+        out.append(ch)
+        i += 1
+    return "".join(out).strip()
+
+
+_REDUNDANT_PUBLIC_KEYS = ("thumbnail_url", "first_seen", "last_seen")
+_FLASH_NEWS_RE = re.compile(r"早报|Daily|快讯|短讯|速递", re.I)
+
+
+def _slim_public_item(item: dict[str, Any]) -> dict[str, Any]:
+    """Drop redundant/empty fields from public JSON items to cut wire size and JSON.parse cost."""
+    slim: dict[str, Any] = {}
+    for k, v in item.items():
+        if k in _REDUNDANT_PUBLIC_KEYS:
+            continue
+        if v is None or v == "" or v == []:
+            continue
+        if k == "events_count" and v == 0:
+            continue
+        if k == "drafting_orgs_count" and v == 0:
+            continue
+        slim[k] = v
+    return slim
+
+
+def _is_flash_news(item: dict[str, Any]) -> bool:
+    hay = f"{item.get('source_name') or ''} {item.get('title') or ''}"
+    tr = str(item.get("track") or "")
+    return bool(_FLASH_NEWS_RE.search(hay)) and tr not in ("standard", "policy")
+
+
+def _sort_date_key(item: dict[str, Any]) -> str:
+    raw = str(item.get("published_at") or item.get("first_seen") or "")
+    m = re.match(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})", raw.strip())
+    if m:
+        return f"{m.group(1)}-{m.group(2).zfill(2)}-{m.group(3).zfill(2)}"
+    return raw[:10]
 
 
 # ---------------------------------------------------------------------------
@@ -415,12 +493,38 @@ def export_public_site(
         shutil.copytree(src_site / "assets", dst_site / "assets")
 
     index_html = (src_site / "index.html").read_text(encoding="utf-8")
-    for rel_asset in ("assets/app.css", "assets/app.js"):
-        asset_file = dst_site / rel_asset
-        if asset_file.is_file():
-            digest = hashlib.sha256(asset_file.read_bytes()).hexdigest()[:10]
-            index_html = index_html.replace(f"./{rel_asset}", f"./{rel_asset}?v={digest}")
+    js_hash = ""
+    css_hash = ""
+    app_js_file = dst_site / "assets/app.js"
+    if app_js_file.is_file():
+        js_hash = hashlib.sha256(app_js_file.read_bytes()).hexdigest()[:10]
+        index_html = index_html.replace("./assets/app.js", f"./assets/app.js?v={js_hash}")
+    app_css_file = dst_site / "assets/app.css"
+    if app_css_file.is_file():
+        css_raw = app_css_file.read_text(encoding="utf-8")
+        css_min = _minify_css(css_raw)
+        css_hash = hashlib.sha256(css_min.encode("utf-8")).hexdigest()[:10]
+        # Write minified CSS for backward compatibility & direct fetches, AND inline into index.html
+        app_css_file.write_text(css_min, encoding="utf-8")
+        link_tag = '<link rel="stylesheet" href="./assets/app.css" />'
+        inline_tag = f'<style id="radar-inline-css">{css_min}</style>'
+        if link_tag in index_html:
+            index_html = index_html.replace(link_tag, inline_tag)
+        else:
+            index_html = index_html.replace("./assets/app.css", f"./assets/app.css?v={css_hash}")
+    # Inject modulepreload hint if not already present
+    if js_hash and "rel=\"modulepreload\"" not in index_html:
+        index_html = index_html.replace(
+            "</head>",
+            f'  <link rel="modulepreload" href="./assets/app.js?v={js_hash}" />\n</head>',
+        )
     (dst_site / "index.html").write_text(index_html, encoding="utf-8")
+
+    sw_src = src_site / "sw.js"
+    if sw_src.is_file():
+        sw_ver = hashlib.sha256(f"{js_hash}:{css_hash}".encode("utf-8")).hexdigest()[:10]
+        sw_text = sw_src.read_text(encoding="utf-8").replace("__SW_VERSION__", sw_ver)
+        (dst_site / "sw.js").write_text(sw_text, encoding="utf-8")
 
     (dst_site / ".nojekyll").write_text("", encoding="utf-8")
     (dst_site / "404.html").write_text(
@@ -436,7 +540,9 @@ def export_public_site(
         encoding="utf-8",
     )
     (dst_site / "_headers").write_text(
-        "/data/*\n  Cache-Control: public, max-age=0, must-revalidate\n",
+        "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n"
+        "/sw.js\n  Cache-Control: public, max-age=0, must-revalidate\n\n"
+        "/data/*\n  Cache-Control: public, max-age=120, stale-while-revalidate=600\n",
         encoding="utf-8",
     )
 
@@ -453,6 +559,7 @@ def export_public_site(
 
     full_sanitized_items: list[dict[str, Any]] = []
     public_items: list[dict[str, Any]] = []
+    public_items_raw_order: list[dict[str, Any]] = []
     track_counts = {"committee": 0, "standard": 0, "policy": 0, "industry": 0, "tech": 0}
 
     for raw_item in radar_raw.get("items") or []:
@@ -477,11 +584,55 @@ def export_public_site(
         pub_item["events_count"] = len(evs)
         if pub_item.get("track") == "standard" and len(evs) > 1:
             pub_item["events"] = evs[:1]
-        public_items.append(pub_item)
+        public_items_raw_order.append(pub_item)
+        public_items.append(_slim_public_item(pub_item))
 
         tr = str(pub_item.get("track") or "")
         if tr in track_counts:
             track_counts[tr] += 1
+
+    # Sort public items once (newest first) so bootstrap/videos/archive share deterministic order
+    sorted_pub = sorted(public_items, key=_sort_date_key, reverse=True)
+    doc_core = [it for it in sorted_pub if it.get("media_type") != "video" and it.get("relevance") == "core"]
+    doc_all = [it for it in sorted_pub if it.get("media_type") != "video"]
+    video_items = [it for it in sorted_pub if it.get("media_type") == "video" and it.get("video_id")]
+
+    boot_counts = {
+        "core_docs": len(doc_core),
+        "all_docs": len(doc_all),
+        "core_tracks": {
+            k: sum(1 for it in doc_core if k in (it.get("tracks") or [it.get("track")]))
+            for k in ("committee", "standard", "policy", "industry", "tech")
+        },
+        "all_tracks": {
+            k: sum(1 for it in doc_all if k in (it.get("tracks") or [it.get("track")]))
+            for k in ("committee", "standard", "policy", "industry", "tech")
+        },
+        "videos": len(video_items),
+        "video_cats": {
+            "all": len(video_items),
+            "interview": sum(1 for v in video_items if (v.get("video_category") or "interview") == "interview"),
+            "demo": sum(1 for v in video_items if v.get("video_category") == "demo"),
+            "talk": sum(1 for v in video_items if v.get("video_category") == "talk"),
+        },
+    }
+
+    # Build tiny bootstrap payload: top 36 core docs + up to 6 flash fallbacks (deduped) + wire items
+    boot_items: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for it in doc_core[:36]:
+        iid = str(it.get("id") or it.get("project_key") or it.get("url") or "")
+        if iid not in seen_ids:
+            seen_ids.add(iid)
+            boot_items.append(it)
+    flash_picks = [it for it in sorted_pub if it.get("media_type") != "video" and _is_flash_news(it)][:6]
+    for it in flash_picks:
+        iid = str(it.get("id") or it.get("project_key") or it.get("url") or "")
+        if iid not in seen_ids:
+            seen_ids.add(iid)
+            boot_items.append(it)
+
+    wire_list = list(wire_raw.get("items") or [])[:12] if isinstance(wire_raw.get("items"), list) else []
 
     analytics = _build_standards_analytics(full_sanitized_items, ts)
     standards_summary = {
@@ -557,6 +708,18 @@ def export_public_site(
         "items": public_items,
         "standards_summary": standards_summary,
     }
+    public_bootstrap: dict[str, Any] = {
+        "generated_at": ts,
+        "counts": boot_counts,
+        "items": boot_items,
+        "wire": wire_list,
+        "has_weekly_digest": len(public_weekly) > 0,
+        "standards_summary": standards_summary,
+    }
+    public_videos: dict[str, Any] = {
+        "generated_at": ts,
+        "items": video_items,
+    }
     public_changes: dict[str, Any] = {
         "generated_at": ts,
         "new_items": [],
@@ -570,14 +733,18 @@ def export_public_site(
 
     out_paths: dict[str, Path] = {
         "meta": dst_data / "meta.json",
+        "bootstrap": dst_data / "bootstrap.json",
+        "videos": dst_data / "videos.json",
         "radar": dst_data / "radar.json",
         "changes": dst_data / "changes.json",
         "digests": dst_data / "digests.json",
     }
-    _write_json_atomic(out_paths["meta"], public_meta)
-    _write_json_atomic(out_paths["radar"], public_radar)
-    _write_json_atomic(out_paths["changes"], public_changes)
-    _write_json_atomic(out_paths["digests"], public_digests)
+    _write_json_atomic(out_paths["meta"], public_meta, compact=True)
+    _write_json_atomic(out_paths["bootstrap"], public_bootstrap, compact=True)
+    _write_json_atomic(out_paths["videos"], public_videos, compact=True)
+    _write_json_atomic(out_paths["radar"], public_radar, compact=True)
+    _write_json_atomic(out_paths["changes"], public_changes, compact=True)
+    _write_json_atomic(out_paths["digests"], public_digests, compact=True)
 
     if wire_raw and isinstance(wire_raw.get("items"), list):
         wire_out = dst_data / "wire.json"
@@ -587,6 +754,7 @@ def export_public_site(
                 "generated_at": str(wire_raw.get("generated_at") or ts),
                 "items": wire_raw["items"],
             },
+            compact=True,
         )
         out_paths["wire"] = wire_out
 
@@ -607,6 +775,7 @@ def export_public_site(
                 "top_committees": analytics["top_committees"],
                 "items": analytics["standards"],
             },
+            compact=True,
         )
         _write_json_atomic(
             pro_dig_path,
@@ -615,6 +784,7 @@ def export_public_site(
                 "weekly": pro_weekly,
                 "monthly": pro_monthly,
             },
+            compact=True,
         )
         out_paths["pro_standards"] = pro_std_path
         out_paths["pro_digests"] = pro_dig_path
@@ -629,6 +799,7 @@ def export_public_site(
 DEFAULT_EDGE_SYNC_ENDPOINT = "https://robotics.elizen.me/data/_sync"
 DEFAULT_EDGE_ADMIN_ENDPOINT = "https://robotics.elizen.me/api/_admin/keys"
 DEFAULT_SYNC_TOKEN_PATH = Path.home() / ".local" / "share" / "standard-tracker" / "sync-token"
+_EDGE_OPTIONAL_ORDER = ("videos.json", "bootstrap.json")
 _EDGE_PUBLISH_ORDER = ("radar.json", "changes.json", "digests.json", "meta.json")
 _PRO_PUBLISH_FILES = ("pro-standards.json", "pro-digests.json")
 
@@ -689,6 +860,15 @@ def publish_public_to_edge(
             parsed = json.loads(raw_bytes.decode("utf-8"))
             if isinstance(parsed, dict) and parsed.get("items"):
                 payloads.append(("wire.json", raw_bytes))
+
+    for opt_file in _EDGE_OPTIONAL_ORDER:
+        opt_fp = src_dir / opt_file
+        if opt_fp.is_file():
+            raw_bytes = opt_fp.read_bytes()
+            parsed = json.loads(raw_bytes.decode("utf-8"))
+            if not isinstance(parsed, dict):
+                raise ValueError(f"公网数据文件不是 JSON 对象: {opt_fp}")
+            payloads.append((opt_file, raw_bytes))
 
     for filename in _EDGE_PUBLISH_ORDER:
         fp = src_dir / filename

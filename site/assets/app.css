@@ -6,9 +6,9 @@
 :root {
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
-  --font-serif: "Newsreader", "Noto Serif SC", "Songti SC", Georgia, serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  --font-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 }
 
 html[data-theme="light"] {
@@ -287,6 +287,8 @@ html[data-member="pro"] .pro-dot { display: none; }
 /* Hairline Main Feed Rows */
 .clean-list { display: flex; flex-direction: column; }
 .clean-row {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 110px;
   width: 100%; border: 0; border-bottom: 1px solid var(--rule);
   background: transparent; padding: 17px 10px; margin: 0 -10px;
   border-radius: 8px; text-align: left;
@@ -399,7 +401,7 @@ html[data-member="pro"] .pro-dot { display: none; }
   gap: 32px 26px;
   padding-top: 34px;
 }
-.vg-card { display: flex; flex-direction: column; cursor: pointer; }
+.vg-card { display: flex; flex-direction: column; cursor: pointer; content-visibility: auto; contain-intrinsic-size: 1px 280px; }
 .vg-thumb {
   position: relative; width: 100%; aspect-ratio: 16 / 9;
   border-radius: 10px; overflow: hidden; background: #141518; margin-bottom: 13px;
@@ -702,7 +704,9 @@ html[data-member="pro"] .pro-dot { display: none; }
   .ed-section { grid-template-columns: 1fr; gap: 20px; padding: 32px 0; }
   .video-grid, .sub-tiers, .tbd-roadmap { grid-template-columns: 1fr; }
   .pipe-legend { grid-template-columns: repeat(3, 1fr); }
-  .clean-row { grid-template-columns: 1fr; gap: 6px; }
+  .clean-row {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 110px; grid-template-columns: 1fr; gap: 6px; }
   .row-end { text-align: left; }
   .coalition-row { grid-template-columns: 28px 140px 1fr 54px; gap: 10px; }
 }

@@ -35,7 +35,7 @@ class PublicSiteExportTests(unittest.TestCase):
             data.mkdir(parents=True)
             assets.mkdir(parents=True)
             (site / "index.html").write_text(
-                '<html><link href="./assets/app.css"><script src="./assets/app.js"></script></html>',
+                '<html><head><link rel="stylesheet" href="./assets/app.css" /></head><script src="./assets/app.js"></script></html>',
                 encoding="utf-8",
             )
             (assets / "app.css").write_text("body{}", encoding="utf-8")
@@ -142,8 +142,13 @@ class PublicSiteExportTests(unittest.TestCase):
             self.assertTrue((out / "_redirects").is_file())
             self.assertTrue((out / "_headers").is_file())
             pub_html = (out / "index.html").read_text(encoding="utf-8")
-            self.assertRegex(pub_html, r"\./assets/app\.css\?v=[0-9a-f]{10}")
+            self.assertIn('<style id="radar-inline-css">', pub_html)
             self.assertRegex(pub_html, r"\./assets/app\.js\?v=[0-9a-f]{10}")
+            self.assertIn('rel="modulepreload"', pub_html)
+            self.assertTrue((out / "data" / "bootstrap.json").is_file())
+            self.assertTrue((out / "data" / "videos.json").is_file())
+            headers_txt = (out / "_headers").read_text(encoding="utf-8")
+            self.assertIn("immutable", headers_txt)
             self.assertFalse((out / "data" / "sources.json").exists())
             self.assertFalse((out / "data" / "feedback_profile.json").exists())
 
@@ -284,10 +289,11 @@ class PublicSiteExportTests(unittest.TestCase):
             self.assertFalse((out_pub / "data" / "pro-standards.json").exists())
             self.assertFalse((out_pub / "data" / "pro-digests.json").exists())
 
-            # Public radar strips full drafting_orgs & multi-node events
+            # Public radar strips full drafting_orgs & multi-node events (omitted when empty by slimmer)
             pub_radar = json.loads((out_pub / "data" / "radar.json").read_text(encoding="utf-8"))
             std_pub = pub_radar["items"][0]
-            self.assertEqual(std_pub["drafting_orgs"], [])
+            self.assertNotIn("drafting_orgs", std_pub)
+            self.assertEqual(std_pub.get("drafting_orgs", []), [])
             self.assertEqual(std_pub["drafting_orgs_count"], 5)
             self.assertEqual(std_pub["drafting_orgs_preview"], ["单位A", "单位B", "单位C"])
             self.assertEqual(len(std_pub["events"]), 1)
@@ -303,6 +309,13 @@ class PublicSiteExportTests(unittest.TestCase):
             self.assertTrue(pub_dig["monthly"][0]["locked"])
             self.assertEqual(pub_dig["monthly"][0]["markdown"], "")
             self.assertNotIn("月报机密第三段", pub_dig["monthly"][0]["preview_markdown"])
+
+            # Verify bootstrap.json exists, includes counts + standards_summary, and stays compact
+            pub_boot = json.loads((out_pub / "data" / "bootstrap.json").read_text(encoding="utf-8"))
+            self.assertIn("counts", pub_boot)
+            self.assertTrue(pub_boot["has_weekly_digest"])
+            self.assertEqual(pub_boot["items"][0]["drafting_orgs_count"], 5)
+            self.assertNotIn("drafting_orgs", pub_boot["items"][0])
 
             # Pro payloads keep full drafting_orgs, full events, and full monthly markdown
             pro_std = json.loads((out_pro / "pro-standards.json").read_text(encoding="utf-8"))
@@ -322,7 +335,7 @@ class PublicSiteExportTests(unittest.TestCase):
             publish_public_to_edge(out_pub / "data", pro_dir=out_pro, token="tok", uploader=fake_up)
             self.assertEqual(
                 uploaded,
-                ["pro-standards.json", "pro-digests.json", "radar.json", "changes.json", "digests.json", "meta.json"],
+                ["pro-standards.json", "pro-digests.json", "videos.json", "bootstrap.json", "radar.json", "changes.json", "digests.json", "meta.json"],
             )
 
 

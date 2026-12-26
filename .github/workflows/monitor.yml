@@ -484,7 +484,10 @@ jobs:
         run: |
           python3 tracker.py export-public --site-dir site --out-dir dist-public --pro-dir dist-pro
           test -s dist-public/index.html
+          test -s dist-public/sw.js
           test -s dist-public/data/meta.json
+          test -s dist-public/data/bootstrap.json
+          test -s dist-public/data/videos.json
           test -s dist-public/data/radar.json
           test -s dist-public/data/changes.json
           test -s dist-public/data/digests.json
