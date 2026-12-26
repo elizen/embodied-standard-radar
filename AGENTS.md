@@ -1,6 +1,6 @@
 # 具身智能与标准动态雷达 · 仓库工程与自进化约定
 
-本仓库为「具身智能与标准动态雷达（Embodied AI & Standard Radar）」，本地后厨服务运行在 `http://127.0.0.1:8765/`，脱敏公网前端部署于 `https://robotics.elizen.me/`（GitHub `gh-pages` → Cloudflare Pages）。
+本仓库为「具身智能与标准动态雷达（Embodied AI & Standard Radar）」，本地后厨服务运行在 `http://127.0.0.1:8765/`，脱敏公网前端部署于 `https://robotics.elizen.me/`（静态网页由 GitHub `gh-pages` → Cloudflare Pages 托管，仅在代码/研报变更时重部署；实时数据层由 Cloudflare Worker `robotics-radar-data-api` + KV `robotics-radar-data` 拦截 `/data/*`，由 `.github/workflows/sync-data.yml` 每小时免部署直写更新）。
 
 ## 1. 自进化与持续优化原则
 - **主动发现并修复问题**：不要等待用户逐项确认常规技术优化；遇到抓取盲区、解析漂移、日期缺失、重复归并、信源限流/封禁或噪声混入，直接诊断、修复、验证并同步更新文档与单测。

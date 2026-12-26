@@ -172,6 +172,33 @@ class PublicSiteExportTests(unittest.TestCase):
             self.assertNotIn("fetched_via", w["items"][0])
             self.assertNotIn("archive_badge", w["items"][0])
 
+    def test_publish_public_to_edge_orders_meta_last_and_skips_backstage(self) -> None:
+        from radar.exporter import publish_public_to_edge
+
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "data"
+            data_dir.mkdir()
+            for fname in ("meta.json", "radar.json", "changes.json", "digests.json", "sources.json", "feedback_profile.json"):
+                (data_dir / fname).write_text(json.dumps({"file": fname}), encoding="utf-8")
+
+            calls: list[tuple[str, str]] = []
+
+            def fake_uploader(url: str, body: bytes, headers: dict[str, str], timeout: int) -> tuple[int, str]:
+                self.assertEqual(headers.get("Authorization"), "Bearer test-secret-123")
+                calls.append((url, json.loads(body.decode("utf-8"))["file"]))
+                return 200, json.dumps({"ok": True, "updated_at": "2026-12-26T06:00:00Z"})
+
+            res = publish_public_to_edge(
+                data_dir,
+                endpoint="https://robotics.elizen.me/data/_sync",
+                token="test-secret-123",
+                uploader=fake_uploader,
+            )
+            self.assertEqual(len(res), 4)
+            uploaded_files = [f for _, f in calls]
+            # Must upload data payloads first, meta.json last, and never backstage JSONs
+            self.assertEqual(uploaded_files, ["radar.json", "changes.json", "digests.json", "meta.json"])
+
 
 if __name__ == "__main__":
     unittest.main()

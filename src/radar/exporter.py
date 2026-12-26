@@ -7,8 +7,11 @@ import json
 import os
 import re
 import shutil
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .digest import list_digests
 from .feedback import FeedbackEngine, apply_feedback_to_items
@@ -332,3 +335,106 @@ def export_public_site(
     _write_json_atomic(out_paths["changes"], public_changes)
     _write_json_atomic(out_paths["digests"], public_digests)
     return out_paths
+
+
+DEFAULT_EDGE_SYNC_ENDPOINT = "https://robotics.elizen.me/data/_sync"
+DEFAULT_SYNC_TOKEN_PATH = Path.home() / ".local" / "share" / "standard-tracker" / "sync-token"
+# Publish data payloads before meta.json so readers never observe a newer meta timestamp ahead of radar.json
+_EDGE_PUBLISH_ORDER = ("radar.json", "changes.json", "digests.json", "meta.json")
+
+
+def resolve_sync_token(token: str | None = None) -> str:
+    """Resolve edge ingest token: explicit flag > RADAR_SYNC_TOKEN env > ~/.local/share/.../sync-token."""
+    if token and token.strip():
+        return token.strip()
+    env_tok = os.environ.get("RADAR_SYNC_TOKEN", "").strip()
+    if env_tok:
+        return env_tok
+    if DEFAULT_SYNC_TOKEN_PATH.is_file():
+        file_tok = DEFAULT_SYNC_TOKEN_PATH.read_text(encoding="utf-8").strip()
+        if file_tok:
+            return file_tok
+    return ""
+
+
+def publish_public_to_edge(
+    data_dir: str | Path,
+    *,
+    endpoint: str = DEFAULT_EDGE_SYNC_ENDPOINT,
+    token: str | None = None,
+    timeout: int = 30,
+    retries: int = 2,
+    uploader: Callable[[str, bytes, dict[str, str], int], tuple[int, str]] | None = None,
+) -> list[dict[str, Any]]:
+    """Push sanitized public JSON snapshots directly to Cloudflare KV via Worker ingest route.
+
+    Only uploads the 4 whitelisted front-of-house JSON files; never uploads backstage files.
+    """
+    resolved_token = resolve_sync_token(token)
+    if not resolved_token:
+        raise ValueError(
+            "未找到同步令牌：请通过 --token、环境变量 RADAR_SYNC_TOKEN 或 ~/.local/share/standard-tracker/sync-token 提供。"
+        )
+
+    src_dir = Path(data_dir)
+    if (src_dir / "data").is_dir() and not (src_dir / "meta.json").is_file():
+        src_dir = src_dir / "data"
+
+    # Validate all 4 files exist and contain valid JSON objects before pushing any of them
+    payloads: list[tuple[str, bytes]] = []
+    for filename in _EDGE_PUBLISH_ORDER:
+        fp = src_dir / filename
+        if not fp.is_file():
+            raise FileNotFoundError(f"缺少公网数据文件: {fp}")
+        raw_bytes = fp.read_bytes()
+        parsed = json.loads(raw_bytes.decode("utf-8"))
+        if not isinstance(parsed, dict):
+            raise ValueError(f"公网数据文件不是 JSON 对象: {fp}")
+        payloads.append((filename, raw_bytes))
+
+    base_ep = endpoint.rstrip("/")
+
+    def _default_upload(url: str, body: bytes, headers: dict[str, str], to: int) -> tuple[int, str]:
+        req = urllib.request.Request(url, data=body, headers=headers, method="PUT")
+        with urllib.request.urlopen(req, timeout=to) as resp:
+            return int(getattr(resp, "status", resp.getcode())), resp.read().decode("utf-8", errors="replace")
+
+    do_upload = uploader or _default_upload
+    results: list[dict[str, Any]] = []
+
+    for filename, raw_bytes in payloads:
+        target_url = f"{base_ep}/{filename}"
+        headers = {
+            "Authorization": f"Bearer {resolved_token}",
+            "Content-Type": "application/json; charset=utf-8",
+            "User-Agent": "embodied-standard-radar-sync/2.0",
+        }
+        last_err: Exception | None = None
+        for attempt in range(retries + 1):
+            try:
+                status, resp_text = do_upload(target_url, raw_bytes, headers, timeout)
+                if 200 <= status < 300:
+                    resp_obj = {}
+                    try:
+                        resp_obj = json.loads(resp_text)
+                    except json.JSONDecodeError:
+                        pass
+                    results.append(
+                        {
+                            "file": filename,
+                            "bytes": len(raw_bytes),
+                            "status": status,
+                            "updated_at": resp_obj.get("updated_at") or "",
+                        }
+                    )
+                    last_err = None
+                    break
+                last_err = RuntimeError(f"HTTP {status}: {resp_text[:200]}")
+            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError) as exc:
+                last_err = exc
+            if attempt < retries:
+                time.sleep(1.0 * (attempt + 1))
+        if last_err is not None:
+            raise RuntimeError(f"上传 {filename} 至 {target_url} 失败: {last_err}") from last_err
+
+    return results

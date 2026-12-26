@@ -15,7 +15,12 @@ from typing import Any, Sequence
 
 from .auditor import format_audit_markdown, run_self_audit
 from .digest import DEFAULT_LIBRARY_DIR, build_digest, list_digests
-from .exporter import export_all, export_public_site
+from .exporter import (
+    DEFAULT_EDGE_SYNC_ENDPOINT,
+    export_all,
+    export_public_site,
+    publish_public_to_edge,
+)
 from .feedback import DEFAULT_FEEDBACK_PATH, FeedbackEngine
 from .models import TRACKS, UpdateReport
 from .pipeline import DEFAULT_CONFIG_PATH, DEFAULT_OUTPUT_DIR, PROJECT_ROOT, run_update
@@ -615,6 +620,23 @@ def _cmd_export_public(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_publish_kv(args: argparse.Namespace) -> int:
+    data_dir = args.data_dir
+    if args.site_dir:
+        export_public_site(args.site_dir, args.out_dir)
+        data_dir = str(Path(args.out_dir) / "data")
+    results = publish_public_to_edge(
+        data_dir,
+        endpoint=args.endpoint,
+        token=args.token,
+        timeout=args.timeout,
+    )
+    print(f"已同步公网脱敏数据至 Cloudflare KV ({args.endpoint})，无需重建静态网页:")
+    for r in results:
+        print(f"  - {r['file']}: {r['bytes']} bytes (HTTP {r['status']}, updated_at={r['updated_at']})")
+    return 0
+
+
 def _cmd_feedback(args: argparse.Namespace) -> int:
     fb_path = Path(args.feedback_path) if args.feedback_path else DEFAULT_FEEDBACK_PATH
     engine = FeedbackEngine(feedback_path=fb_path)
@@ -896,6 +918,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_pub.add_argument("--site-dir", default=str(DEFAULT_SITE_DIR), help="源前端目录（默认 site/）")
     p_pub.add_argument("--out-dir", default=str(PROJECT_ROOT / "dist-public"), help="公网发布输出目录（默认 dist-public/）")
     p_pub.set_defaults(func=_cmd_export_public)
+
+    # publish-kv
+    p_kv = sub.add_parser("publish-kv", help="将脱敏公网 JSON 推送至 Cloudflare KV 边缘数据层（免 GitHub/Pages 重建）")
+    p_kv.add_argument("--data-dir", default=str(PROJECT_ROOT / "dist-public" / "data"), help="脱敏公网数据目录（默认 dist-public/data）")
+    p_kv.add_argument("--site-dir", default=None, help="可选：先从指定 site/ 重新执行 export-public 再推送")
+    p_kv.add_argument("--out-dir", default=str(PROJECT_ROOT / "dist-public"), help="与 --site-dir 配合使用的输出目录")
+    p_kv.add_argument("--endpoint", default=DEFAULT_EDGE_SYNC_ENDPOINT, help=f"边缘写入端点（默认 {DEFAULT_EDGE_SYNC_ENDPOINT}）")
+    p_kv.add_argument("--token", default=None, help="写入令牌（默认读 RADAR_SYNC_TOKEN 或本地 sync-token）")
+    p_kv.add_argument("--timeout", type=int, default=30, help="单文件上传超时秒数（默认 30）")
+    p_kv.set_defaults(func=_cmd_publish_kv)
 
     # feedback
     p_fb = sub.add_parser("feedback", help="管理用户 👍/👎 反馈与自适应降权规则")

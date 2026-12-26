@@ -1,0 +1,186 @@
+name: Hourly Data Sync (Cloudflare KV)
+
+on:
+  schedule:
+    # 每小时更新一次公网边缘数据层（Cloudflare KV），不提交 gh-pages、不重建静态网页
+    - cron: '15 * * * *'
+  workflow_dispatch:
+    inputs:
+      enrich_details:
+        description: '抓取国家标准详情页（起草单位与附件链接）'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: radar-hourly-data-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-data:
+    name: Hourly Fetch & Sync to Cloudflare KV
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12 (stdlib-only)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Restore SQLite state cache
+        id: cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: .state/standards.db
+          key: standards-db-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            standards-db-
+
+      - name: Run radar update
+        id: update
+        env:
+          ENRICH_DETAILS: ${{ (inputs.enrich_details == true || github.event.inputs.enrich_details == 'true') && '1' || '0' }}
+        run: |
+          mkdir -p .state site/data
+          ARGS=(update --db .state/standards.db --output-dir site/data --max-workers 6)
+          if [ "$ENRICH_DETAILS" = "1" ]; then
+            ARGS+=(--enrich-details)
+          fi
+          echo "Running: python3 tracker.py ${ARGS[*]}"
+          python3 tracker.py "${ARGS[@]}"
+
+      - name: Checkpoint SQLite state
+        id: checkpoint
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os, sqlite3
+          db_path = ".state/standards.db"
+          exists = os.path.isfile(db_path) and os.path.getsize(db_path) > 0
+          if exists:
+              conn = sqlite3.connect(db_path)
+              try:
+                  conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+                  conn.commit()
+              finally:
+                  conn.close()
+              for suffix in ("-wal", "-shm"):
+                  sidecar = db_path + suffix
+                  if os.path.exists(sidecar):
+                      os.remove(sidecar)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"db_exists={'true' if exists else 'false'}\n")
+          PY
+
+      - name: Save SQLite state cache
+        if: always() && steps.checkpoint.outputs.db_exists == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .state/standards.db
+          key: standards-db-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Export sanitized public JSON & push to Cloudflare KV
+        if: success()
+        env:
+          RADAR_SYNC_TOKEN: ${{ secrets.RADAR_SYNC_TOKEN }}
+        run: |
+          python3 tracker.py export-public --site-dir site --out-dir dist-public
+          test ! -e dist-public/data/sources.json
+          test ! -e dist-public/data/feedback_profile.json
+          python3 tracker.py publish-kv --data-dir dist-public/data --endpoint https://robotics.elizen.me/data/_sync
+
+      - name: Write hourly job summary & self-audit
+        if: always() && steps.checkpoint.outputs.db_exists == 'true'
+        run: |
+          {
+            echo "## 每小时数据同步（Cloudflare KV · 免网页重建）"
+            echo ""
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+          m = json.loads(Path("site/data/meta.json").read_text(encoding="utf-8"))
+          print(f"- **同步时间**：`{m.get('generated_at')}`")
+          print(f"- **项目总量**：`{m.get('total_projects')}`（本轮新增 `{m.get('new_items_count', 0)}` · 状态变更 `{m.get('status_changes_count', 0)}`）")
+          print(f"- **信源健康**：正常 `{m.get('healthy_sources', 0)}` · 降级 `{m.get('degraded_sources', 0)}` · 异常 `{m.get('error_sources', 0)}`")
+          PY
+            echo ""
+            python3 tracker.py audit --db .state/standards.db
+          } >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Manage source health alert issue
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          UPDATE_OUTCOME: ${{ steps.update.outcome }}
+        with:
+          script: |
+            const fs = require('fs');
+            const LABEL = 'source-health-alert';
+            const { owner, repo } = context.repo;
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const updateFailed = process.env.UPDATE_OUTCOME !== 'success';
+            const readJson = (p) => {
+              if (!fs.existsSync(p)) return null;
+              try { return JSON.parse(fs.readFileSync(p, 'utf8')); }
+              catch { return null; }
+            };
+            const meta = readJson('site/data/meta.json');
+            const sourcesDoc = readJson('site/data/sources.json');
+            const sources = (sourcesDoc && Array.isArray(sourcesDoc.sources)) ? sourcesDoc.sources : [];
+            // Hourly sync alerts only on persistent failure (>= 3 consecutive failures) or hard crash
+            const alertSources = sources.filter((s) => (Number(s.consecutive_failures) || 0) >= 3);
+            const shouldAlert = updateFailed || !meta || alertSources.length > 0;
+
+            const existingIssues = await github.rest.issues.listForRepo({
+              owner, repo, state: 'open', labels: LABEL, per_page: 10,
+            });
+            const openIssue = existingIssues.data.find((i) => !i.pull_request);
+
+            if (!shouldAlert) {
+              if (openIssue && (Number(meta.error_sources) || 0) === 0) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: openIssue.number,
+                  body: `✅ **所有监控信源已恢复正常**（${meta.healthy_sources}/${sources.length} 健康）。\n\n- 恢复时间：\`${meta.generated_at}\`\n- 巡检任务：[Actions Run #${context.runNumber}](${runUrl})\n\n自动关闭本次告警。`,
+                });
+                await github.rest.issues.update({
+                  owner, repo, issue_number: openIssue.number, state: 'closed', state_reason: 'completed',
+                });
+              }
+              return;
+            }
+
+            try {
+              await github.rest.issues.createLabel({
+                owner, repo, name: LABEL, color: 'd93f0b', description: '监控信源健康异常自动告警',
+              });
+            } catch (e) {}
+
+            const rows = alertSources.map(
+              (s) => `| ${s.name} (\`${s.id}\`) | \`${s.track}\` | \`${s.consecutive_failures}\` | ${String(s.error || '-').replace(/[\r\n|]+/g, ' ')} |`
+            );
+            const body = [
+              `## 具身智能与标准动态雷达 · 持续故障告警（连续失败 ≥ 3 次）`,
+              '',
+              `- **巡检时间**：\`${new Date().toISOString()}\`（每小时数据同步）`,
+              `- **执行链接**：[Actions Run #${context.runNumber}](${runUrl})`,
+              `- **总体健康**：正常 \`${meta?.healthy_sources ?? 0}\` · 降级 \`${meta?.degraded_sources ?? 0}\` · 异常 \`${meta?.error_sources ?? 0}\``,
+              '',
+              '| 信源 | 赛道 | 连续失败 | 诊断 |',
+              '| :--- | :--- | :---: | :--- |',
+              ...rows,
+            ].join('\n');
+
+            if (openIssue) {
+              await github.rest.issues.update({ owner, repo, issue_number: openIssue.number, body });
+            } else {
+              await github.rest.issues.create({
+                owner, repo, title: `[监控告警] 信源持续异常（${alertSources.length} 个信源连续失败 ≥ 3 次）`, body, labels: [LABEL],
+              });
+            }

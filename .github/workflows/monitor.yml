@@ -1,9 +1,8 @@
-name: Monitor Standards & Deploy Pages
+name: Deploy Static Site & Sync Edge Data
 
 on:
-  schedule:
-    # 每天 1 次云端巡检并发布：UTC 00:15 = 北京时间（UTC+8）08:15
-    - cron: '15 0 * * *'
+  # 静态网页仅在代码/配置/研报变更或手动触发时重新部署；
+  # 每小时实时数据更新由 sync-data.yml 直接写入 Cloudflare KV，不触发 gh-pages 提交与网页重建。
   workflow_dispatch:
     inputs:
       enrich_details:
@@ -14,6 +13,13 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'site/**'
+      - 'src/**'
+      - 'config/sources.json'
+      - 'library/**'
+      - 'tracker.py'
+      - '.github/workflows/monitor.yml'
 
 permissions:
   contents: write
@@ -484,6 +490,13 @@ jobs:
           test -s dist-public/data/digests.json
           test ! -e dist-public/data/sources.json
           test ! -e dist-public/data/feedback_profile.json
+
+      - name: Sync latest snapshot to Cloudflare KV edge data layer
+        if: env.RADAR_SYNC_TOKEN != ''
+        env:
+          RADAR_SYNC_TOKEN: ${{ secrets.RADAR_SYNC_TOKEN }}
+        run: |
+          python3 tracker.py publish-kv --data-dir dist-public/data --endpoint https://robotics.elizen.me/data/_sync
 
       - name: Publish public site to gh-pages branch (Cloudflare Pages)
         run: |
