@@ -349,11 +349,11 @@ def classify_item(
         if not plan_code:
             plan_code = ext_plan
 
-    # 4. Stage / status classification
+    # 4. Stage / status classification (infer standard lifecycle stages only on governance/standard tracks)
     status = normalize_status(raw.status)
     stage_blob = f"{title} {raw.summary}"
     stage_blob_lower = stage_blob.lower()
-    if not status:
+    if not status and source.track in ("standard", "committee", "policy"):
         for stage_label, keywords in rules.stage_keywords:
             if any(kw.matches(stage_blob, stage_blob_lower) for kw in keywords):
                 status = stage_label
