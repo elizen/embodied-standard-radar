@@ -1436,9 +1436,22 @@ function bootApp() {
     }
   }
 
+  let _extFontsLoaded = false;
+  function ensureExtendedFonts() {
+    if (_extFontsLoaded) return;
+    const href = document.querySelector('meta[name="radar-ext-fonts"]')?.getAttribute('content');
+    if (!href) return;
+    _extFontsLoaded = true;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.appendChild(link);
+  }
+
   function switchView(v) {
     const valid = ['feed', 'videos', 'reports', 'standards', 'agent'];
     state.view = valid.includes(v) ? v : 'feed';
+    if (state.view !== 'feed') ensureExtendedFonts();
     document.querySelectorAll('#primary-nav .nav-link, #mobile-nav .mnav-btn').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.view === state.view);
     });
@@ -1601,6 +1614,7 @@ function bootApp() {
     const start = () => {
       setTimeout(() => {
         const run = () => {
+          ensureExtendedFonts();
           ensureFullArchive().then(() => {
             const isDefaultSsrFeed =
               state.view === 'feed' &&
@@ -1889,6 +1903,7 @@ function bootApp() {
     }
 
     // L2: Load view-specific payloads on demand without ever blocking first paint
+    if (state.view !== 'feed') ensureExtendedFonts();
     if (state.view === 'videos' && !state.videosLoaded) {
       ensureVideos().then(() => { if (state.view === 'videos') renderView(); });
     } else if (state.view === 'reports' && !state.digestsLoaded) {

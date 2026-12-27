@@ -35,7 +35,7 @@ class PublicSiteExportTests(unittest.TestCase):
             data.mkdir(parents=True)
             assets.mkdir(parents=True)
             (site / "index.html").write_text(
-                '<html><head><link rel="stylesheet" href="./assets/app.css" /><link rel="stylesheet" href="./assets/fonts.css" media="print" onload="this.media=\'all\'" /><noscript><link rel="stylesheet" href="./assets/fonts.css" /></noscript></head><script src="./assets/app.js"></script></html>',
+                '<html><head><link rel="stylesheet" href="./assets/app.css" /><meta name="radar-ext-fonts" content="./assets/fonts.css" /></head><script src="./assets/app.js"></script></html>',
                 encoding="utf-8",
             )
             (assets / "app.css").write_text("body{}", encoding="utf-8")
@@ -152,6 +152,7 @@ class PublicSiteExportTests(unittest.TestCase):
             self.assertTrue((out / "assets" / "fonts" / "inter.woff2").is_file())
             sw_out = (out / "sw.js").read_text(encoding="utf-8")
             self.assertIn("/assets/fonts/inter.woff2", sw_out)
+            self.assertNotIn("/assets/fonts.css", sw_out)
             self.assertNotIn("/*__SW_PRECACHE__*/", sw_out)
             self.assertNotIn("// js", (out / "assets" / "app.js").read_text(encoding="utf-8"))
             self.assertIn('rel="modulepreload"', pub_html)

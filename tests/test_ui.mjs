@@ -269,9 +269,11 @@ test('production frontend uses zero innerHTML/insertAdjacentHTML, zero Google Fo
   assert.equal(/document\.write/.test(htmlSrc), false, 'index.html must never call document.write');
   assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(htmlSrc), false, 'index.html must not load blocked Google Fonts');
   assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(cssSrc), false, 'app.css must not load blocked Google Fonts');
+  assert.equal(fs.existsSync(path.join(SITE_DIR, 'assets/fonts/noto-serif-sc-ui.woff2')), true, 'noto-serif-sc-ui.woff2 subset must exist');
   assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(fontsCssSrc), false, 'fonts.css must not reference Google Fonts hosts');
+  const allFontCss = `${cssSrc}\n${fontsCssSrc}`;
   for (const fam of ['Inter', 'Newsreader', 'IBM Plex Mono', 'Noto Serif SC']) {
-    assert.equal(fontsCssSrc.includes(fam), true, `fonts.css must declare ${fam}`);
+    assert.equal(allFontCss.includes(fam), true, `combined CSS must declare ${fam}`);
     assert.equal(cssSrc.includes(fam), true, `app.css must reference ${fam}`);
   }
   assert.equal(swSrc.includes("'/api/'"), true, 'sw.js must bypass authenticated /api/ routes');

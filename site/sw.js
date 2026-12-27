@@ -7,11 +7,13 @@
 const SW_VERSION = '__SW_VERSION__';
 const CACHE_NAME = `radar-sw-${SW_VERSION}`;
 const PRECACHE_URLS = /*__SW_PRECACHE__*/[];
+let _cachePromise;
+const getCache = () => (_cachePromise ||= caches.open(CACHE_NAME));
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
+    getCache().then((cache) =>
       Promise.all(PRECACHE_URLS.map((u) => cache.add(u).catch(() => {})))
     )
   );
@@ -38,7 +40,7 @@ self.addEventListener('fetch', (event) => {
   // Immutable hashed static assets, proxied video thumbnails & webfonts: Cache-First
   if (p.startsWith('/assets/') || p.startsWith('/thumb/') || p.startsWith('/fonts/')) {
     event.respondWith(
-      caches.open(CACHE_NAME).then(async (cache) => {
+      getCache().then(async (cache) => {
         const cached = await cache.match(req);
         if (cached) return cached;
         const fresh = await fetch(req);
@@ -55,7 +57,7 @@ self.addEventListener('fetch', (event) => {
   if (p === '/' || p === '/index.html' || p.startsWith('/data/')) {
     const cacheKey = (p === '/' || p === '/index.html') ? new Request(`${url.origin}/`) : req;
     event.respondWith(
-      caches.open(CACHE_NAME).then(async (cache) => {
+      getCache().then(async (cache) => {
         const cached = await cache.match(cacheKey);
         const networkPromise = fetch(req)
           .then((fresh) => {

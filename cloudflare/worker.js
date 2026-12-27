@@ -259,11 +259,11 @@ function renderSsrHome(boot) {
 
   const flashFallbacks = items
     .filter((it) => SSR_FLASH_RE.test(`${it.source_name || ""} ${it.title || ""}`) && it.track !== "standard" && it.track !== "policy")
-    .slice(0, 6);
+    .slice(0, 5);
   const hasRealWire = Array.isArray(boot.wire) && boot.wire.length > 0;
   const wireCards = (hasRealWire ? boot.wire : flashFallbacks).slice(0, 8);
   const flashIds = hasRealWire ? new Set() : new Set(flashFallbacks.map((x) => x.id));
-  const shownRows = coreDocs.filter((it) => !flashIds.has(it.id)).slice(0, 24);
+  const shownRows = coreDocs.filter((it) => !flashIds.has(it.id)).slice(0, 16);
 
   const rowsHtml = shownRows.map((it) => {
     const isUrg = it.status === "拟立项" || it.status === "正在审批";
@@ -340,17 +340,14 @@ async function handleRootHtml(request, env, ctx, url) {
   headers.set("X-Radar-Cache", "MISS");
   Object.entries(COMMON_SECURITY_HEADERS).forEach(([k, v]) => headers.set(k, v));
 
-  // Extract hashed modulepreload/preload links so Cloudflare can emit 103 Early Hints
+  // Extract hashed modulepreload link + inline homepage core font preloads for HTTP/2 103 Early Hints
   const jsMatch = html.match(/src="(\.\/assets\/app\.js\?v=[0-9a-f]+)"/);
   if (jsMatch) {
     const absJs = jsMatch[1].slice(1); // /assets/app.js?v=...
     headers.append("Link", `<${absJs}>; rel=modulepreload; as=script`);
   }
-  const fontsCssMatch = html.match(/href="(\.\/assets\/fonts\.css\?v=[0-9a-f]+)"/);
-  if (fontsCssMatch) {
-    const absFonts = fontsCssMatch[1].slice(1); // /assets/fonts.css?v=...
-    headers.append("Link", `<${absFonts}>; rel=preload; as=style`);
-  }
+  headers.append("Link", "</assets/fonts/inter-latin-var.woff2>; rel=preload; as=font; type=font/woff2; crossorigin");
+  headers.append("Link", "</assets/fonts/noto-serif-sc-ui.woff2>; rel=preload; as=font; type=font/woff2; crossorigin");
 
   let ssrRendered = false;
   if (bootText && bootText.startsWith("{")) {

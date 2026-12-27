@@ -73,11 +73,28 @@ def _minify_css(css_text: str) -> str:
     return "".join(out).strip()
 
 
+def _minify_html(html: str) -> str:
+    """Conservative HTML minifier preserving <script> and <style> contents verbatim."""
+    protected: list[str] = []
+
+    def _stash(match: re.Match[str]) -> str:
+        protected.append(match.group(0))
+        return f"\x00RADAR_KEEP_{len(protected) - 1}\x00"
+
+    work = re.sub(r"<(script|style)\b[^>]*>[\s\S]*?</\1>", _stash, html, flags=re.I)
+    work = re.sub(r"<!--[\s\S]*?-->", "", work)
+    work = "\n".join(line.strip() for line in work.splitlines() if line.strip())
+    work = re.sub(r">\s+<", "><", work)
+    for idx, orig in enumerate(protected):
+        work = work.replace(f"\x00RADAR_KEEP_{idx}\x00", orig)
+    return work
+
+
 def _minify_js(js_text: str) -> str:
     """Conservative pure-stdlib JS minifier.
 
-    Strips block comments (outside strings/templates/regexes), full-line `//` comments,
-    leading/trailing horizontal whitespace, and blank lines while preserving newlines so
+    Strips block comments, inline/full-line `//` comments, and excess horizontal
+    whitespace outside strings/templates/regexes while preserving newlines so
     automatic semicolon insertion (ASI) and regex literals remain 100% safe.
     """
     out: list[str] = []
@@ -123,23 +140,22 @@ def _minify_js(js_text: str) -> str:
             i = n if end == -1 else end + 2
             continue
         if ch == "/" and i + 1 < n and js_text[i + 1] == "/":
-            # Only strip full-line comments to avoid touching URLs or tricky tokens
-            line_start = len(out) - 1
-            while line_start >= 0 and out[line_start] in (" ", "\t"):
-                line_start -= 1
-            if line_start < 0 or out[line_start] == "\n":
-                end = js_text.find("\n", i + 2)
-                i = n if end == -1 else end
-                continue
+            end = js_text.find("\n", i + 2)
+            i = n if end == -1 else end
+            continue
         if ch == "/" and prev_sig in ("", "(", "[", "{", ",", ";", "=", ":", "?", "!", "&", "|", "\n", "return", "case", "throw"):
             in_regex = True
             out.append(ch)
             i += 1
             continue
+        if ch in (" ", "\t"):
+            if out and out[-1] not in (" ", "\n"):
+                out.append(" ")
+            i += 1
+            continue
         out.append(ch)
         if not ch.isspace():
             if ch.isalnum() or ch == "_":
-                # Track word endings for keywords like `return /.../`
                 word_start = i
                 while word_start > 0 and (js_text[word_start - 1].isalnum() or js_text[word_start - 1] == "_"):
                     word_start -= 1
@@ -627,15 +643,13 @@ def export_public_site(
             "</head>",
             f'  <link rel="modulepreload" href="./assets/app.js?v={js_hash}" />\n</head>',
         )
-    (dst_site / "index.html").write_text(index_html, encoding="utf-8")
+    (dst_site / "index.html").write_text(_minify_html(index_html), encoding="utf-8")
 
     sw_src = src_site / "sw.js"
     if sw_src.is_file():
         precache_urls: list[str] = ["/"]
         if js_hash:
             precache_urls.append(f"/assets/app.js?v={js_hash}")
-        if fonts_css_hash:
-            precache_urls.append(f"/assets/fonts.css?v={fonts_css_hash}")
         fonts_dir = dst_site / "assets/fonts"
         if fonts_dir.is_dir():
             for fp in sorted(fonts_dir.glob("*.woff2")):
@@ -741,24 +755,32 @@ def export_public_site(
         },
     }
 
-    # Build tiny bootstrap payload: top 24 core docs + up to 6 flash fallbacks (deduped) + up to 8 wire items
+    # Build tiny IW10-friendly bootstrap payload: 16 non-flash core docs + 5 flash picks + up to 8 wire items
     def _slim_boot_item(item: dict[str, Any]) -> dict[str, Any]:
-        bi = dict(item)
+        bi = {k: v for k, v in item.items() if k not in ("tags", "source_id", "level")}
         if "summary" in bi:
-            bi["summary"] = _cap_text(bi["summary"], 180)
+            bi["summary"] = _cap_text(bi["summary"], 160)
         evs = bi.get("events")
         if isinstance(evs, list) and len(evs) <= 1:
             bi.pop("events", None)
         return bi
 
+    flash_picks = [it for it in sorted_pub if it.get("media_type") != "video" and _is_flash_news(it)][:5]
+    flash_id_set = {
+        str(it.get("id") or it.get("project_key") or it.get("url") or "")
+        for it in flash_picks
+    }
+
     boot_items: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
-    for it in doc_core[:24]:
+    for it in doc_core:
         iid = str(it.get("id") or it.get("project_key") or it.get("url") or "")
-        if iid not in seen_ids:
-            seen_ids.add(iid)
-            boot_items.append(_slim_boot_item(it))
-    flash_picks = [it for it in sorted_pub if it.get("media_type") != "video" and _is_flash_news(it)][:6]
+        if iid in flash_id_set or iid in seen_ids:
+            continue
+        seen_ids.add(iid)
+        boot_items.append(_slim_boot_item(it))
+        if len(boot_items) >= 16:
+            break
     for it in flash_picks:
         iid = str(it.get("id") or it.get("project_key") or it.get("url") or "")
         if iid not in seen_ids:
@@ -847,7 +869,11 @@ def export_public_site(
         "items": boot_items,
         "wire": wire_list,
         "has_weekly_digest": len(public_weekly) > 0,
-        "standards_summary": standards_summary,
+        "standards_summary": {
+            "total": standards_summary["total"],
+            "open_deadlines_count": standards_summary["open_deadlines_count"],
+            "stage_counts": standards_summary["stage_counts"],
+        },
     }
     public_videos: dict[str, Any] = {
         "generated_at": ts,
