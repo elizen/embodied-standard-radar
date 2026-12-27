@@ -40,8 +40,8 @@ const THUMB_RE = /^\/thumb\/([A-Za-z0-9_-]{11})\.jpg$/;
 const FONT_RE = /^\/fonts\/s\/(notoserifsc|inter|newsreader|ibmplexmono)\/v[0-9]+\/[A-Za-z0-9._-]+\.woff2$/;
 const MAX_PAYLOAD_BYTES = 16 * 1024 * 1024;
 const SESSION_COOKIE = "radar_pro_session";
-const DATA_CACHE_CONTROL = "public, max-age=120, s-maxage=300, stale-while-revalidate=1800";
-const HTML_CACHE_CONTROL = "public, max-age=30, s-maxage=120, stale-while-revalidate=600";
+const DATA_CACHE_CONTROL = "public, max-age=120, s-maxage=1800, stale-while-revalidate=3600";
+const HTML_CACHE_CONTROL = "public, max-age=30, s-maxage=1800, stale-while-revalidate=3600";
 const THUMB_CACHE_CONTROL = "public, max-age=2592000, immutable";
 const FONT_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
@@ -344,6 +344,52 @@ async function handleFontProxy(request, ctx, url, pathname) {
 }
 
 export default {
+  async scheduled(controller, env, ctx) {
+    let dispatched = false;
+    let dispatchStatus = 0;
+
+    if (env.GH_DISPATCH_TOKEN) {
+      try {
+        const res = await fetch(
+          "https://api.github.com/repos/elizen/embodied-standard-radar/actions/workflows/sync-data.yml/dispatches",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
+              Accept: "application/vnd.github+json",
+              "Content-Type": "application/json",
+              "User-Agent": "robotics-radar-worker",
+            },
+            body: JSON.stringify({
+              ref: "main",
+              inputs: { enrich_details: "false" },
+            }),
+          }
+        );
+        dispatchStatus = res.status;
+        dispatched = res.ok;
+      } catch (err) {
+        console.error(JSON.stringify({ event: "cron_dispatch_error", error: String(err) }));
+      }
+    }
+
+    try {
+      const warmUrl = new URL("https://robotics.elizen.me/");
+      await handleRootHtml(new Request(warmUrl.toString(), { method: "GET" }), env, ctx, warmUrl);
+    } catch (err) {
+      console.error(JSON.stringify({ event: "cron_warm_error", error: String(err) }));
+    }
+
+    console.log(
+      JSON.stringify({
+        event: "cron_tick",
+        cron: controller?.cron || "",
+        dispatched,
+        dispatch_status: dispatchStatus,
+      })
+    );
+  },
+
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const pathname = url.pathname;

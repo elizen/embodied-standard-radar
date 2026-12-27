@@ -3,6 +3,9 @@
   "name": "robotics-radar-data-api",
   "main": "worker.js",
   "compatibility_date": "2026-12-26",
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
