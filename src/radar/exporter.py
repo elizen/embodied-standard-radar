@@ -73,15 +73,115 @@ def _minify_css(css_text: str) -> str:
     return "".join(out).strip()
 
 
+def _minify_js(js_text: str) -> str:
+    """Conservative pure-stdlib JS minifier.
+
+    Strips block comments (outside strings/templates/regexes), full-line `//` comments,
+    leading/trailing horizontal whitespace, and blank lines while preserving newlines so
+    automatic semicolon insertion (ASI) and regex literals remain 100% safe.
+    """
+    out: list[str] = []
+    i = 0
+    n = len(js_text)
+    in_str = ""
+    in_regex = False
+    in_regex_class = False
+    prev_sig = ""
+    while i < n:
+        ch = js_text[i]
+        if in_str:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                i += 1
+                out.append(js_text[i])
+            elif ch == in_str:
+                in_str = ""
+            i += 1
+            continue
+        if in_regex:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                i += 1
+                out.append(js_text[i])
+            elif ch == "[":
+                in_regex_class = True
+            elif ch == "]":
+                in_regex_class = False
+            elif ch == "/" and not in_regex_class:
+                in_regex = False
+                prev_sig = "/"
+            i += 1
+            continue
+        if ch in ('"', "'", "`"):
+            in_str = ch
+            out.append(ch)
+            prev_sig = ch
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and js_text[i + 1] == "*":
+            end = js_text.find("*/", i + 2)
+            i = n if end == -1 else end + 2
+            continue
+        if ch == "/" and i + 1 < n and js_text[i + 1] == "/":
+            # Only strip full-line comments to avoid touching URLs or tricky tokens
+            line_start = len(out) - 1
+            while line_start >= 0 and out[line_start] in (" ", "\t"):
+                line_start -= 1
+            if line_start < 0 or out[line_start] == "\n":
+                end = js_text.find("\n", i + 2)
+                i = n if end == -1 else end
+                continue
+        if ch == "/" and prev_sig in ("", "(", "[", "{", ",", ";", "=", ":", "?", "!", "&", "|", "\n", "return", "case", "throw"):
+            in_regex = True
+            out.append(ch)
+            i += 1
+            continue
+        out.append(ch)
+        if not ch.isspace():
+            if ch.isalnum() or ch == "_":
+                # Track word endings for keywords like `return /.../`
+                word_start = i
+                while word_start > 0 and (js_text[word_start - 1].isalnum() or js_text[word_start - 1] == "_"):
+                    word_start -= 1
+                prev_sig = js_text[word_start : i + 1] if js_text[word_start : i + 1] in ("return", "case", "throw") else ch
+            else:
+                prev_sig = ch
+        elif ch == "\n":
+            prev_sig = "\n"
+        i += 1
+
+    lines: list[str] = []
+    for raw_line in "".join(out).splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("//"):
+            continue
+        lines.append(stripped)
+    return "\n".join(lines) + ("\n" if lines else "")
+
+
 _REDUNDANT_PUBLIC_KEYS = ("thumbnail_url", "first_seen", "last_seen")
 _FLASH_NEWS_RE = re.compile(r"早报|Daily|快讯|短讯|速递", re.I)
+
+
+def _cap_text(val: Any, max_len: int) -> Any:
+    if not isinstance(val, str):
+        return val
+    if len(val) <= max_len:
+        return val
+    return val[: max_len - 1].rstrip() + "…"
 
 
 def _slim_public_item(item: dict[str, Any]) -> dict[str, Any]:
     """Drop redundant/empty fields from public JSON items to cut wire size and JSON.parse cost."""
     slim: dict[str, Any] = {}
+    is_std = item.get("track") == "standard"
+    item_id = item.get("id")
     for k, v in item.items():
         if k in _REDUNDANT_PUBLIC_KEYS:
+            continue
+        if k == "project_key" and item_id and v == item_id:
+            continue
+        if k == "events" and not is_std and isinstance(v, list) and len(v) <= 1:
             continue
         if v is None or v == "" or v == []:
             continue
@@ -89,6 +189,8 @@ def _slim_public_item(item: dict[str, Any]) -> dict[str, Any]:
             continue
         if k == "drafting_orgs_count" and v == 0:
             continue
+        if k == "summary":
+            v = _cap_text(v, 320)
         slim[k] = v
     return slim
 
@@ -498,7 +600,9 @@ def export_public_site(
     fonts_css_hash = ""
     app_js_file = dst_site / "assets/app.js"
     if app_js_file.is_file():
-        js_hash = hashlib.sha256(app_js_file.read_bytes()).hexdigest()[:10]
+        js_min = _minify_js(app_js_file.read_text(encoding="utf-8"))
+        app_js_file.write_text(js_min, encoding="utf-8")
+        js_hash = hashlib.sha256(js_min.encode("utf-8")).hexdigest()[:10]
         index_html = index_html.replace("./assets/app.js", f"./assets/app.js?v={js_hash}")
     app_css_file = dst_site / "assets/app.css"
     if app_css_file.is_file():
@@ -527,8 +631,23 @@ def export_public_site(
 
     sw_src = src_site / "sw.js"
     if sw_src.is_file():
-        sw_ver = hashlib.sha256(f"{js_hash}:{css_hash}:{fonts_css_hash}".encode("utf-8")).hexdigest()[:10]
-        sw_text = sw_src.read_text(encoding="utf-8").replace("__SW_VERSION__", sw_ver)
+        precache_urls: list[str] = ["/"]
+        if js_hash:
+            precache_urls.append(f"/assets/app.js?v={js_hash}")
+        if fonts_css_hash:
+            precache_urls.append(f"/assets/fonts.css?v={fonts_css_hash}")
+        fonts_dir = dst_site / "assets/fonts"
+        if fonts_dir.is_dir():
+            for fp in sorted(fonts_dir.glob("*.woff2")):
+                precache_urls.append(f"/assets/fonts/{fp.name}")
+        sw_ver = hashlib.sha256(
+            f"{js_hash}:{css_hash}:{fonts_css_hash}:{len(precache_urls)}".encode("utf-8")
+        ).hexdigest()[:10]
+        sw_text = (
+            sw_src.read_text(encoding="utf-8")
+            .replace("__SW_VERSION__", sw_ver)
+            .replace("/*__SW_PRECACHE__*/[]", json.dumps(precache_urls, ensure_ascii=False))
+        )
         (dst_site / "sw.js").write_text(sw_text, encoding="utf-8")
 
     (dst_site / ".nojekyll").write_text("", encoding="utf-8")
@@ -622,22 +741,31 @@ def export_public_site(
         },
     }
 
-    # Build tiny bootstrap payload: top 36 core docs + up to 6 flash fallbacks (deduped) + wire items
+    # Build tiny bootstrap payload: top 24 core docs + up to 6 flash fallbacks (deduped) + up to 8 wire items
+    def _slim_boot_item(item: dict[str, Any]) -> dict[str, Any]:
+        bi = dict(item)
+        if "summary" in bi:
+            bi["summary"] = _cap_text(bi["summary"], 180)
+        evs = bi.get("events")
+        if isinstance(evs, list) and len(evs) <= 1:
+            bi.pop("events", None)
+        return bi
+
     boot_items: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
-    for it in doc_core[:36]:
+    for it in doc_core[:24]:
         iid = str(it.get("id") or it.get("project_key") or it.get("url") or "")
         if iid not in seen_ids:
             seen_ids.add(iid)
-            boot_items.append(it)
+            boot_items.append(_slim_boot_item(it))
     flash_picks = [it for it in sorted_pub if it.get("media_type") != "video" and _is_flash_news(it)][:6]
     for it in flash_picks:
         iid = str(it.get("id") or it.get("project_key") or it.get("url") or "")
         if iid not in seen_ids:
             seen_ids.add(iid)
-            boot_items.append(it)
+            boot_items.append(_slim_boot_item(it))
 
-    wire_list = list(wire_raw.get("items") or [])[:12] if isinstance(wire_raw.get("items"), list) else []
+    wire_list = list(wire_raw.get("items") or [])[:8] if isinstance(wire_raw.get("items"), list) else []
 
     analytics = _build_standards_analytics(full_sanitized_items, ts)
     standards_summary = {

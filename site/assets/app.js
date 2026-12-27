@@ -1598,20 +1598,118 @@ function bootApp() {
   }
 
   function scheduleIdlePrefetch() {
-    const run = () => {
-      ensureFullArchive().then(() => {
-        if (state.view === 'feed' && !state.query) {
-          const prevY = window.scrollY;
-          renderView();
-          if (prevY > 0) window.scrollTo({ top: prevY, behavior: 'instant' });
+    const start = () => {
+      setTimeout(() => {
+        const run = () => {
+          ensureFullArchive().then(() => {
+            const isDefaultSsrFeed =
+              state.view === 'feed' &&
+              state.track === 'all' &&
+              state.relevance === 'core' &&
+              !state.query &&
+              state.limit <= 24;
+            if (state.view === 'feed' && !isDefaultSsrFeed) {
+              const prevY = window.scrollY;
+              renderView();
+              if (prevY > 0) window.scrollTo({ top: prevY, behavior: 'instant' });
+            }
+          });
+        };
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(run, { timeout: 4000 });
+        } else {
+          run();
+        }
+      }, 2500);
+    };
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start, { once: true });
+  }
+
+  function hydrateSsrFeed(canvas) {
+    if (!canvas || canvas.dataset.ssr !== '1') return false;
+    delete canvas.dataset.ssr;
+
+    canvas.querySelectorAll('[data-ssr-track]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.track = btn.dataset.ssrTrack || 'all';
+        state.limit = 24;
+        renderView();
+        if (!state.fullArchiveLoaded) {
+          ensureFullArchive().then(() => { if (state.view === 'feed') renderView(); });
         }
       });
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(run, { timeout: 1800 });
-    } else {
-      setTimeout(run, 800);
+    });
+
+    canvas.querySelectorAll('[data-ssr-rel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.ssrRel === 'all' ? 'all' : 'core';
+        state.relevance = val;
+        state.limit = 24;
+        renderView();
+        if (!state.fullArchiveLoaded && val === 'all') {
+          ensureFullArchive().then(() => { if (state.view === 'feed') renderView(); });
+        }
+      });
+    });
+
+    canvas.querySelectorAll('[data-ssr-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.ssrJump));
+    });
+
+    const inp = canvas.querySelector('.inline-search');
+    if (inp) {
+      inp.addEventListener('input', (e) => {
+        state.query = e.target.value;
+        state.limit = 24;
+        const pos = e.target.selectionStart ?? state.query.length;
+        renderView();
+        const nextInp = canvas.querySelector('.inline-search');
+        if (nextInp) {
+          nextInp.focus();
+          try { nextInp.setSelectionRange(pos, pos); } catch { /* ignore */ }
+        }
+        if (!state.fullArchiveLoaded && state.query.trim()) {
+          ensureFullArchive().then(() => { if (state.view === 'feed') renderView(); });
+        }
+      });
     }
+
+    const byId = new Map(state.items.map((it) => [it.id, it]));
+    canvas.querySelectorAll('[data-ssr-item-id]').forEach((row) => {
+      row.addEventListener('click', () => {
+        const it = byId.get(row.dataset.ssrItemId || '');
+        if (it) openItemSheet(it);
+      });
+    });
+
+    const flashFallbacks = state.items
+      .filter((it) => it.media_type !== 'video' && isFlashNewsItem(it))
+      .slice(0, 6);
+    const hasRealWire = state.wireItems.length > 0;
+    const wireCardsData = (hasRealWire ? state.wireItems : flashFallbacks).slice(0, 8);
+    canvas.querySelectorAll('[data-ssr-wire-idx]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const idx = Number(card.dataset.ssrWireIdx);
+        const w = wireCardsData[idx];
+        if (!w) return;
+        if (w.id && w.title) openItemSheet(w);
+        else openWireSheet(w);
+      });
+    });
+
+    const moreBtn = canvas.querySelector('[data-ssr-more]');
+    if (moreBtn) {
+      moreBtn.addEventListener('click', () => {
+        moreBtn.textContent = '载入中…';
+        ensureFullArchive().then(() => {
+          state.limit += 30;
+          if (state.view === 'feed') renderView();
+        });
+      });
+    }
+
+    return true;
   }
 
   function renderView() {
@@ -1716,11 +1814,9 @@ function bootApp() {
       else if (e.key === 'Escape') { closeCmd(); closeSheet(); closeSubModal(); }
     });
 
-    // Register lightweight Service Worker for instant repeat visits on remote host
+    // Register lightweight Service Worker immediately so Run2 hits 100% local cache
     if (!state.isLocal && 'serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      }, { once: true });
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
 
     // L0: Instant zero-network paint from edge-injected bootstrap payload (single RTT!)
@@ -1781,7 +1877,16 @@ function bootApp() {
     }
 
     syncSubUI();
-    renderView();
+    const canvas = document.getElementById('page-canvas');
+    const hydrated =
+      state.view === 'feed' &&
+      !state.query &&
+      state.track === 'all' &&
+      state.relevance === 'core' &&
+      hydrateSsrFeed(canvas);
+    if (!hydrated) {
+      renderView();
+    }
 
     // L2: Load view-specific payloads on demand without ever blocking first paint
     if (state.view === 'videos' && !state.videosLoaded) {

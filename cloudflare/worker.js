@@ -170,6 +170,137 @@ async function authenticateProRequest(request, env) {
   return { hash: keyHash, record };
 }
 
+function escHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const SSR_TRACKS = [
+  { id: "all", label: "全部动态" },
+  { id: "committee", label: "标委会" },
+  { id: "standard", label: "标准追踪" },
+  { id: "policy", label: "政策法规" },
+  { id: "industry", label: "产业与资本" },
+  { id: "tech", label: "前沿技术" },
+];
+
+const SSR_TRACK_SHORT = {
+  committee: "标委会",
+  standard: "标准",
+  policy: "政策",
+  industry: "产业",
+  tech: "前沿",
+};
+
+const SSR_FLASH_RE = /早报|Daily|快讯|短讯|速递/i;
+
+function ssrFormatDate(raw) {
+  if (!raw) return "";
+  const s = String(raw).trim();
+  const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (iso && !s.includes("T")) {
+    return `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
+  }
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s.slice(0, 10);
+  const cst = new Date(d.getTime() + 8 * 3600 * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${cst.getUTCFullYear()}-${pad(cst.getUTCMonth() + 1)}-${pad(cst.getUTCDate())}`;
+}
+
+function ssrTagRow(tracks, extraLabel) {
+  const seen = new Set();
+  const chips = [];
+  for (const t of tracks || []) {
+    if (SSR_TRACK_SHORT[t] && !seen.has(t)) {
+      seen.add(t);
+      chips.push(`<span class="tag-chip">${escHtml(SSR_TRACK_SHORT[t])}</span>`);
+    }
+  }
+  if (extraLabel) chips.push(`<span class="tag-chip">${escHtml(extraLabel)}</span>`);
+  return `<div class="tag-row">${chips.join("")}</div>`;
+}
+
+function renderSsrHome(boot) {
+  if (!boot || !Array.isArray(boot.items)) return "";
+  const items = boot.items
+    .filter((it) => it && typeof it === "object" && it.media_type !== "video")
+    .map((it) => {
+      const tracks = Array.isArray(it.tracks) && it.tracks.length
+        ? it.tracks.filter((t) => Boolean(SSR_TRACK_SHORT[t])).slice(0, 3)
+        : (SSR_TRACK_SHORT[it.track] ? [it.track] : ["standard"]);
+      return {
+        ...it,
+        id: String(it.id || it.project_key || it.url || it.title || ""),
+        title: String(it.title || "").trim(),
+        summary: String(it.summary || "").trim(),
+        tracks,
+        effective_date: ssrFormatDate(it.published_at || it.first_seen || ""),
+      };
+    })
+    .sort((a, b) => (b.effective_date || "").localeCompare(a.effective_date || ""));
+
+  const coreDocs = items.filter((it) => it.relevance === "core");
+  const bc = boot.counts || null;
+  const tabBtns = SSR_TRACKS.map((t) => {
+    const cnt = bc
+      ? (t.id === "all" ? (bc.core_docs ?? coreDocs.length) : (bc.core_tracks?.[t.id] ?? 0))
+      : (t.id === "all" ? coreDocs.length : coreDocs.filter((x) => x.tracks.includes(t.id)).length);
+    return `<button type="button" class="track-tab${t.id === "all" ? " is-active" : ""}" data-ssr-track="${escHtml(t.id)}">${escHtml(t.label)}<span>${escHtml(cnt)}</span></button>`;
+  }).join("");
+
+  const dlCount = Number(boot.standards_summary?.open_deadlines_count || 0);
+  const hasWeekly = Boolean(boot.has_weekly_digest);
+  const whisperText = `${hasWeekly ? "最新一期深度周报全文开放试读" : "深度周报与标准图谱"}${dlCount ? ` · 近期有 ${dlCount} 项标准处于公示期` : ""}`;
+
+  const flashFallbacks = items
+    .filter((it) => SSR_FLASH_RE.test(`${it.source_name || ""} ${it.title || ""}`) && it.track !== "standard" && it.track !== "policy")
+    .slice(0, 6);
+  const hasRealWire = Array.isArray(boot.wire) && boot.wire.length > 0;
+  const wireCards = (hasRealWire ? boot.wire : flashFallbacks).slice(0, 8);
+  const flashIds = hasRealWire ? new Set() : new Set(flashFallbacks.map((x) => x.id));
+  const shownRows = coreDocs.filter((it) => !flashIds.has(it.id)).slice(0, 24);
+
+  const rowsHtml = shownRows.map((it) => {
+    const isUrg = it.status === "拟立项" || it.status === "正在审批";
+    const codeHtml = (it.std_code || it.plan_code)
+      ? `<span class="row-code">${escHtml(it.std_code || it.plan_code)}</span>`
+      : "";
+    const subHtml = it.summary ? `<div class="row-sub">${escHtml(it.summary)}</div>` : "";
+    const statusHtml = it.status
+      ? `<span class="row-end-status${isUrg ? " is-urgent" : ""}">${escHtml(it.status)}</span>`
+      : "";
+    const orgTxt = escHtml(it.org || it.source_name || "");
+    const extraTag = it.media_type === "wechat" || String(it.url || "").includes("mp.weixin.qq.com") ? "公众号" : null;
+    return `<div class="clean-row" data-ssr-item-id="${escHtml(it.id)}"><span class="row-date">${escHtml(it.effective_date || "—")}</span><div><div class="row-title">${codeHtml}${escHtml(it.title)}</div>${subHtml}${ssrTagRow(it.tracks, extraTag)}</div><div class="row-end">${statusHtml}${orgTxt}</div></div>`;
+  }).join("");
+
+  const totalHint = Number(bc?.core_docs ?? coreDocs.length);
+  const moreHtml = totalHint > shownRows.length
+    ? `<button type="button" class="text-btn is-muted" data-ssr-more="1">载入全部动态（共 ${escHtml(totalHint)} 条）</button>`
+    : "";
+
+  let railHtml = "";
+  if (wireCards.length > 0) {
+    const cardsHtml = wireCards.map((w, idx) => {
+      const authorName = String(w.author_name || w.source_name || w.org || "速递");
+      const initials = /^[\u4e00-\u9fff]/.test(authorName)
+        ? authorName.slice(0, 1)
+        : authorName.slice(0, 2).toUpperCase();
+      const handleHtml = w.author_handle ? `<span class="wire-handle">${escHtml(w.author_handle)}</span>` : "";
+      const timeTxt = ssrFormatDate(w.published_at || w.effective_date || "").slice(5);
+      return `<div class="wire-item" data-ssr-wire-idx="${idx}"><div class="wire-head"><div class="wire-author-wrap"><span class="wire-avatar">${escHtml(initials)}</span><span class="wire-name">${escHtml(authorName)}</span>${handleHtml}</div><span class="wire-time">${escHtml(timeTxt)}</span></div><p class="wire-text">${escHtml(w.text || w.title || "")}</p>${ssrTagRow(w.tracks || [w.track || "industry"], null)}</div>`;
+    }).join("");
+    railHtml = `<aside class="dual-rail"><div><div class="rail-block-head"><span class="rail-block-title">${hasRealWire ? "一手快讯 · X / 微博" : "高频速递"}</span><span class="rail-block-sub">${hasRealWire ? "业内大脑实时发声" : "不冲刷左侧主线"}</span></div>${cardsHtml}</div></aside>`;
+  }
+
+  return `<section class="hero"><div class="hero-eyebrow">EMBODIED AI &amp; STANDARDS · 公开动态免费开放</div><h1 class="hero-h1">具身智能与标准动态</h1><p class="hero-lead">持续追踪标委会、国家与行业标准、部委政策、头部本体企业与前沿研究。所有公开动态均可免费浏览与检索；完整标准库图谱与往期深度研报向订阅会员开放。</p></section><div class="track-strip"><div class="track-tabs">${tabBtns}</div><div class="feed-controls"><input type="search" class="inline-search" placeholder="筛选当前列表…" /><div class="rel-toggle"><button type="button" class="rel-opt is-active" data-ssr-rel="core">核心</button><button type="button" class="rel-opt" data-ssr-rel="all">全部</button></div></div></div><div class="pro-whisper"><span><strong>${escHtml(whisperText)}</strong></span><div class="pro-whisper-links"><button type="button" class="text-btn" data-ssr-jump="reports">免费读本周研报 →</button><button type="button" class="text-btn is-muted" data-ssr-jump="videos">大佬访谈与视频 →</button></div></div><div class="dual-grid${wireCards.length === 0 ? " is-single" : ""}"><section class="dual-main"><div class="clean-list" id="home-feed-list">${rowsHtml}</div><div class="load-more-wrap" id="home-more-wrap">${moreHtml}</div></section>${railHtml}</div>`;
+}
+
 async function handleRootHtml(request, env, ctx, url) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return fetch(request);
@@ -209,14 +340,33 @@ async function handleRootHtml(request, env, ctx, url) {
   headers.set("X-Radar-Cache", "MISS");
   Object.entries(COMMON_SECURITY_HEADERS).forEach(([k, v]) => headers.set(k, v));
 
-  // Extract hashed modulepreload link so Cloudflare can emit 103 Early Hints
+  // Extract hashed modulepreload/preload links so Cloudflare can emit 103 Early Hints
   const jsMatch = html.match(/src="(\.\/assets\/app\.js\?v=[0-9a-f]+)"/);
   if (jsMatch) {
     const absJs = jsMatch[1].slice(1); // /assets/app.js?v=...
     headers.append("Link", `<${absJs}>; rel=modulepreload; as=script`);
   }
+  const fontsCssMatch = html.match(/href="(\.\/assets\/fonts\.css\?v=[0-9a-f]+)"/);
+  if (fontsCssMatch) {
+    const absFonts = fontsCssMatch[1].slice(1); // /assets/fonts.css?v=...
+    headers.append("Link", `<${absFonts}>; rel=preload; as=style`);
+  }
 
+  let ssrRendered = false;
   if (bootText && bootText.startsWith("{")) {
+    try {
+      const bootObj = JSON.parse(bootText);
+      const ssrHtml = renderSsrHome(bootObj);
+      if (ssrHtml) {
+        const mainRe = /<main\s+class="container page-canvas"\s+id="page-canvas">\s*<div class="loading-state">[\s\S]*?<\/div>\s*<\/main>/;
+        if (mainRe.test(html)) {
+          html = html.replace(mainRe, `<main class="container page-canvas" id="page-canvas" data-ssr="1">${ssrHtml}</main>`);
+          ssrRendered = true;
+        }
+      }
+    } catch {
+      ssrRendered = false;
+    }
     const safeJson = bootText.replace(/<\//g, "<\\/");
     const injectTag = `<script id="__RADAR_BOOT__" type="application/json">${safeJson}</script>\n</body>`;
     if (html.includes("</body>")) {
@@ -226,6 +376,7 @@ async function handleRootHtml(request, env, ctx, url) {
   } else {
     headers.set("X-Radar-Boot", "none");
   }
+  headers.set("X-Radar-SSR", ssrRendered ? "rendered" : "none");
 
   const response = new Response(html, { status: 200, headers });
   if (ctx && typeof ctx.waitUntil === "function") {

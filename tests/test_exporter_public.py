@@ -136,6 +136,7 @@ class PublicSiteExportTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
+            (site / "sw.js").write_text("const PRECACHE_URLS = /*__SW_PRECACHE__*/[];const V='__SW_VERSION__';", encoding="utf-8")
             out = root / "dist-public"
             export_public_site(site, out)
 
@@ -149,6 +150,10 @@ class PublicSiteExportTests(unittest.TestCase):
             self.assertRegex(pub_html, r"\./assets/app\.js\?v=[0-9a-f]{10}")
             self.assertRegex(pub_html, r"\./assets/fonts\.css\?v=[0-9a-f]{10}")
             self.assertTrue((out / "assets" / "fonts" / "inter.woff2").is_file())
+            sw_out = (out / "sw.js").read_text(encoding="utf-8")
+            self.assertIn("/assets/fonts/inter.woff2", sw_out)
+            self.assertNotIn("/*__SW_PRECACHE__*/", sw_out)
+            self.assertNotIn("// js", (out / "assets" / "app.js").read_text(encoding="utf-8"))
             self.assertIn('rel="modulepreload"', pub_html)
             self.assertTrue((out / "data" / "bootstrap.json").is_file())
             self.assertTrue((out / "data" / "videos.json").is_file())

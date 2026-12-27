@@ -6,10 +6,15 @@
 
 const SW_VERSION = '__SW_VERSION__';
 const CACHE_NAME = `radar-sw-${SW_VERSION}`;
+const PRECACHE_URLS = /*__SW_PRECACHE__*/[];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE_NAME));
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(PRECACHE_URLS.map((u) => cache.add(u).catch(() => {})))
+    )
+  );
 });
 
 self.addEventListener('activate', (event) => {
