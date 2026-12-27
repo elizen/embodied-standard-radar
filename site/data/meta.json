@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-26T19:36:34+08:00",
-  "run_id": 65,
-  "total_items": 954,
-  "total_projects": 899,
-  "new_items_count": 1,
+  "generated_at": "2026-12-27T20:08:36+08:00",
+  "run_id": 89,
+  "total_items": 955,
+  "total_projects": 903,
+  "new_items_count": 0,
   "status_changes_count": 0,
   "healthy_sources": 88,
   "degraded_sources": 0,
@@ -13,7 +13,7 @@
     "standard": 268,
     "policy": 31,
     "industry": 208,
-    "tech": 269
+    "tech": 273
   },
   "feedback_summary": {
     "up_count": 7,
