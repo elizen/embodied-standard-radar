@@ -6,10 +6,13 @@ import argparse
 import http.server
 import json
 import os
+import re
 import sys
 import threading
 import unicodedata
+import urllib.error
 import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -284,6 +287,8 @@ def create_server(
     lib_dir = Path(library_dir) if library_dir else DEFAULT_LIBRARY_DIR
     refresh_lock = threading.Lock()
     feedback_lock = threading.Lock()
+    font_cache_dir = resolved_db.parent / "font-cache"
+    font_re = re.compile(r"^/fonts/s/(notoserifsc|inter|newsreader|ibmplexmono)/(v[0-9]+)/([A-Za-z0-9._-]+\.woff2)$")
 
     class RadarRequestHandler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -322,6 +327,44 @@ def create_server(
 
         def do_GET(self) -> None:
             parsed = urllib.parse.urlsplit(self.path)
+            font_match = font_re.match(parsed.path)
+            if font_match:
+                family, ver, fname = font_match.groups()
+                cache_file = font_cache_dir / f"{family}_{ver}_{fname}"
+                data: bytes | None = None
+                if cache_file.is_file():
+                    data = cache_file.read_bytes()
+                else:
+                    upstream_url = f"https://fonts.gstatic.com{parsed.path[len('/fonts'):]}"
+                    req = urllib.request.Request(upstream_url, headers={"User-Agent": "Mozilla/5.0"})
+                    try:
+                        with urllib.request.urlopen(req, timeout=8) as resp:
+                            if resp.status == 200:
+                                raw = resp.read()
+                                if raw:
+                                    font_cache_dir.mkdir(parents=True, exist_ok=True)
+                                    tmp_file = cache_file.with_suffix(".tmp")
+                                    tmp_file.write_bytes(raw)
+                                    tmp_file.replace(cache_file)
+                                    data = raw
+                    except (urllib.error.URLError, OSError, TimeoutError):
+                        data = None
+                if data is None:
+                    self.send_response(404)
+                    self.send_header("Cache-Control", "public, max-age=300")
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "font/woff2")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if parsed.path.startswith("/fonts/"):
+                self.send_response(404)
+                self.end_headers()
+                return
             if parsed.path == "/api/health":
                 self._send_json(
                     200,

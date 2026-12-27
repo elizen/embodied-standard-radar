@@ -1,5 +1,5 @@
 /* Embodied AI & Standard Radar — Lightweight Cache Service Worker
- * - /assets/* and /thumb/*: Cache-First (immutable / long-lived)
+ * - /assets/*, /thumb/* and /fonts/*: Cache-First (immutable / long-lived)
  * - / and /data/*.json: Stale-While-Revalidate (instant repeat load, quiet refresh)
  * - /api/* and non-GET requests: Always bypass SW (never cache authenticated/mutating traffic)
  */
@@ -30,8 +30,8 @@ self.addEventListener('fetch', (event) => {
   const p = url.pathname;
   if (p.startsWith('/api/') || p.startsWith('/cdn-cgi/') || p === '/sw.js') return;
 
-  // Immutable hashed static assets & proxied video thumbnails: Cache-First
-  if (p.startsWith('/assets/') || p.startsWith('/thumb/')) {
+  // Immutable hashed static assets, proxied video thumbnails & webfonts: Cache-First
+  if (p.startsWith('/assets/') || p.startsWith('/thumb/') || p.startsWith('/fonts/')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(req);

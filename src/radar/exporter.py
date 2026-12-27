@@ -495,6 +495,7 @@ def export_public_site(
     index_html = (src_site / "index.html").read_text(encoding="utf-8")
     js_hash = ""
     css_hash = ""
+    fonts_css_hash = ""
     app_js_file = dst_site / "assets/app.js"
     if app_js_file.is_file():
         js_hash = hashlib.sha256(app_js_file.read_bytes()).hexdigest()[:10]
@@ -512,6 +513,10 @@ def export_public_site(
             index_html = index_html.replace(link_tag, inline_tag)
         else:
             index_html = index_html.replace("./assets/app.css", f"./assets/app.css?v={css_hash}")
+    fonts_css_file = dst_site / "assets/fonts.css"
+    if fonts_css_file.is_file():
+        fonts_css_hash = hashlib.sha256(fonts_css_file.read_bytes()).hexdigest()[:10]
+        index_html = index_html.replace("./assets/fonts.css", f"./assets/fonts.css?v={fonts_css_hash}")
     # Inject modulepreload hint if not already present
     if js_hash and "rel=\"modulepreload\"" not in index_html:
         index_html = index_html.replace(
@@ -522,7 +527,7 @@ def export_public_site(
 
     sw_src = src_site / "sw.js"
     if sw_src.is_file():
-        sw_ver = hashlib.sha256(f"{js_hash}:{css_hash}".encode("utf-8")).hexdigest()[:10]
+        sw_ver = hashlib.sha256(f"{js_hash}:{css_hash}:{fonts_css_hash}".encode("utf-8")).hexdigest()[:10]
         sw_text = sw_src.read_text(encoding="utf-8").replace("__SW_VERSION__", sw_ver)
         (dst_site / "sw.js").write_text(sw_text, encoding="utf-8")
 

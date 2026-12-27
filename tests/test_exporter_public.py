@@ -35,10 +35,13 @@ class PublicSiteExportTests(unittest.TestCase):
             data.mkdir(parents=True)
             assets.mkdir(parents=True)
             (site / "index.html").write_text(
-                '<html><head><link rel="stylesheet" href="./assets/app.css" /></head><script src="./assets/app.js"></script></html>',
+                '<html><head><link rel="stylesheet" href="./assets/app.css" /><link rel="stylesheet" href="./assets/fonts.css" media="print" onload="this.media=\'all\'" /><noscript><link rel="stylesheet" href="./assets/fonts.css" /></noscript></head><script src="./assets/app.js"></script></html>',
                 encoding="utf-8",
             )
             (assets / "app.css").write_text("body{}", encoding="utf-8")
+            (assets / "fonts.css").write_text("@font-face{font-family:'Inter';src:url('./fonts/inter.woff2') format('woff2')}", encoding="utf-8")
+            (assets / "fonts").mkdir()
+            (assets / "fonts" / "inter.woff2").write_bytes(b"wOF2dummy")
             (assets / "app.js").write_text("// js", encoding="utf-8")
 
             (data / "meta.json").write_text(
@@ -144,6 +147,8 @@ class PublicSiteExportTests(unittest.TestCase):
             pub_html = (out / "index.html").read_text(encoding="utf-8")
             self.assertIn('<style id="radar-inline-css">', pub_html)
             self.assertRegex(pub_html, r"\./assets/app\.js\?v=[0-9a-f]{10}")
+            self.assertRegex(pub_html, r"\./assets/fonts\.css\?v=[0-9a-f]{10}")
+            self.assertTrue((out / "assets" / "fonts" / "inter.woff2").is_file())
             self.assertIn('rel="modulepreload"', pub_html)
             self.assertTrue((out / "data" / "bootstrap.json").is_file())
             self.assertTrue((out / "data" / "videos.json").is_file())

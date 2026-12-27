@@ -30,6 +30,10 @@
       "zone_name": "elizen.me"
     },
     {
+      "pattern": "robotics.elizen.me/fonts/*",
+      "zone_name": "elizen.me"
+    },
+    {
       "pattern": "robotics.elizen.me/data/*",
       "zone_name": "elizen.me"
     },

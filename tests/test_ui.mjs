@@ -256,10 +256,11 @@ test('5-pillar navigation constants remain intact', () => {
    4. Static Security & Backstage Hygiene Audit on Production Frontend Files
    ========================================================================== */
 
-test('production frontend uses zero innerHTML/insertAdjacentHTML, zero Google Fonts, and leaks zero backstage telemetry', () => {
+test('production frontend uses zero innerHTML/insertAdjacentHTML, zero Google Fonts, self-hosts original typography, and leaks zero backstage telemetry', () => {
   const jsSrc = fs.readFileSync(path.join(SITE_DIR, 'assets/app.js'), 'utf-8');
   const htmlSrc = fs.readFileSync(path.join(SITE_DIR, 'index.html'), 'utf-8');
   const cssSrc = fs.readFileSync(path.join(SITE_DIR, 'assets/app.css'), 'utf-8');
+  const fontsCssSrc = fs.readFileSync(path.join(SITE_DIR, 'assets/fonts.css'), 'utf-8');
   const swSrc = fs.readFileSync(path.join(SITE_DIR, 'sw.js'), 'utf-8');
 
   assert.equal(/\.innerHTML\s*=/.test(jsSrc), false, 'app.js must never assign innerHTML');
@@ -268,7 +269,13 @@ test('production frontend uses zero innerHTML/insertAdjacentHTML, zero Google Fo
   assert.equal(/document\.write/.test(htmlSrc), false, 'index.html must never call document.write');
   assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(htmlSrc), false, 'index.html must not load blocked Google Fonts');
   assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(cssSrc), false, 'app.css must not load blocked Google Fonts');
+  assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(fontsCssSrc), false, 'fonts.css must not reference Google Fonts hosts');
+  for (const fam of ['Inter', 'Newsreader', 'IBM Plex Mono', 'Noto Serif SC']) {
+    assert.equal(fontsCssSrc.includes(fam), true, `fonts.css must declare ${fam}`);
+    assert.equal(cssSrc.includes(fam), true, `app.css must reference ${fam}`);
+  }
   assert.equal(swSrc.includes("'/api/'"), true, 'sw.js must bypass authenticated /api/ routes');
+  assert.equal(swSrc.includes("'/fonts/'"), true, 'sw.js must cache /fonts/ routes');
 
   // Ensure public HTML shell contains zero backstage wording
   for (const forbidden of ['信源健康度', '同步于', '个信源', '数据口径', '本轮新发现']) {

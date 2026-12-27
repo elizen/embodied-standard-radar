@@ -37,11 +37,13 @@ const PRO_ROUTES = {
 };
 
 const THUMB_RE = /^\/thumb\/([A-Za-z0-9_-]{11})\.jpg$/;
+const FONT_RE = /^\/fonts\/s\/(notoserifsc|inter|newsreader|ibmplexmono)\/v[0-9]+\/[A-Za-z0-9._-]+\.woff2$/;
 const MAX_PAYLOAD_BYTES = 16 * 1024 * 1024;
 const SESSION_COOKIE = "radar_pro_session";
 const DATA_CACHE_CONTROL = "public, max-age=120, s-maxage=300, stale-while-revalidate=1800";
 const HTML_CACHE_CONTROL = "public, max-age=30, s-maxage=120, stale-while-revalidate=600";
 const THUMB_CACHE_CONTROL = "public, max-age=2592000, immutable";
+const FONT_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 const COMMON_SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -291,6 +293,56 @@ async function handleThumbProxy(request, ctx, url, vid) {
   return request.method === "HEAD" ? new Response(null, { status: 200, headers }) : resp;
 }
 
+async function handleFontProxy(request, ctx, url, pathname) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method Not Allowed", { status: 405 });
+  }
+  const cache = caches.default;
+  const cacheKey = new Request(`${url.origin}${pathname}`, { method: "GET" });
+
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    const hitHeaders = new Headers(cached.headers);
+    hitHeaders.set("X-Radar-Cache", "HIT");
+    return new Response(request.method === "HEAD" ? null : cached.body, {
+      status: cached.status,
+      headers: hitHeaders,
+    });
+  }
+
+  const upstreamUrl = `https://fonts.gstatic.com${pathname.slice("/fonts".length)}`;
+  let upstream = null;
+  try {
+    const r = await fetch(upstreamUrl, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      cf: { cacheTtl: 31536000, cacheEverything: true },
+    });
+    if (r.ok && r.status === 200) upstream = r;
+  } catch {
+    upstream = null;
+  }
+  if (!upstream) {
+    return new Response("Font unavailable", {
+      status: 404,
+      headers: { "Cache-Control": "public, max-age=300", ...COMMON_SECURITY_HEADERS },
+    });
+  }
+
+  const bodyBuf = await upstream.arrayBuffer();
+  const headers = {
+    "Content-Type": "font/woff2",
+    "Cache-Control": FONT_CACHE_CONTROL,
+    "X-Radar-Cache": "MISS",
+    "Access-Control-Allow-Origin": "*",
+    ...COMMON_SECURITY_HEADERS,
+  };
+  const resp = new Response(bodyBuf, { status: 200, headers });
+  if (ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(cache.put(cacheKey, resp.clone()).catch(() => {}));
+  }
+  return request.method === "HEAD" ? new Response(null, { status: 200, headers }) : resp;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -318,6 +370,14 @@ export default {
       const thumbMatch = pathname.match(THUMB_RE);
       if (thumbMatch) {
         return handleThumbProxy(request, ctx, url, thumbMatch[1]);
+      }
+
+      // 0c. China-accessible webfont slice proxy (strict family/version/filename whitelist, zero SSRF)
+      if (pathname.startsWith("/fonts/")) {
+        if (FONT_RE.test(pathname)) {
+          return handleFontProxy(request, ctx, url, pathname);
+        }
+        return notFoundResponse();
       }
 
       // 1. Authenticated hourly data ingest: PUT /data/_sync/<file>
