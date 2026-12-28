@@ -296,6 +296,7 @@ html[data-member="pro"] .pro-dot { display: none; }
 .dual-grid.is-single { grid-template-columns: 1fr; }
 .dual-main { min-width: 0; }
 .dual-rail {
+  min-width: 0;
   border-left: 1px solid var(--rule);
   padding-left: 28px;
   display: flex;
@@ -318,14 +319,17 @@ html[data-member="pro"] .pro-dot { display: none; }
 /* Right Rail Wire Items */
 .wire-item {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   border: 0;
   border-bottom: 1px solid var(--rule);
   background: transparent;
-  padding: 13px 6px;
-  margin: 0 -6px;
+  padding: 13px 0;
+  margin: 0;
   border-radius: 8px;
   text-align: left;
   display: block;
+  overflow: hidden;
   cursor: pointer;
   transition: background-color 140ms var(--ease);
 }
@@ -343,7 +347,7 @@ html[data-member="pro"] .pro-dot { display: none; }
   white-space: nowrap; overflow: hidden;
 }
 .wire-name { font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wire-handle { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); white-space: nowrap; }
+.wire-handle { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
 .wire-time { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); flex-shrink: 0; }
 .wire-text {
   font-size: 13px; line-height: 1.58; color: var(--ink-2); margin: 0;
@@ -1143,12 +1147,12 @@ a.thesis-ev-src:hover { color: var(--ink); text-decoration: underline; }
   .container { padding: 0 20px; }
   .brand-host, .nav { display: none; }
   .mobile-nav {
-    display: flex; gap: 8px; overflow-x: auto; padding-top: 10px; padding-bottom: 10px;
+    display: flex; gap: 4px; overflow-x: auto; padding-top: 10px; padding-bottom: 10px;
     border-bottom: 1px solid var(--rule);
   }
   .mnav-btn {
-    border: 0; background: transparent; color: var(--ink-3); padding: 5px 10px;
-    border-radius: 99px; font-size: 13px; white-space: nowrap;
+    border: 0; background: transparent; color: var(--ink-3); padding: 5px 8px;
+    border-radius: 99px; font-size: 12.5px; white-space: nowrap; flex-shrink: 0;
   }
   .mnav-btn.is-active { background: var(--bg-subtle); color: var(--ink); font-weight: 500; }
   .hero-h1 { font-size: 32px; }
@@ -1159,8 +1163,13 @@ a.thesis-ev-src:hover { color: var(--ink); text-decoration: underline; }
   .video-grid, .sub-tiers, .tbd-roadmap { grid-template-columns: 1fr; }
   .pipe-legend { grid-template-columns: repeat(3, 1fr); }
   .clean-row {
-  content-visibility: auto;
-  contain-intrinsic-size: 1px 110px; grid-template-columns: 1fr; gap: 6px; }
+    content-visibility: auto;
+    contain-intrinsic-size: 1px 110px;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin: 0;
+    padding: 16px 0;
+  }
   .row-end { text-align: left; }
   .coalition-row { grid-template-columns: 28px 140px 1fr 54px; gap: 10px; }
 }

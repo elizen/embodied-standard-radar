@@ -1109,11 +1109,17 @@ function bootApp() {
     const monthly = digSrc.monthly || [];
     const theses = digSrc.theses || state.publicDigests.theses || [];
 
-    // Default cleanly to weekly if no special report exists
+    // Do NOT overwrite requested reportTab while digests.json is still loading!
+    if (!state.digestsLoaded && specials.length === 0 && weekly.length === 0 && monthly.length === 0) {
+      canvas.appendChild(el('div', 'loading-state', '深度研报载入中…'));
+      return;
+    }
+
+    // Default cleanly to weekly only after data loaded and requested tab is genuinely empty
     let activeTab = state.reportTab;
     if (activeTab === 'special' && specials.length === 0) activeTab = 'weekly';
     if (activeTab === 'theses' && theses.length === 0) activeTab = 'weekly';
-    state.reportTab = activeTab;
+    if (state.digestsLoaded) state.reportTab = activeTab;
 
     const hero = el('section', 'hero');
     hero.style.marginBottom = '26px';
