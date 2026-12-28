@@ -37,6 +37,13 @@ export const VIDEO_CATS = [
   { id: 'talk', label: '前沿圆桌' },
 ];
 
+export const REPORT_TABS = [
+  { id: 'special', label: '深度专题' },
+  { id: 'weekly', label: '周期周报' },
+  { id: 'monthly', label: '月度复盘' },
+  { id: 'theses', label: '路线分歧台账' },
+];
+
 export const STD_SUBVIEWS = [
   { id: 'lifecycle', label: '全生命周期' },
   { id: 'deadlines', label: '公示倒计时' },
@@ -196,6 +203,116 @@ export function sanitizeEditorialLines(rawMd) {
   return out;
 }
 
+function cleanInlineMd(raw) {
+  return String(raw || '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/（深度逐篇解读）|（含同期追溯补录[^）]*）/g, '')
+    .replace(/\s*[|｜]\s*归档文件[:：][^|｜]+/g, '')
+    .replace(/\s*[|｜]\s*查看原文\s*$/g, '')
+    .trim();
+}
+
+function isKitchenLine(line) {
+  return /^(?:-\s*)?(?:\*\*)?(?:统计周期|全文归档|赛道分布|元数据|归档文件|数据口径|覆盖信源)(?:\*\*)?\s*[:：]/.test(line);
+}
+
+function truncateWithEllipsis(text, maxLen = 84) {
+  const s = String(text || '').trim();
+  if (s.length <= maxLen) return s;
+  return `${s.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+function makeDossierDesc(entry) {
+  return truncateWithEllipsis(entry.deck || entry.summary || '', 84);
+}
+
+function splitTableRow(line) {
+  const inner = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return inner.split('|').map((c) => cleanInlineMd(c));
+}
+
+export function parseEditorialBlocks(rawMd) {
+  const lines = String(rawMd || '').split(/\r?\n/);
+  const blocks = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const trimmed = lines[i].trim();
+    i += 1;
+    if (!trimmed || /^#\s+/.test(trimmed) || /^---+$/.test(trimmed) || isKitchenLine(trimmed)) continue;
+
+    // Markdown table block
+    if (trimmed.startsWith('|') && trimmed.endsWith('|') && i < lines.length) {
+      const sepLine = lines[i].trim();
+      if (/^\|[\s:|-]+\|$/.test(sepLine)) {
+        const headers = splitTableRow(trimmed);
+        i += 1; // skip separator
+        const rows = [];
+        while (i < lines.length) {
+          const rLine = lines[i].trim();
+          if (!rLine.startsWith('|') || !rLine.endsWith('|')) break;
+          rows.push(splitTableRow(rLine));
+          i += 1;
+        }
+        if (headers.length > 0 && rows.length > 0) {
+          blocks.push({ kind: 'table', headers, rows });
+        }
+        continue;
+      }
+    }
+
+    // Headings (h2, h3, h4)
+    const hm = trimmed.match(/^(#{2,4})\s+(.+)$/);
+    if (hm) {
+      const txt = cleanInlineMd(hm[2]);
+      if (txt) blocks.push({ kind: 'heading', level: hm[1].length, text: txt });
+      continue;
+    }
+
+    // Blockquote (group consecutive > lines)
+    if (trimmed.startsWith('>')) {
+      const qParts = [cleanInlineMd(trimmed.replace(/^>\s*/, ''))];
+      while (i < lines.length && lines[i].trim().startsWith('>')) {
+        qParts.push(cleanInlineMd(lines[i].trim().replace(/^>\s*/, '')));
+        i += 1;
+      }
+      const qText = qParts.filter(Boolean).join(' ');
+      if (qText) blocks.push({ kind: 'quote', text: qText });
+      continue;
+    }
+
+    // Unordered or ordered list block
+    if (/^(?:[-*+]|\d+[.)、])\s+/.test(trimmed)) {
+      const ordered = /^\d+[.)、]\s+/.test(trimmed);
+      const items = [];
+      const firstClean = cleanInlineMd(trimmed.replace(/^(?:[-*+]|\d+[.)、])\s+/, ''));
+      if (firstClean && !/^(?:核心事实|深度解读与洞[见察])[:：]?$/.test(firstClean)) {
+        items.push(firstClean);
+      }
+      while (i < lines.length) {
+        const nl = lines[i].trim();
+        if (!nl || !/^(?:[-*+]|\d+[.)、])\s+/.test(nl)) break;
+        if (isKitchenLine(nl)) { i += 1; continue; }
+        const c = cleanInlineMd(nl.replace(/^(?:[-*+]|\d+[.)、])\s+/, ''));
+        if (c && !/^(?:核心事实|深度解读与洞[见察])[:：]?$/.test(c)) items.push(c);
+        i += 1;
+      }
+      if (items.length > 0) blocks.push({ kind: 'list', ordered, items });
+      continue;
+    }
+
+    // Paragraph
+    const pText = cleanInlineMd(trimmed);
+    if (pText && !/^(?:核心事实|深度解读与洞[见察])[:：]?$/.test(pText)) {
+      blocks.push({ kind: 'paragraph', text: pText });
+    }
+  }
+  return blocks;
+}
+
 export function filterFeedItems(items, { track = 'all', relevance = 'core', query = '' } = {}) {
   const toks = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
   return items.filter((it) => {
@@ -243,6 +360,8 @@ function bootApp() {
     limit: 24,
     videoCat: 'all',
     videoLimit: 13,
+    reportTab: 'special',
+    reportKey: '',
     stdSub: 'lifecycle',
     stdStage: '',
     stdQuery: '',
@@ -252,13 +371,15 @@ function bootApp() {
     videos: [],
     wireItems: [],
     bootCounts: null,
+    frontpage: null,
+    localEditorial: {},
     hasWeeklyDigest: false,
     fullArchiveLoaded: false,
     videosLoaded: false,
     digestsLoaded: false,
     sessionChecked: false,
     standardsSummary: null,
-    publicDigests: { weekly: [], monthly: [] },
+    publicDigests: { weekly: [], monthly: [], special: [], theses: [] },
     proStandards: null,
     proDigests: null,
     generatedAt: '',
@@ -329,15 +450,139 @@ function bootApp() {
   }
 
   function renderProseDOM(rawMd, maxBlocks) {
-    const box = el('div');
-    const blocks = sanitizeEditorialLines(rawMd);
+    const box = el('div', 'ed-prose');
+    const blocks = parseEditorialBlocks(rawMd);
     const slice = maxBlocks ? blocks.slice(0, maxBlocks) : blocks;
     for (const b of slice) {
-      if (b.kind === 'quote') box.appendChild(el('blockquote', 'report-lead-quote', b.text));
-      else if (b.kind === 'heading') box.appendChild(el('h3', 'report-h3', b.text));
-      else box.appendChild(el('p', 'report-preview-body', b.text));
+      if (b.kind === 'quote') {
+        box.appendChild(el('blockquote', 'report-lead-quote', b.text));
+      } else if (b.kind === 'heading') {
+        const cls = b.level === 2 ? 'report-h2' : (b.level === 4 ? 'report-h4' : 'report-h3');
+        const hEl = el(b.level === 2 ? 'h2' : (b.level === 4 ? 'h4' : 'h3'), cls, b.text);
+        box.appendChild(hEl);
+      } else if (b.kind === 'list') {
+        const listEl = el(b.ordered ? 'ol' : 'ul', `ed-list${b.ordered ? ' is-ordered' : ''}`);
+        for (const liText of b.items) listEl.appendChild(el('li', '', liText));
+        box.appendChild(listEl);
+      } else if (b.kind === 'table') {
+        const wrap = el('div', 'ed-table-wrap');
+        const tbl = el('table', 'ed-table');
+        const thead = el('thead');
+        const htr = el('tr');
+        for (const h of b.headers) htr.appendChild(el('th', '', h));
+        thead.appendChild(htr);
+        tbl.appendChild(thead);
+        const tbody = el('tbody');
+        for (const row of b.rows) {
+          const tr = el('tr');
+          for (let ci = 0; ci < b.headers.length; ci += 1) {
+            tr.appendChild(el('td', '', row[ci] ?? ''));
+          }
+          tbody.appendChild(tr);
+        }
+        tbl.appendChild(tbody);
+        wrap.appendChild(tbl);
+        box.appendChild(wrap);
+      } else {
+        box.appendChild(el('p', 'report-preview-body', b.text));
+      }
     }
     return box;
+  }
+
+  function buildLocalFrontpage() {
+    const dig = state.publicDigests || { weekly: [], monthly: [], special: [], theses: [] };
+    const specials = dig.special || [];
+    const weekly = dig.weekly || [];
+    const monthly = dig.monthly || [];
+    const theses = dig.theses || [];
+    const ed = state.localEditorial || {};
+    const coverKey = String(ed.cover_key || '').trim();
+
+    let coverEntry = null;
+    let coverPeriod = 'special';
+    if (coverKey) {
+      for (const [pool, pName] of [[specials, 'special'], [weekly, 'weekly'], [monthly, 'monthly']]) {
+        const found = pool.find((x) => x.key === coverKey);
+        if (found) { coverEntry = found; coverPeriod = pName; break; }
+      }
+    }
+    if (!coverEntry) {
+      coverEntry = specials.find((x) => x.featured) || specials[0] || null;
+      coverPeriod = 'special';
+      if (!coverEntry && weekly[0]) { coverEntry = weekly[0]; coverPeriod = 'weekly'; }
+    }
+
+    const cover = coverEntry ? {
+      period: coverPeriod,
+      key: coverEntry.key || '',
+      kicker: coverEntry.kicker || (coverPeriod === 'special' ? '深度专题 · 免费全文' : '周期周报 · 本期免费试读'),
+      headline: coverEntry.headline || coverEntry.title || '',
+      deck: coverEntry.deck || coverEntry.summary || '',
+      date_range: coverEntry.date_range || '',
+      reading_time_min: coverEntry.reading_time_min || 8,
+      anchors: (coverEntry.anchors || []).slice(0, 5),
+      free_full: !coverEntry.locked,
+    } : null;
+
+    const dossiers = [];
+    if (weekly[0] && !(coverPeriod === 'weekly' && coverEntry?.key === weekly[0].key)) {
+      dossiers.push({
+        kind: 'report', target_tab: 'weekly', key: weekly[0].key || '',
+        kicker: '周期周报 · 免费全文试读',
+        title: weekly[0].headline || weekly[0].title || '',
+        desc: makeDossierDesc(weekly[0]),
+      });
+    }
+    if (monthly[0]) {
+      dossiers.push({
+        kind: 'report', target_tab: 'monthly', key: monthly[0].key || '',
+        kicker: '月度深度复盘',
+        title: monthly[0].headline || monthly[0].title || '',
+        desc: makeDossierDesc(monthly[0]),
+      });
+    }
+    if (theses.length > 0) {
+      dossiers.push({
+        kind: 'report', target_tab: 'theses', key: '',
+        kicker: `长期路线分歧台账 · ${theses.length} 项核心命题`,
+        title: '正反证据对照：跨期追踪具身行业真问题',
+        desc: theses.slice(0, 3).map((t) => t.category || t.title).join(' / '),
+      });
+    } else if (state.standardsSummary?.total) {
+      dossiers.push({
+        kind: 'standards', target_tab: 'coalitions', key: '',
+        kicker: `标准图谱 · ${state.standardsSummary.total} 项核心标准`,
+        title: '起草单位与归口标委会全景分布',
+        desc: '追踪国标、行标与国际标准六阶段生命周期及公示倒计时。',
+      });
+    }
+
+    const wantedVid = String(ed.featured_video_id || '').trim();
+    let fvRaw = wantedVid ? state.videos.find((v) => v.video_id === wantedVid) : null;
+    if (!fvRaw) fvRaw = state.videos.find((v) => v.video_category === 'interview') || state.videos[0] || null;
+    const featured_video = fvRaw ? {
+      id: fvRaw.id || fvRaw.video_id,
+      video_id: fvRaw.video_id,
+      title: fvRaw.title,
+      org: fvRaw.org || fvRaw.source_name || '',
+      status: fvRaw.status || '大佬访谈',
+      effective_date: fvRaw.effective_date || '',
+      summary: fvRaw.summary || '',
+      takeaway: String(ed.featured_video_takeaway || ''),
+      url: fvRaw.url || '',
+      tracks: fvRaw.tracks || ['tech'],
+    } : null;
+
+    const deadlines = (state.proStandards?.deadlines || state.standardsSummary?.sample_deadlines || []).slice(0, 3);
+    const editor_notes = ed.editor_notes && typeof ed.editor_notes === 'object' ? ed.editor_notes : {};
+    return { cover, dossiers: dossiers.slice(0, 3), deadlines, featured_video, editor_notes };
+  }
+
+  function jumpToReport(tab, key = '') {
+    state.reportTab = tab || 'special';
+    state.reportKey = key || '';
+    switchView('reports');
   }
 
   function makeTagRow(tracks, mediaBadge, onAfterJump) {
@@ -407,14 +652,150 @@ function bootApp() {
   }
 
   /* ------------------------------------------------------------------------
-     VIEW 1: HOME FEED (Dual-Cadence: Left Formal Docs + Right X/Weibo/Flash Wire)
+     VIEW 1: HOME MAGAZINE FRONT PAGE + DUAL-CADENCE LIVE STREAM
      ------------------------------------------------------------------------ */
   function renderFeed(canvas) {
-    const hero = el('section', 'hero');
-    hero.appendChild(el('div', 'hero-eyebrow', 'EMBODIED AI & STANDARDS · 公开动态免费开放'));
-    hero.appendChild(el('h1', 'hero-h1', '具身智能与标准动态'));
-    hero.appendChild(el('p', 'hero-lead', '持续追踪标委会、国家与行业标准、部委政策、头部本体企业与前沿研究。所有公开动态均可免费浏览与检索；完整标准库图谱与往期深度研报向订阅会员开放。'));
-    canvas.appendChild(hero);
+    const fp = state.frontpage || (state.fullArchiveLoaded ? buildLocalFrontpage() : null);
+    const edNotes = fp?.editor_notes || {};
+
+    if (fp && (fp.cover || fp.featured_video || (fp.deadlines && fp.deadlines.length))) {
+      // BAND 1: Editorial Front Page Grid (Cover Story + Deadlines + Featured Video)
+      const fpGrid = el('section', 'frontpage-grid');
+
+      const coverCol = el('article', 'fp-cover');
+      if (fp.cover) {
+        const metaRow = el('div', 'fp-kicker-row');
+        metaRow.appendChild(el('span', 'fp-kicker', fp.cover.kicker || '深度专题'));
+        const metaBits = [
+          fp.cover.free_full ? '免费全文' : 'Pro 会员',
+          fp.cover.reading_time_min ? `约 ${fp.cover.reading_time_min} 分钟阅读` : '',
+          fp.cover.date_range || '',
+        ].filter(Boolean);
+        metaRow.appendChild(el('span', 'fp-kicker-meta', metaBits.join(' · ')));
+        coverCol.appendChild(metaRow);
+
+        const h1 = el('h1', 'fp-title', fp.cover.headline);
+        h1.addEventListener('click', () => jumpToReport(fp.cover.period || 'special', fp.cover.key));
+        coverCol.appendChild(h1);
+
+        if (fp.cover.deck) {
+          coverCol.appendChild(el('p', 'fp-deck', fp.cover.deck));
+        }
+        if (Array.isArray(fp.cover.anchors) && fp.cover.anchors.length > 0) {
+          const aRow = el('div', 'fp-anchors');
+          for (const a of fp.cover.anchors) aRow.appendChild(el('span', 'fp-anchor-chip', a));
+          coverCol.appendChild(aRow);
+        }
+        const acts = el('div', 'fp-actions');
+        const mainCta = el('button', 'fp-cta-primary', '阅读封面专题全文 →');
+        mainCta.type = 'button';
+        mainCta.addEventListener('click', () => jumpToReport(fp.cover.period || 'special', fp.cover.key));
+        acts.appendChild(mainCta);
+
+        const secCta = el('button', 'text-btn is-muted', '本周周报试读 →');
+        secCta.type = 'button';
+        secCta.addEventListener('click', () => jumpToReport('weekly'));
+        acts.appendChild(secCta);
+        coverCol.appendChild(acts);
+      } else {
+        coverCol.appendChild(el('div', 'hero-eyebrow', 'EMBODIED AI & STANDARDS · 公开动态免费开放'));
+        coverCol.appendChild(el('h1', 'fp-title', '具身智能与标准动态'));
+        coverCol.appendChild(el('p', 'fp-deck', '持续追踪标委会、国家与行业标准、部委政策、头部本体企业与前沿研究。'));
+      }
+      fpGrid.appendChild(coverCol);
+
+      const aside = el('aside', 'fp-aside');
+      if (Array.isArray(fp.deadlines) && fp.deadlines.length > 0) {
+        const dlBox = el('div', 'fp-deadlines');
+        const dlHead = el('div', 'fp-aside-head');
+        dlHead.appendChild(el('span', 'fp-aside-title', '正在公示 · 截止倒计时'));
+        const dlAll = el('button', 'text-btn is-muted', '全部 →');
+        dlAll.type = 'button';
+        dlAll.addEventListener('click', () => { state.stdSub = 'deadlines'; switchView('standards'); });
+        dlHead.appendChild(dlAll);
+        dlBox.appendChild(dlHead);
+
+        for (const d of fp.deadlines.slice(0, 3)) {
+          const row = el('button', 'fp-dl-row');
+          row.type = 'button';
+          row.appendChild(el('span', `fp-dl-days${d.days_left <= 10 ? ' is-urgent' : ''}`, `剩 ${d.days_left} 天`));
+          const body = el('div', 'fp-dl-body');
+          body.appendChild(el('div', 'fp-dl-title', d.title));
+          const sub = [d.code, d.org, d.drafting_orgs_count ? `${d.drafting_orgs_count} 家起草` : ''].filter(Boolean).join(' · ');
+          body.appendChild(el('div', 'fp-dl-meta', sub));
+          row.appendChild(body);
+          row.addEventListener('click', () => {
+            const found = (state.proStandards?.items || state.items).find((x) => x.id === d.id);
+            if (found) openItemSheet(found);
+            else if (safeExternalUrl(d.url)) window.open(d.url, '_blank', 'noopener,noreferrer');
+          });
+          dlBox.appendChild(row);
+        }
+        aside.appendChild(dlBox);
+      }
+
+      if (fp.featured_video && fp.featured_video.video_id) {
+        const fv = fp.featured_video;
+        const vBox = el('article', 'fp-video');
+        const thumb = el('div', 'fp-video-thumb');
+        thumb.appendChild(makeYouTubeThumbImg(fv.video_id, fv.title, false));
+        const veil = el('div', 'vf-play-veil');
+        const pb = el('div', 'fp-play-btn');
+        pb.appendChild(el('span', 'vg-mini-tri'));
+        veil.appendChild(pb);
+        veil.appendChild(el('span', 'vf-corner-tag', `${fv.status || '精选访谈'} · ${fv.org || ''}`));
+        thumb.appendChild(veil);
+        vBox.appendChild(thumb);
+        vBox.appendChild(el('div', 'fp-video-title', fv.title));
+        if (fv.takeaway) {
+          vBox.appendChild(el('p', 'fp-video-takeaway', fv.takeaway));
+        } else if (fv.summary) {
+          vBox.appendChild(el('p', 'fp-video-takeaway', fv.summary));
+        }
+        vBox.addEventListener('click', () => {
+          const full = state.videos.find((x) => x.video_id === fv.video_id) || normalizeItem(fv);
+          openVideoSheet(full);
+        });
+        aside.appendChild(vBox);
+      }
+      fpGrid.appendChild(aside);
+      canvas.appendChild(fpGrid);
+
+      // BAND 2: 3-Column Editorial Dossier Strip
+      if (Array.isArray(fp.dossiers) && fp.dossiers.length > 0) {
+        const dStrip = el('section', 'fp-dossiers');
+        for (const card of fp.dossiers.slice(0, 3)) {
+          const btn = el('button', 'fp-dossier-card');
+          btn.type = 'button';
+          btn.appendChild(el('div', 'fp-d-kicker', card.kicker || '深度栏目'));
+          btn.appendChild(el('div', 'fp-d-title', card.title || ''));
+          if (card.desc) btn.appendChild(el('p', 'fp-d-desc', card.desc));
+          btn.appendChild(el('span', 'fp-d-arrow', '进入阅读 →'));
+          btn.addEventListener('click', () => {
+            if (card.kind === 'standards') {
+              state.stdSub = card.target_tab || 'coalitions';
+              switchView('standards');
+            } else {
+              jumpToReport(card.target_tab || 'weekly', card.key || '');
+            }
+          });
+          dStrip.appendChild(btn);
+        }
+        canvas.appendChild(dStrip);
+      }
+    } else {
+      const hero = el('section', 'hero');
+      hero.appendChild(el('div', 'hero-eyebrow', 'EMBODIED AI & STANDARDS · 公开动态免费开放'));
+      hero.appendChild(el('h1', 'hero-h1', '具身智能与标准动态'));
+      hero.appendChild(el('p', 'hero-lead', '持续追踪标委会、国家与行业标准、部委政策、头部本体企业与前沿研究。所有公开动态均可免费浏览与检索；完整标准库图谱与往期深度研报向订阅会员开放。'));
+      canvas.appendChild(hero);
+    }
+
+    // BAND 3: Live Intelligence Stream
+    const streamHead = el('div', 'stream-head');
+    streamHead.appendChild(el('h2', 'stream-title', '实时动态流'));
+    streamHead.appendChild(el('span', 'stream-sub', '公开信息持续收录 · 点击标签交叉筛选'));
+    canvas.appendChild(streamHead);
 
     const docPool = state.items.filter((it) => it.media_type !== 'video' && (state.relevance === 'core' ? it.relevance === 'core' : true));
     const bc = !state.fullArchiveLoaded ? state.bootCounts : null;
@@ -474,25 +855,6 @@ function bootApp() {
     ctrls.appendChild(rel);
     strip.appendChild(ctrls);
     canvas.appendChild(strip);
-
-    // Subtle editorial whisper bar (zero backstage stats)
-    const dlCount = state.proStandards?.deadlines?.length ?? state.standardsSummary?.open_deadlines_count ?? 0;
-    const hasWeekly = state.hasWeeklyDigest || Boolean(state.publicDigests.weekly?.[0]);
-    const wh = el('div', 'pro-whisper');
-    const whLeft = el('span');
-    whLeft.appendChild(el('strong', '', `${hasWeekly ? '最新一期深度周报全文开放试读' : '深度周报与标准图谱'}${dlCount ? ` · 近期有 ${dlCount} 项标准处于公示期` : ''}`));
-    wh.appendChild(whLeft);
-    const whLinks = el('div', 'pro-whisper-links');
-    const bRep = el('button', 'text-btn', '免费读本周研报 →');
-    bRep.type = 'button';
-    bRep.addEventListener('click', () => switchView('reports'));
-    const bVid = el('button', 'text-btn is-muted', '大佬访谈与视频 →');
-    bVid.type = 'button';
-    bVid.addEventListener('click', () => switchView('videos'));
-    whLinks.appendChild(bRep);
-    whLinks.appendChild(bVid);
-    wh.appendChild(whLinks);
-    canvas.appendChild(wh);
 
     // Prepare Right Rail Wire: real X/Weibo dispatches (if synced) + high-frequency daily flashes
     const flashFallbacks = state.items
@@ -575,7 +937,12 @@ function bootApp() {
         if (it.std_code || it.plan_code) t.appendChild(el('span', 'row-code', it.std_code || it.plan_code));
         t.appendChild(document.createTextNode(it.title));
         main.appendChild(t);
-        if (it.summary) main.appendChild(el('div', 'row-sub', it.summary));
+        const noteText = edNotes[it.project_key] || edNotes[it.id] || '';
+        if (noteText) {
+          main.appendChild(el('div', 'row-ed-note', noteText));
+        } else if (it.summary) {
+          main.appendChild(el('div', 'row-sub', it.summary));
+        }
         main.appendChild(makeTagRow(it.tracks, it.media_type === 'wechat' ? '公众号' : null));
         row.appendChild(main);
 
@@ -733,69 +1100,236 @@ function bootApp() {
   }
 
   /* ------------------------------------------------------------------------
-     VIEW 3: DEEP REPORTS (Latest Weekly 100% Free Trial + Pro Archive)
+     VIEW 3: DEEP REPORTS (Special Dossiers + Weekly + Monthly + Thesis Bank)
      ------------------------------------------------------------------------ */
   function renderReports(canvas) {
     const digSrc = (state.isPro && state.proDigests) ? state.proDigests : state.publicDigests;
+    const specials = digSrc.special || state.publicDigests.special || [];
     const weekly = digSrc.weekly || [];
     const monthly = digSrc.monthly || [];
+    const theses = digSrc.theses || state.publicDigests.theses || [];
+
+    // Default cleanly to weekly if no special report exists
+    let activeTab = state.reportTab;
+    if (activeTab === 'special' && specials.length === 0) activeTab = 'weekly';
+    if (activeTab === 'theses' && theses.length === 0) activeTab = 'weekly';
+    state.reportTab = activeTab;
 
     const hero = el('section', 'hero');
-    hero.appendChild(el('div', 'hero-eyebrow', state.isPro ? 'PRO · 全部周报与月度深度研报' : 'FREE SAMPLE · 最新一周周报完整免费试读，月报与往期归档需订阅'));
-    hero.appendChild(el('h1', 'hero-h1', '深度研报与周期解读'));
-    hero.appendChild(el('p', 'hero-lead', '每周日与每月末逐篇精读原始标准文本、政策文件与核心研究，提炼跨领域结构性判断。最新一期周报完整开放试读，帮你先验证内容含金量。'));
+    hero.style.marginBottom = '26px';
+    hero.appendChild(el('div', 'hero-eyebrow', state.isPro ? 'PRO · 全部专题、周报、月报与路线分歧台账' : 'EDITORIAL DESK · 封面专题与最新周报完整免费开放'));
+    hero.appendChild(el('h1', 'hero-h1', '深度研报与专题'));
+    hero.appendChild(el('p', 'hero-lead', '把一手访谈逐字稿、论文消融实验、标准正文条款与产业工程约束交叉缝合，沉淀为可复核的深度判断与长期分歧台账。'));
     canvas.appendChild(hero);
 
-    if (weekly[0]) {
-      const w0 = weekly[0];
-      const sec = el('section', 'ed-section');
-      const r = el('div');
-      r.appendChild(el('div', 'trial-badge', '本期免费试读 · 完整全文'));
-      r.appendChild(el('div', 'ed-num', `WEEKLY · ${w0.key || ''}`));
-      r.appendChild(el('h2', 'ed-title', w0.title || '本周深度周报'));
-      r.appendChild(el('p', 'ed-desc', '完整开放本周精选深度解读与关键研判，无需登录即可阅读。'));
-      sec.appendChild(r);
-      sec.appendChild(renderProseDOM(w0.markdown || w0.summary || '', 80));
-      canvas.appendChild(sec);
+    const subNav = el('div', 'sub-nav');
+    const tabCounts = {
+      special: specials.length,
+      weekly: weekly.length,
+      monthly: monthly.length,
+      theses: theses.length,
+    };
+    for (const rt of REPORT_TABS) {
+      if (tabCounts[rt.id] === 0 && rt.id !== 'weekly') continue;
+      const b = el('button', `sub-tab${activeTab === rt.id ? ' is-active' : ''}`);
+      b.type = 'button';
+      b.appendChild(document.createTextNode(rt.label));
+      if (tabCounts[rt.id] > 0) b.appendChild(el('span', '', String(tabCounts[rt.id])));
+      b.addEventListener('click', () => {
+        state.reportTab = rt.id;
+        state.reportKey = '';
+        const u = new URL(window.location.href);
+        u.searchParams.set('view', 'reports');
+        u.searchParams.set('tab', rt.id);
+        u.searchParams.delete('key');
+        window.history.replaceState(null, '', u.toString());
+        renderView();
+      });
+      subNav.appendChild(b);
     }
+    canvas.appendChild(subNav);
 
-    const archive = [...monthly, ...weekly.slice(1)];
-    if (archive.length > 0) {
-      if (state.isPro) {
-        for (const rep of archive) {
-          const sec = el('section', 'ed-section');
-          const r = el('div');
-          r.appendChild(el('div', 'ed-num', `${rep.period === 'monthly' ? 'MONTHLY' : 'WEEKLY'} · ${rep.key || ''}`));
-          r.appendChild(el('h2', 'ed-title', rep.title || '深度研报'));
-          sec.appendChild(r);
-          sec.appendChild(renderProseDOM(rep.markdown || rep.summary || '', 80));
-          canvas.appendChild(sec);
-        }
-      } else {
-        const first = archive[0];
-        const sec = el('section', 'ed-section');
-        const r = el('div');
-        r.appendChild(el('div', 'ed-num', `PRO ONLY · ${first.period === 'monthly' ? '月度研报' : '往期周报'} ${first.key || ''}`));
-        r.appendChild(el('h2', 'ed-title', first.title || '深度研报'));
-        r.appendChild(el('p', 'ed-desc', '月度深度研报与往期全部周报归档面向 Pro 订阅会员开放。'));
-        sec.appendChild(r);
-
-        const col = el('div');
-        const prevText = first.preview_markdown || first.markdown || '';
-        col.appendChild(renderProseDOM(prevText, 2));
-        const placeholderBlur = el('div');
-        placeholderBlur.appendChild(el('p', 'report-preview-body', '本月核心政策与标准体系推进脉络分析、重点起草单位阵营对照、以及跨国际标委会（ISO/IEC/IEEE）演进节奏评估……'));
-        placeholderBlur.appendChild(el('p', 'report-preview-body', '完整版包含逐项标准落地时间窗推演、头部本体企业产线合规门槛对照表以及下月重点监测风险清单。'));
-        col.appendChild(buildSoftGate(
-          'PRO ARCHIVE · 月度研报与往期周报',
-          '喜欢这周的深度解读？订阅解锁全部研报与标准库',
-          '订阅 Pro 即可阅读全部月度深度复盘、往期周报归档，以及完整标准全生命周期库与起草图谱。',
-          [placeholderBlur],
-        ));
-        sec.appendChild(col);
-        canvas.appendChild(sec);
+    const renderSingleReport = (rep, badgeText, forceFull) => {
+      const sec = el('article', 'ed-report-article');
+      const head = el('header', 'ed-report-header');
+      if (badgeText) head.appendChild(el('div', 'trial-badge', badgeText));
+      const meta = [rep.kicker || (rep.period === 'special' ? '深度专题' : rep.period), rep.date_range, rep.reading_time_min ? `约 ${rep.reading_time_min} 分钟阅读` : ''].filter(Boolean).join(' · ');
+      head.appendChild(el('div', 'ed-num', meta));
+      head.appendChild(el('h2', 'ed-report-h1', rep.headline || rep.title || '深度研报'));
+      if (rep.deck && rep.deck !== rep.summary) head.appendChild(el('p', 'ed-report-deck', rep.deck));
+      if (Array.isArray(rep.anchors) && rep.anchors.length > 0) {
+        const aRow = el('div', 'fp-anchors');
+        for (const a of rep.anchors) aRow.appendChild(el('span', 'fp-anchor-chip', a));
+        head.appendChild(aRow);
       }
+      sec.appendChild(head);
+
+      const isLocked = !forceFull && !state.isPro && Boolean(rep.locked);
+      if (isLocked) {
+        const prevText = rep.preview_markdown || rep.summary || '';
+        sec.appendChild(renderProseDOM(prevText, 4));
+        const blurBox = el('div');
+        blurBox.appendChild(el('p', 'report-preview-body', '本月核心政策与标准体系推进脉络分析、重点起草单位阵营对照、以及跨国际标委会演进节奏评估……'));
+        blurBox.appendChild(el('p', 'report-preview-body', '完整版包含逐项标准落地时间窗推演、头部本体企业产线合规门槛对照表以及下月重点监测清单。'));
+        sec.appendChild(buildSoftGate(
+          'PRO ARCHIVE · 月度研报与往期周报',
+          '订阅解锁全部月度深度复盘与往期归档',
+          '订阅 Pro 即可阅读全部月度深度复盘、往期周报归档，以及完整标准全生命周期库与起草图谱。',
+          [blurBox],
+        ));
+      } else {
+        sec.appendChild(renderProseDOM(rep.markdown || rep.summary || ''));
+      }
+      return sec;
+    };
+
+    if (activeTab === 'special') {
+      const target = (state.reportKey && specials.find((s) => s.key === state.reportKey)) || specials[0];
+      if (!target) {
+        canvas.appendChild(el('div', 'loading-state', '深度专题载入中…'));
+        return;
+      }
+      canvas.appendChild(renderSingleReport(target, target.locked && !state.isPro ? '' : '免费全文 · 创刊专题', !target.locked));
+      if (specials.length > 1) {
+        const more = el('section', 'ed-section');
+        const r = el('div');
+        r.appendChild(el('div', 'ed-num', '更多专题'));
+        r.appendChild(el('h2', 'ed-title', '专题档案'));
+        more.appendChild(r);
+        const list = el('div', 'clean-list');
+        for (const sp of specials.filter((x) => x.key !== target.key)) {
+          const row = el('div', 'clean-row');
+          row.appendChild(el('span', 'row-date', sp.date_range || '—'));
+          const m = el('div');
+          m.appendChild(el('div', 'row-title', sp.headline || sp.title));
+          if (sp.deck) m.appendChild(el('div', 'row-sub', sp.deck));
+          row.appendChild(m);
+          row.appendChild(el('span', 'row-end', sp.locked && !state.isPro ? 'Pro' : '免费'));
+          row.addEventListener('click', () => jumpToReport('special', sp.key));
+          list.appendChild(row);
+        }
+        more.appendChild(list);
+        canvas.appendChild(more);
+      }
+      return;
     }
+
+    if (activeTab === 'weekly') {
+      const target = (state.reportKey && weekly.find((w) => w.key === state.reportKey)) || weekly[0];
+      if (!target) {
+        canvas.appendChild(el('div', 'loading-state', '暂无周报记录。'));
+        return;
+      }
+      const isLatest = weekly[0]?.key === target.key;
+      canvas.appendChild(renderSingleReport(target, isLatest ? '本期免费试读 · 完整全文' : '', isLatest));
+      if (weekly.length > 1) {
+        const more = el('section', 'ed-section');
+        const r = el('div');
+        r.appendChild(el('div', 'ed-num', '往期周报'));
+        r.appendChild(el('h2', 'ed-title', '周报归档'));
+        more.appendChild(r);
+        const list = el('div', 'clean-list');
+        for (const w of weekly) {
+          if (w.key === target.key) continue;
+          const row = el('div', 'clean-row');
+          row.appendChild(el('span', 'row-date', w.key));
+          const m = el('div');
+          m.appendChild(el('div', 'row-title', w.headline || w.title));
+          if (w.deck) m.appendChild(el('div', 'row-sub', w.deck));
+          row.appendChild(m);
+          row.appendChild(el('span', 'row-end', w.locked && !state.isPro ? 'Pro' : '试读'));
+          row.addEventListener('click', () => jumpToReport('weekly', w.key));
+          list.appendChild(row);
+        }
+        more.appendChild(list);
+        canvas.appendChild(more);
+      }
+      return;
+    }
+
+    if (activeTab === 'monthly') {
+      if (monthly.length === 0) {
+        canvas.appendChild(el('div', 'loading-state', '暂无月度复盘记录。'));
+        return;
+      }
+      const target = (state.reportKey && monthly.find((m) => m.key === state.reportKey)) || monthly[0];
+      canvas.appendChild(renderSingleReport(target, state.isPro ? 'PRO · 月度全文' : '', state.isPro));
+      return;
+    }
+
+    // Theses & Debates Bank (cross-period evidence ledger)
+    const grid = el('div', 'thesis-grid');
+    for (const th of theses) {
+      const card = el('article', 'thesis-card');
+      const top = el('div', 'thesis-top');
+      top.appendChild(el('span', 'thesis-cat', th.category || '行业命题'));
+      top.appendChild(el('span', 'thesis-conf', `置信度：${th.confidence || '中等'}`));
+      card.appendChild(top);
+      card.appendChild(el('h2', 'thesis-title', th.title));
+      if (th.core_question) card.appendChild(el('p', 'thesis-q', th.core_question));
+      if (th.verdict) {
+        const vb = el('div', 'thesis-verdict');
+        vb.appendChild(el('span', 'thesis-v-label', '当前判断'));
+        vb.appendChild(el('p', 'thesis-v-text', th.verdict));
+        card.appendChild(vb);
+      }
+
+      const cols = el('div', 'thesis-cols');
+      const proCol = el('div', 'thesis-ev-col');
+      proCol.appendChild(el('div', 'thesis-ev-head is-pro', '支持依据'));
+      for (const ev of th.pro_evidence || []) {
+        const item = el('div', 'thesis-ev-item');
+        item.appendChild(el('div', 'thesis-ev-claim', ev.claim));
+        const metaTxt = [ev.source, ev.date].filter(Boolean).join(' · ');
+        const href = safeExternalUrl(ev.url);
+        if (href && metaTxt) {
+          const a = el('a', 'thesis-ev-src', `${metaTxt} ↗`);
+          a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+          item.appendChild(a);
+        } else if (metaTxt) {
+          item.appendChild(el('div', 'thesis-ev-src', metaTxt));
+        }
+        proCol.appendChild(item);
+      }
+      cols.appendChild(proCol);
+
+      const conCol = el('div', 'thesis-ev-col');
+      conCol.appendChild(el('div', 'thesis-ev-head is-con', '反方证据与制约'));
+      for (const ev of th.counter_evidence || []) {
+        const item = el('div', 'thesis-ev-item');
+        item.appendChild(el('div', 'thesis-ev-claim', ev.claim));
+        const metaTxt = [ev.source, ev.date].filter(Boolean).join(' · ');
+        const href = safeExternalUrl(ev.url);
+        if (href && metaTxt) {
+          const a = el('a', 'thesis-ev-src', `${metaTxt} ↗`);
+          a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+          item.appendChild(a);
+        } else if (metaTxt) {
+          item.appendChild(el('div', 'thesis-ev-src', metaTxt));
+        }
+        conCol.appendChild(item);
+      }
+      cols.appendChild(conCol);
+      card.appendChild(cols);
+
+      if ((th.open_questions || []).length > 0 || (th.watch_metrics || []).length > 0) {
+        const foot = el('div', 'thesis-foot');
+        if ((th.watch_metrics || []).length > 0) {
+          const wm = el('div');
+          wm.appendChild(el('span', 'thesis-foot-k', '观察指标：'));
+          wm.appendChild(document.createTextNode(th.watch_metrics.join('；')));
+          foot.appendChild(wm);
+        }
+        if ((th.related_standards || []).length > 0) {
+          const rs = el('div', 'fp-anchors');
+          for (const st of th.related_standards) rs.appendChild(el('span', 'fp-anchor-chip', st));
+          foot.appendChild(rs);
+        }
+        card.appendChild(foot);
+      }
+      grid.appendChild(card);
+    }
+    canvas.appendChild(grid);
   }
 
   /* ------------------------------------------------------------------------
@@ -1456,8 +1990,21 @@ function bootApp() {
       btn.classList.toggle('is-active', btn.dataset.view === state.view);
     });
     const u = new URL(window.location.href);
-    if (state.view === 'feed') u.searchParams.delete('view');
-    else u.searchParams.set('view', state.view);
+    if (state.view === 'feed') {
+      u.searchParams.delete('view');
+      u.searchParams.delete('tab');
+      u.searchParams.delete('key');
+    } else {
+      u.searchParams.set('view', state.view);
+      if (state.view === 'reports') {
+        u.searchParams.set('tab', state.reportTab || 'special');
+        if (state.reportKey) u.searchParams.set('key', state.reportKey);
+        else u.searchParams.delete('key');
+      } else {
+        u.searchParams.delete('tab');
+        u.searchParams.delete('key');
+      }
+    }
     window.history.replaceState(null, '', u.toString());
     window.scrollTo({ top: 0, behavior: 'instant' });
     renderView();
@@ -1486,6 +2033,7 @@ function bootApp() {
     state.items = applyItemsArray(boot.items);
     if (Array.isArray(boot.wire)) state.wireItems = boot.wire;
     if (boot.counts) state.bootCounts = boot.counts;
+    if (boot.frontpage && typeof boot.frontpage === 'object') state.frontpage = boot.frontpage;
     if (boot.has_weekly_digest !== undefined) state.hasWeeklyDigest = Boolean(boot.has_weekly_digest);
     if (boot.standards_summary) state.standardsSummary = boot.standards_summary;
     return true;
@@ -1671,6 +2219,40 @@ function bootApp() {
       btn.addEventListener('click', () => switchView(btn.dataset.ssrJump));
     });
 
+    canvas.querySelectorAll('[data-ssr-report-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        jumpToReport(btn.dataset.ssrReportTab || 'special', btn.dataset.ssrReportKey || '');
+      });
+    });
+
+    canvas.querySelectorAll('[data-ssr-std-sub]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.stdSub = btn.dataset.ssrStdSub || 'deadlines';
+        switchView('standards');
+      });
+    });
+
+    canvas.querySelectorAll('[data-ssr-deadline-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.ssrDeadlineId || '';
+        const found = (state.proStandards?.items || state.items).find((x) => x.id === id);
+        if (found) openItemSheet(found);
+        else {
+          const dUrl = safeExternalUrl(btn.dataset.ssrDeadlineUrl || '');
+          if (dUrl) window.open(dUrl, '_blank', 'noopener,noreferrer');
+        }
+      });
+    });
+
+    canvas.querySelectorAll('[data-ssr-featured-video]').forEach((box) => {
+      box.addEventListener('click', () => {
+        const vid = box.dataset.ssrFeaturedVideo || '';
+        const fv = state.frontpage?.featured_video;
+        const full = state.videos.find((x) => x.video_id === vid) || (fv ? normalizeItem(fv) : null);
+        if (full) openVideoSheet(full);
+      });
+    });
+
     const inp = canvas.querySelector('.inline-search');
     if (inp) {
       inp.addEventListener('input', (e) => {
@@ -1745,6 +2327,12 @@ function bootApp() {
 
     if (['feed', 'videos', 'reports', 'standards', 'agent'].includes(qs.get('view'))) {
       state.view = qs.get('view');
+    }
+    if (['special', 'weekly', 'monthly', 'theses'].includes(qs.get('tab'))) {
+      state.reportTab = qs.get('tab');
+    }
+    if (qs.get('key')) {
+      state.reportKey = qs.get('key');
     }
     if (['lifecycle', 'deadlines', 'coalitions', 'committees'].includes(qs.get('sub'))) {
       state.stdSub = qs.get('sub');
@@ -1868,26 +2456,30 @@ function bootApp() {
 
     // Local dev or cold fallback: load full radar.json directly
     if (!bootLoaded) {
-      const [rResp, dResp, wResp] = await Promise.all([
+      const [rResp, dResp, wResp, edResp] = await Promise.all([
         fetch('./data/radar.json'),
         fetch('./data/digests.json').catch(() => null),
         state.isLocal ? Promise.resolve(null) : fetch('./data/wire.json').catch(() => null),
+        state.isLocal ? fetch('./data/editorial.json').catch(() => null) : Promise.resolve(null),
       ]);
       const radar = await rResp.json();
-      const digests = dResp && dResp.ok ? await dResp.json() : { weekly: [], monthly: [] };
+      const digests = dResp && dResp.ok ? await dResp.json() : { weekly: [], monthly: [], special: [], theses: [] };
       const wire = wResp && wResp.ok ? await wResp.json() : { items: [] };
+      const edCfg = edResp && edResp.ok ? await edResp.json() : {};
       state.generatedAt = radar.generated_at || '';
       state.items = applyItemsArray(radar.items || []);
       state.videos = state.items.filter((it) => it.media_type === 'video' && it.video_id);
       state.wireItems = Array.isArray(wire.items) ? wire.items : [];
       state.standardsSummary = radar.standards_summary || null;
       state.publicDigests = digests;
+      state.localEditorial = edCfg && typeof edCfg === 'object' ? edCfg : {};
       state.fullArchiveLoaded = true;
       state.videosLoaded = true;
       state.digestsLoaded = true;
       if (state.isLocal) {
         await loadProPayloads();
       }
+      state.frontpage = buildLocalFrontpage();
     }
 
     syncSubUI();

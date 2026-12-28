@@ -1,19 +1,19 @@
 {
-  "generated_at": "2026-12-27T20:08:36+08:00",
-  "run_id": 89,
-  "total_items": 955,
-  "total_projects": 903,
-  "new_items_count": 0,
+  "generated_at": "2026-12-28T11:44:24+08:00",
+  "run_id": 106,
+  "total_items": 1027,
+  "total_projects": 973,
+  "new_items_count": 66,
   "status_changes_count": 0,
-  "healthy_sources": 88,
+  "healthy_sources": 90,
   "degraded_sources": 0,
-  "error_sources": 0,
+  "error_sources": 5,
   "tracks": {
     "committee": 123,
-    "standard": 268,
+    "standard": 270,
     "policy": 31,
-    "industry": 208,
-    "tech": 273
+    "industry": 225,
+    "tech": 324
   },
   "feedback_summary": {
     "up_count": 7,
@@ -27,6 +27,7 @@
   },
   "digests_count": {
     "weekly": 1,
-    "monthly": 1
+    "monthly": 1,
+    "special": 1
   }
 }

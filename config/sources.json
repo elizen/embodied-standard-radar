@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0",
-  "updated_at": "2026-12-25",
+  "updated_at": "2026-12-28",
   "filtering": {
     "core_keywords": [
       "人形机器人",
@@ -1583,6 +1583,27 @@
       "notes": "注意尾斜杠 /news/ 保持 HTTPS 不降级跳转；提取官方微信新闻卡片及中文年月日发布日期，覆盖灵巧操作、CES 获奖与央国企战略合作"
     },
     {
+      "id": "oem-apptronik",
+      "name": "Apptronik · 官方新闻稿",
+      "track": "industry",
+      "level": "本体企业",
+      "adapter": "html_list",
+      "url": "https://apptronik.com/company/press-releases",
+      "homepage": "https://apptronik.com/company/press-releases",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://apptronik.com",
+        "item_regex": "<p\\s+class=\"blog-published-date\">(?P<date>[^<]+)</p>.*?<h5\\s+class=\"h5\">(?P<title>.*?)</h5>.*?<p\\s+class=\"paragraph\\s+small\\s+cms-excerpt\">(?P<summary>.*?)</p>.*?<a\\s+href=\"(?P<url>/news-collection/[^\"]+)\"",
+        "max_items": 20,
+        "default_relevance": "core",
+        "default_level": "本体企业",
+        "default_org": "Apptronik"
+      },
+      "cadence": "daily",
+      "notes": "/news 返回 404；改抓官方 /company/press-releases（Webflow SSR），覆盖 Apollo 人形部署、GXO/Mercedes-Benz 合作、Robot Park 数采基地及 9.35 亿美元 A 轮融资新闻稿"
+    },
+    {
       "id": "techcrunch-robotics",
       "name": "TechCrunch · Robotics 产业与融资频道",
       "track": "industry",
@@ -2087,6 +2108,142 @@
       },
       "cadence": "weekly",
       "notes": "伯克利 AI 实验室官方博客 RSS，聚焦机器人灵巧操作与具身学习核心进展"
+    },
+    {
+      "id": "skild-ai-blog",
+      "name": "Skild AI · 官方工程与研究博客",
+      "track": "tech",
+      "level": "实验室",
+      "adapter": "html_list",
+      "url": "https://www.skild.ai/blogs",
+      "homepage": "https://www.skild.ai/blogs",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://www.skild.ai",
+        "item_regex": "<a\\s+class=\"(?:featured|regular)-post\"\\s+href=\"(?P<url>/blogs/[^\"]+)\"[^>]*>.*?<h[23][^>]*>(?P<title>.*?)</h[23]>.*?<p\\s+class=\"(?:featured|regular)-meta\"[^>]*>.*?·(?:<!--\\s*-->|\\s)*(?P<date>[^<]+)</p>.*?<p\\s+class=\"(?:featured|regular)-excerpt\"[^>]*>(?P<summary>.*?)</p>",
+        "max_items": 20,
+        "default_relevance": "core",
+        "default_level": "实验室",
+        "default_org": "Skild AI"
+      },
+      "cadence": "daily",
+      "notes": "Skild AI 官方工程博客（SSR HTML，/rss.xml 404），覆盖 Steel/Newton GPU 仿真求解器、Loops of Steel、FlowDPG 真实世界强化学习、S1 上下文学习与跨本体机器人大脑"
+    },
+    {
+      "id": "tri-research-rss",
+      "name": "Toyota Research Institute (TRI) · 机器人研究 RSS",
+      "track": "tech",
+      "level": "实验室",
+      "adapter": "atom_rss",
+      "url": "https://www.tri.global/rss.xml",
+      "homepage": "https://www.tri.global/our-work/robotics",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 20,
+        "min_relevance": "core",
+        "default_level": "实验室",
+        "default_org": "Toyota Research Institute"
+      },
+      "cadence": "daily",
+      "notes": "TRI 官方研究 RSS 2.0，设 min_relevance=core 精准提取 RoboDream、PolaRiS real-to-sim 评测、持续机器人学习等硬核成果，过滤驾驶/材料等无关方向"
+    },
+    {
+      "id": "tri-news",
+      "name": "Toyota Research Institute (TRI) · 机器人动态",
+      "track": "tech",
+      "level": "实验室",
+      "adapter": "html_list",
+      "url": "https://www.tri.global/news",
+      "homepage": "https://www.tri.global/news",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "base_url": "https://www.tri.global",
+        "item_regex": "<div\\s+class=\"node__content\\s+clearfix\">\\s*<a\\s+href=\"(?P<url>/news/[^\"]+)\"[^>]*>(?:(?!</article>).)*?<time\\s+datetime=\"(?P<date>\\d{4}-\\d{2}-\\d{2}[^\"]*)\"[^>]*>.*?</time>(?:(?!</article>).)*?<span\\s+class=\"field\\s+field--name-title[^\"]*\"[^>]*>(?P<title>.*?)</span>",
+        "max_items": 20,
+        "min_relevance": "core",
+        "default_level": "实验室",
+        "default_org": "Toyota Research Institute"
+      },
+      "cadence": "daily",
+      "notes": "与 tri-research-rss 互补：覆盖 TRI 新闻栏目的人形机器人与大行为模型特稿，设 min_relevance=core 自动剔除电动车/材料科学噪声"
+    },
+    {
+      "id": "boston-dynamics-blog",
+      "name": "Boston Dynamics · 官方工程博客",
+      "track": "tech",
+      "level": "本体企业",
+      "adapter": "json_api",
+      "url": "https://bostondynamics.com/wp-json/wp/v2/blog",
+      "homepage": "https://bostondynamics.com/blog/",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "query_params": {
+          "per_page": 15
+        },
+        "items_path": "",
+        "max_items": 15,
+        "default_relevance": "core",
+        "default_level": "本体企业",
+        "default_status": "前沿动态",
+        "default_org": "Boston Dynamics",
+        "field_map": {
+          "id": "id",
+          "title": "title.rendered",
+          "url": "link",
+          "published_at": "date",
+          "summary": "yoast_head_json.description",
+          "status": "__none__",
+          "org": "__none__"
+        }
+      },
+      "cadence": "daily",
+      "notes": "/blog/feed/ 返回 404 且主 /feed/ 为空；直连 WordPress 官方 REST API（blog 自定义文章类型），精准获取 Atlas 工业人形、长程作业 Agent 与机器人灵巧手工程博文及 ISO 发布日期"
+    },
+    {
+      "id": "generalist-ai-blog",
+      "name": "Generalist AI · 官方工程与研究博客",
+      "track": "tech",
+      "level": "实验室",
+      "adapter": "html_list",
+      "url": "https://generalistai.com/blog",
+      "homepage": "https://generalistai.com/blog",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://generalistai.com",
+        "item_regex": "<a\\s+class=\"blog-entry\"\\s+href=\"(?P<url>/blog/[^\"]+)\"[^>]*>.*?<h3\\s+class=\"blog-entry-title\"[^>]*>(?P<title>.*?)</h3>.*?<p\\s+class=\"blog-entry-excerpt\"[^>]*>(?P<summary>.*?)</p>.*?<div\\s+class=\"blog-entry-meta\"[^>]*>.*?<span>(?P<date>(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+\\d{1,2},?\\s+20\\d{2})</span>",
+        "max_items": 20,
+        "default_relevance": "core",
+        "default_level": "实验室",
+        "default_org": "Generalist AI"
+      },
+      "cadence": "daily",
+      "notes": "Generalist AI 官方博客（SSR HTML），聚焦 GEN-0 / GEN-1 / GEN-1.5 / GEN-1.6 具身基础模型、跨末端执行器迁移与物理常识研究"
+    },
+    {
+      "id": "sunday-robotics-blog",
+      "name": "Sunday Robotics · 官方工程与研究博客",
+      "track": "tech",
+      "level": "实验室",
+      "adapter": "html_list",
+      "url": "https://www.sunday.ai/blog",
+      "homepage": "https://www.sunday.ai/blog",
+      "enabled": true,
+      "require_domain_match": false,
+      "params": {
+        "base_url": "https://www.sunday.ai",
+        "item_regex": "<a[^>]+href=\"(?P<url>/blog/[^\"]+)\"[^>]*>\\s*<article[^>]*>.*?<h4[^>]*>(?P<title>.*?)</h4>.*?(?P<date>(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+\\d{1,2},?\\s+20\\d{2})</p>",
+        "max_items": 15,
+        "default_relevance": "core",
+        "default_level": "实验室",
+        "default_org": "Sunday Robotics"
+      },
+      "cadence": "daily",
+      "notes": "Sunday Robotics 官方博客（SSR HTML），覆盖 ACT-1 零机器人数据预训练、ACT-2 泛化可靠性预览、Beta 家庭部署与 Series B 进展"
     },
     {
       "id": "synced-review",

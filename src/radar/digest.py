@@ -676,6 +676,125 @@ def build_digest(
     }
 
 
+def render_special_template(manifest: dict[str, Any]) -> str:
+    """Render a thesis-driven Special Dossier REPORT.md scaffold."""
+    title = manifest.get("headline") or manifest["title"]
+    deck = manifest.get("deck") or manifest.get("summary") or "围绕 3–4 个核心命题展开的跨源深度分析。"
+    anchors = manifest.get("anchors") or []
+    lines: list[str] = [
+        f"# {title}",
+        "",
+        f"> {deck}",
+        "",
+    ]
+    if anchors:
+        lines.extend([f"**关键词锚点**：{' · '.join(str(a) for a in anchors)}", ""])
+    lines.extend(
+        [
+            "## 一、核心判断与对照总表",
+            "",
+            "| 维度 | 主流路径 / 现有共识 | 实测约束 / 关键变化 | 证据来源 |",
+            "| :--- | :--- | :--- | :--- |",
+            "| 模型架构 | （待补） | （待补） | （待补） |",
+            "| 硬件与系统 | （待补） | （待补） | （待补） |",
+            "| 标准与合规 | （待补） | （待补） | （待补） |",
+            "",
+            "## 二、第一部分：模型分水岭与反方依据",
+            "",
+            "- 核心判断：",
+            "- 支持证据：",
+            "- 反方依据与限制条件：",
+            "",
+            "## 三、第二部分：硬件外壳、系统账与量产约束",
+            "",
+            "- 工程权衡（Trade-off）：",
+            "",
+            "## 四、第三部分：制度锚点与规模部署",
+            "",
+            "- 标准与政策衔接：",
+            "",
+            "## 五、开放分歧与下一步验证指标",
+            "",
+            "1. （待补可观测指标与时间窗口）",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def build_special_digest(
+    *,
+    key: str,
+    title: str,
+    headline: str = "",
+    deck: str = "",
+    kicker: str = "深度专题 · SPECIAL DOSSIER",
+    anchors: list[str] | None = None,
+    free_full: bool = True,
+    featured: bool = True,
+    force_report: bool = False,
+    library_dir: str | Path | None = None,
+    reference_date: date | None = None,
+) -> dict[str, Any]:
+    """Scaffold a special dossier under library/specials/<key>/ without clobbering curated text."""
+    digest_key = key.strip()
+    if not digest_key:
+        raise ValueError("Special digest requires a non-empty --key (e.g. 2026-12-embodied-inflection)")
+    ref = reference_date or datetime.now().date()
+    lib_root = Path(library_dir) if library_dir else DEFAULT_LIBRARY_DIR
+    digest_dir = lib_root / "specials" / digest_key
+    digest_dir.mkdir(parents=True, exist_ok=True)
+    (digest_dir / "sources").mkdir(parents=True, exist_ok=True)
+
+    manifest: dict[str, Any] = {
+        "version": 1,
+        "period": "special",
+        "key": digest_key,
+        "title": title.strip() or f"深度专题 · {digest_key}",
+        "kicker": kicker.strip() or "深度专题 · SPECIAL DOSSIER",
+        "headline": (headline or title).strip(),
+        "deck": deck.strip(),
+        "anchors": list(anchors or []),
+        "date_range": ref.isoformat(),
+        "generated_at": now_iso(),
+        "featured": bool(featured),
+        "free_full": bool(free_full),
+        "item_count": 0,
+        "archived_count": 0,
+        "track_counts": {t: 0 for t in TRACKS},
+        "summary": deck.strip() or title.strip(),
+        "items": [],
+    }
+    manifest_path = digest_dir / "manifest.json"
+    _write_json_atomic(manifest_path, manifest)
+
+    report_path = digest_dir / "REPORT.md"
+    report_written = False
+    if force_report or not report_path.is_file():
+        tmp_rep = report_path.with_name(f".{report_path.name}.tmp.{os.getpid()}")
+        tmp_rep.write_text(render_special_template(manifest), encoding="utf-8")
+        os.replace(tmp_rep, report_path)
+        report_written = True
+
+    return {
+        "digest_dir": digest_dir,
+        "manifest_path": manifest_path,
+        "report_path": report_path,
+        "report_written": report_written,
+        "manifest": manifest,
+        "archive_results": [],
+    }
+
+
+def _estimate_reading_time_min(markdown: str) -> int:
+    """Estimate Chinese/English mixed reading time in minutes (~450 CJK chars or ~220 words/min)."""
+    text = re.sub(r"```[\s\S]*?```", "", str(markdown or ""))
+    cjk_chars = len(re.findall(r"[\u4e00-\u9fff]", text))
+    latin_words = len(re.findall(r"[A-Za-z0-9_]+", text))
+    mins = (cjk_chars / 450.0) + (latin_words / 220.0)
+    return max(1, int(round(mins))) if (cjk_chars or latin_words) else 1
+
+
 def _extract_report_title_and_summary(markdown: str, fallback_title: str, fallback_summary: str) -> tuple[str, str]:
     title = fallback_title
     summary = fallback_summary
@@ -702,12 +821,17 @@ def _extract_report_title_and_summary(markdown: str, fallback_title: str, fallba
 
 
 def list_digests(library_dir: str | Path | None = None) -> dict[str, list[dict[str, Any]]]:
-    """Scan library/weekly/* and library/monthly/* and return structured digest records (newest first)."""
+    """Scan library/weekly/*, library/monthly/*, and library/specials/* (newest first)."""
     lib_root = Path(library_dir) if library_dir else DEFAULT_LIBRARY_DIR
-    result: dict[str, list[dict[str, Any]]] = {"weekly": [], "monthly": []}
+    result: dict[str, list[dict[str, Any]]] = {"weekly": [], "monthly": [], "special": []}
 
-    for period in ("weekly", "monthly"):
-        pdir = lib_root / period
+    period_dirs = (
+        ("weekly", "weekly", "周报"),
+        ("monthly", "monthly", "月报"),
+        ("special", "specials", "专题"),
+    )
+    for period, folder_name, period_cn in period_dirs:
+        pdir = lib_root / folder_name
         if not pdir.is_dir():
             continue
         entries: list[dict[str, Any]] = []
@@ -731,31 +855,52 @@ def list_digests(library_dir: str | Path | None = None) -> dict[str, list[dict[s
                 markdown = report_path.read_text(encoding="utf-8")
 
             key = str(manifest.get("key") or child.name)
-            period_cn = "周报" if period == "weekly" else "月报"
             fallback_title = str(manifest.get("title") or f"具身智能与标准动态{period_cn} · {key}")
             fallback_summary = str(manifest.get("summary") or "")
             title, summary = _extract_report_title_and_summary(markdown, fallback_title, fallback_summary)
 
+            headline = str(manifest.get("headline") or title).strip()
+            deck = str(manifest.get("deck") or summary).strip()
+            default_kicker = (
+                "深度专题 · SPECIAL DOSSIER"
+                if period == "special"
+                else (f"周期周报 · {key}" if period == "weekly" else f"月度复盘 · {key}")
+            )
+            kicker = str(manifest.get("kicker") or default_kicker).strip()
+            anchors = [
+                str(a).strip()
+                for a in (manifest.get("anchors") or [])
+                if str(a).strip()
+            ][:6]
+            reading_time_min = int(
+                manifest.get("reading_time_min") or _estimate_reading_time_min(markdown)
+            )
             items = list(manifest.get("items") or [])
             archived_count = int(
                 manifest.get("archived_count")
                 or sum(1 for it in items if it.get("archive_file"))
             )
-            entries.append(
-                {
-                    "key": key,
-                    "period": period,
-                    "title": title,
-                    "date_range": str(manifest.get("date_range") or ""),
-                    "item_count": int(manifest.get("item_count") or len(items)),
-                    "archived_count": archived_count,
-                    "track_counts": dict(manifest.get("track_counts") or {}),
-                    "summary": summary,
-                    "markdown": markdown,
-                    "items": items,
-                    "generated_at": str(manifest.get("generated_at") or ""),
-                }
-            )
+            entry: dict[str, Any] = {
+                "key": key,
+                "period": period,
+                "title": title,
+                "kicker": kicker,
+                "headline": headline,
+                "deck": deck,
+                "anchors": anchors,
+                "reading_time_min": reading_time_min,
+                "featured": bool(manifest.get("featured", False)),
+                "free_full": bool(manifest.get("free_full", period == "weekly")),
+                "date_range": str(manifest.get("date_range") or ""),
+                "item_count": int(manifest.get("item_count") or len(items)),
+                "archived_count": archived_count,
+                "track_counts": dict(manifest.get("track_counts") or {}),
+                "summary": summary,
+                "markdown": markdown,
+                "items": items,
+                "generated_at": str(manifest.get("generated_at") or ""),
+            }
+            entries.append(entry)
         result[period] = entries
 
     return result

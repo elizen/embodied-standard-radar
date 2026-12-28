@@ -349,6 +349,135 @@ class PublicSiteExportTests(unittest.TestCase):
                 ["pro-standards.json", "pro-digests.json", "videos.json", "bootstrap.json", "radar.json", "changes.json", "digests.json", "meta.json"],
             )
 
+    def test_frontpage_bootstrap_special_and_theses_export(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            site = root / "site"
+            data = site / "data"
+            assets = site / "assets"
+            cfg = root / "config"
+            data.mkdir(parents=True)
+            assets.mkdir(parents=True)
+            cfg.mkdir(parents=True)
+            (site / "index.html").write_text('<html><script src="./assets/app.js"></script></html>', encoding="utf-8")
+            (assets / "app.js").write_text("// ok", encoding="utf-8")
+
+            (cfg / "editorial.json").write_text(
+                json.dumps(
+                    {
+                        "cover_key": "2026-12-special",
+                        "featured_video_id": "ZEheHVY89Iw",
+                        "featured_video_takeaway": "真实物理世界不存在干净抽象。",
+                        "editor_notes": {
+                            "std:GB/T 1000-2026": "主编注：关键标准。",
+                            "secret:nonexistent": "不应泄露。",
+                        },
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            (data / "meta.json").write_text(json.dumps({"generated_at": "2026-12-28T12:00:00+08:00"}), encoding="utf-8")
+            (data / "changes.json").write_text(json.dumps({"new_items": [], "status_changes": []}), encoding="utf-8")
+            (data / "radar.json").write_text(
+                json.dumps(
+                    {
+                        "generated_at": "2026-12-28T12:00:00+08:00",
+                        "items": [
+                            {
+                                "id": "std-1",
+                                "project_key": "std:GB/T 1000-2026",
+                                "track": "standard",
+                                "relevance": "core",
+                                "level": "国标",
+                                "status": "拟立项",
+                                "title": "世界模型 第3部分",
+                                "summary": "截止 2027-01-01",
+                                "org": "SAC",
+                                "drafting_orgs": ["单位A", "单位B"],
+                                "url": "https://std.samr.gov.cn/1",
+                            },
+                            {
+                                "id": "vid-1",
+                                "project_key": "vid:ZEheHVY89Iw",
+                                "track": "tech",
+                                "relevance": "core",
+                                "level": "视频",
+                                "status": "大佬访谈",
+                                "title": "Sergey Levine Interview",
+                                "org": "Dwarkesh Podcast",
+                                "url": "https://www.youtube.com/watch?v=ZEheHVY89Iw",
+                            },
+                        ],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            (data / "digests.json").write_text(
+                json.dumps(
+                    {
+                        "generated_at": "2026-12-28T12:00:00+08:00",
+                        "special": [
+                            {
+                                "key": "2026-12-special",
+                                "period": "special",
+                                "title": "创刊专题",
+                                "headline": "跨过演示期",
+                                "deck": "核心导读",
+                                "kicker": "创刊专题 · COVER SPECIAL",
+                                "anchors": ["285号", "W-WAM"],
+                                "reading_time_min": 9,
+                                "featured": True,
+                                "free_full": True,
+                                "markdown": "## 一、总表\n\n公开全文。",
+                                "items": [],
+                            },
+                            {
+                                "key": "2026-11-pro-special",
+                                "period": "special",
+                                "title": "往期付费专题",
+                                "free_full": False,
+                                "markdown": "第一段。\n\n第二段。\n\n机密第三段。",
+                                "items": [],
+                            },
+                        ],
+                        "weekly": [{"key": "2026-W52", "title": "周报", "markdown": "周报全文。", "items": []}],
+                        "monthly": [{"key": "2026-12", "title": "月报", "markdown": "月报一段。\n\n二段。\n\n三段。", "items": []}],
+                        "theses": [{"id": "t1", "category": "模型路线", "title": "命题一", "verdict": "判断一"}],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+
+            out_pub = root / "dist-public"
+            out_pro = root / "dist-pro"
+            export_public_site(site, out_pub, pro_dir=out_pro, editorial_path=cfg / "editorial.json")
+
+            boot = json.loads((out_pub / "data" / "bootstrap.json").read_text(encoding="utf-8"))
+            fp = boot["frontpage"]
+            self.assertEqual(fp["cover"]["key"], "2026-12-special")
+            self.assertEqual(fp["cover"]["headline"], "跨过演示期")
+            self.assertTrue(fp["cover"]["free_full"])
+            self.assertEqual(fp["featured_video"]["video_id"], "ZEheHVY89Iw")
+            self.assertEqual(fp["featured_video"]["takeaway"], "真实物理世界不存在干净抽象。")
+            self.assertEqual(len(fp["dossiers"]), 3)
+            self.assertEqual(len(fp["deadlines"]), 1)
+            self.assertIn("std:GB/T 1000-2026", fp["editor_notes"])
+            self.assertNotIn("secret:nonexistent", fp["editor_notes"])
+
+            dig = json.loads((out_pub / "data" / "digests.json").read_text(encoding="utf-8"))
+            self.assertFalse(dig["special"][0]["locked"])
+            self.assertIn("公开全文", dig["special"][0]["markdown"])
+            self.assertTrue(dig["special"][1]["locked"])
+            self.assertNotIn("机密第三段", dig["special"][1]["preview_markdown"])
+            self.assertEqual(len(dig["theses"]), 1)
+
+            pro_dig = json.loads((out_pro / "pro-digests.json").read_text(encoding="utf-8"))
+            self.assertFalse(pro_dig["special"][1]["locked"])
+            self.assertIn("机密第三段", pro_dig["special"][1]["markdown"])
+
 
 if __name__ == "__main__":
     unittest.main()

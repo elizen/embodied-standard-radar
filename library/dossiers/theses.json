@@ -1,0 +1,365 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-28",
+  "theses": [
+    {
+      "id": "llm-vs-dedicated-vla",
+      "slug": "llm-vs-dedicated-vla",
+      "category": "模型路线",
+      "title": "通用大模型是否会直接替代专用具身模型（VLA / WAM）？",
+      "core_question": "当通用大模型开始直接承担规划与末端位姿输出时，独立训练的视觉-语言-动作模型（VLA）与世界动作模型（WAM）是否还有长期存在价值？",
+      "verdict": "短期内不会清场，正在形成“通用基模负责长程推理与冷启动、视频监督动作模型负责高频抗干扰与低延迟执行”的分层格局；但纯靠语义 VLM 微调动作头的中间路线空间正在被双向挤压。",
+      "confidence": "中高",
+      "pro_evidence": [
+        {
+          "claim": "ProDigi 在 RoboLab-Dex 120 项双臂 57 关节任务上，依托 GPT-6.3 Astra + 一次性自编程准备取得 94.2%（113/120），且底模代际升级（Astra 6→6.2→6.3：51.7%→71.7%→94.2%）收益大于增加推理步数（Low→High：80.8%→95.0%）。",
+          "source": "ProDigi 技术报告 (arXiv:2612.41434v1)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.41434v1"
+        },
+        {
+          "claim": "黄仁勋在 No Priors 明确提出英伟达是五线前沿模型企业，但认为超专业化领域（物理 AI、机器人、生物、自动驾驶）的专用智能并非通用模型单独就能竞争。",
+          "source": "No Priors × Jensen Huang (RW2ExRs1U3o, 21:14)",
+          "date": "2026-12-22",
+          "url": "https://www.youtube.com/watch?v=RW2ExRs1U3o"
+        },
+        {
+          "claim": "W-WAM 受控对比证实：即使同配 638M 动作专家，在 4 项真机任务干扰物工况下仍大幅落后于经过具身预训练的 π0.5（40.0% vs 68.3%）；π0.5 在 LIBERO-Pro Swap 子项达 31.20%，远高于无具身预训练的 W-WAM（3.50%）与 Q-VLA（0.75%）。",
+          "source": "WAM vs VLA 受控对比 (arXiv:2612.41454v1)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.41454v1"
+        }
+      ],
+      "counter_evidence": [
+        {
+          "claim": "Sergey Levine 指出真实物理世界不存在干净的高低层抽象（以揭开蘑菇盒塑料膜为例，拉片断了就得换刀），强调主动交互经验对感知的塑造，认为高层重规划与底层动作高度耦合。",
+          "source": "Dwarkesh × Sergey Levine (ZEheHVY89Iw, 29:03)",
+          "date": "2026-12-22",
+          "url": "https://www.youtube.com/watch?v=ZEheHVY89Iw"
+        },
+        {
+          "claim": "延迟与成本差距悬殊：ProDigi 在仿真中每回合中位等待 4 分 30 秒，推理期间真实机器人只能停机等待；而 W-WAM / Q-VLA / π0.5 单块推理延迟仅 63.64–80.06 ms（RTX 5090）。",
+          "source": "ProDigi / WAM vs VLA / EmbodiedPerf",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.40954v1"
+        },
+        {
+          "claim": "Levine 坦言大公司完全可以做 PI 在做的事（“如果核心在于数据，那并不是什么高深的洞见”），且没有理由排除资本与执行力聚焦的大实验室切入。",
+          "source": "Dwarkesh × Sergey Levine (ZEheHVY89Iw, 10:38)",
+          "date": "2026-12-22",
+          "url": "https://www.youtube.com/watch?v=ZEheHVY89Iw"
+        }
+      ],
+      "open_questions": [
+        "云端轻量蒸馏后的通用大模型，能否在 2027 年把真机单次动作延迟压到 100 ms 以内且不丢失接触恢复能力？",
+        "π1 等融合动作模态的具身预训练底座，在跨本体与未见场景的泛化曲线能否追平旗舰语言/多模态模型？"
+      ],
+      "watch_metrics": [
+        "智能体式策略（如 ProDigi / GPT-6.3 Astra）在非暂停实时真机任务上的中位等待时长与吞吐量",
+        "云端 API 机器人策略（如 uni-robot-agent）vs 端侧专用策略的任务级能耗与单次失败恢复率"
+      ],
+      "related_standards": [
+        "工信部联科〔2026〕285号（BC 基础模型 / BD 世界模型）",
+        "2026006743（世界模型核心能力与分级要求）"
+      ],
+      "updated_at": "2026-12-28"
+    },
+    {
+      "id": "video-supervision-world-models",
+      "slug": "video-supervision-world-models",
+      "category": "世界模型",
+      "title": "视频扩散底座本身更强，还是“训练期预测未来帧”的视频监督更关键？",
+      "core_question": "世界动作模型（WAM）在多项基准超越 VLA，真正起作用的是视频生成主干，还是训练阶段的未来帧监督目标？",
+      "verdict": "证据明确指向后者：单纯换用视频扩散主干并不自动优于 VLM；训练期预测未来帧的视频监督才是拉开抗干扰与数据扩展性差距的核心变量，且推理期无需付出视频生成开销。",
+      "confidence": "高",
+      "pro_evidence": [
+        {
+          "claim": "在 6 组基准与数据规模设置下移除未来帧视频监督（w/o VCT）后，W-WAM 成功率骤降 10.65–16.00 个百分点（如 LIBERO 97.30%→86.65%、RoboCasa 2× 60.25%→44.25%），在全部 6 组设置中反输给 Q-VLA。",
+          "source": "WAM vs VLA 受控对比 (arXiv:2612.41454v1, Table 11/13)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.41454v1"
+        },
+        {
+          "claim": "RoboCasa 固定计算预算（s×E=20）下数据扩至 4× 时，W-WAM 从 60.25% 升至 64.92%，5× 达 66.75%；Q-VLA 则从 57.25% 逆势跌至 51.50%。",
+          "source": "WAM vs VLA 受控对比 (arXiv:2612.41454v1, Table 8)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.41454v1"
+        },
+        {
+          "claim": "国家层面已将世界模型单列推进：九部门《指南（2026版）》单设 BD 世界模型板块，国标委拟立项公示《工业智能模型与系统 世界模型》第 1/2/3 部分（截止 2027-01-01）。",
+          "source": "SAC/TC28 及全国标准信息平台",
+          "date": "2026-12-18",
+          "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=61A23ACC2EB28AF0E06397BE0A0ADC21"
+        }
+      ],
+      "counter_evidence": [
+        {
+          "claim": "1× 数据规模下，W-WAM 在 LIBERO-Plus 背景扰动子项明显弱于 Q-VLA（39.41% vs 79.37%），须补充背景/相机/噪声数据到 1.25× 才反转（93.68% vs 88.75%）。",
+          "source": "WAM vs VLA 受控对比 (arXiv:2612.41454v1, Table 4 & 9)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.41454v1"
+        },
+        {
+          "claim": "推理期显式生成并关注未来视频 token（W-WAM-Joint）虽可再增 0.50–4.67 个百分点，但 RTX 5090 单块延迟从 83.25 ms 暴涨 4.8× 至 399.91 ms，难以直接用于高频闭环。",
+          "source": "WAM vs VLA 受控对比 (arXiv:2612.41454v1, Table 11)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.41454v1"
+        },
+        {
+          "claim": "精细插入接触任务依然是共同短板：真机圆柱体插入在干扰物工况下，W-WAM 完成率为 0/10、1/10、0/10（π0.5 为 10/10、6/10、7/10）。",
+          "source": "WAM vs VLA 受控对比 (arXiv:2612.41454v1, Table S12)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.41454v1"
+        }
+      ],
+      "open_questions": [
+        "在经过大规模具身预训练的统一量级底座上，视频监督相对纯动作预测的边际增益还剩多少？",
+        "世界模型是否需要显式融合力觉/触觉状态才能突破毫米级装配插拔？"
+      ],
+      "watch_metrics": [
+        "工业世界模型国标第 1–3 部分 2027-01-01 公示期满后的立项名单与分级指标",
+        "未来帧预测 + 推理期零视频生成开销（Fast-WAM 范式）在量产本体上的复现率"
+      ],
+      "related_standards": [
+        "工业智能模型与系统 世界模型 第1/2/3部分",
+        "工信部联科〔2026〕285号（BD 世界模型）"
+      ],
+      "updated_at": "2026-12-28"
+    },
+    {
+      "id": "humanoid-vs-heterogeneous-form",
+      "slug": "humanoid-vs-heterogeneous-form",
+      "category": "硬件形态",
+      "title": "通用智能时代，必然需要通用双足人形本体吗？",
+      "core_question": "当同一个模型能够控制不同构型的机器人时，商业化落地会向“通用双足人形”收敛，还是向“固定双臂 / 轮式升降 / 异构末端”分化？",
+      "verdict": "学术领军者、工程研究院与国家标准体系三线罕见一致：2027 年商业部署的主战场不是“为像人而像人”，而是按任务族分化出异构肢体与专用高效末端。",
+      "confidence": "高",
+      "pro_evidence": [
+        {
+          "claim": "Sergey Levine 明确类比计算机演化：“不会只有一种机器人的原型”，预期产业会拆解为硬件与操作系统级智能层，大量异构形态将嵌入真实环境。",
+          "source": "Dwarkesh × Sergey Levine (ZEheHVY89Iw, 13:22 / 43:18)",
+          "date": "2026-12-22",
+          "url": "https://www.youtube.com/watch?v=ZEheHVY89Iw"
+        },
+        {
+          "claim": "丰田研究院（TRI）Lukas Kaul 以汽车钣金焊接转运为例展示永磁夹爪：“有时人形灵巧手是对的，但有时远离仿人构型、去做人手根本做不到的事更高效”——体积放大 4 倍、磁力提升 10 倍且能耗几乎不增。",
+          "source": "Toyota Research Institute (hj4gCmnuCgM, 01:36 / 02:10)",
+          "date": "2026-12-17",
+          "url": "https://www.youtube.com/watch?v=hj4gCmnuCgM"
+        },
+        {
+          "claim": "工信部等九部门《国家人形机器人产业标准体系建设指南（2026版）》正文正式在 C 板块单列“CB 异构肢体”，确认轮式、复合及非对称构型纳入国家级标准体系。",
+          "source": "SAC/TC28 转发九部门指南全文",
+          "date": "2026-12-18",
+          "url": "https://www.nits.org.cn/tc28/hydt/202612/fd6092ac9bf54777a7eb00d6d7c3c6c6.shtml"
+        },
+        {
+          "claim": "ProDigi 消融证实可动腰部自由度对双臂可达性与效率至关重要：锁定 3 个腰部关节后，120 项任务成功率从 94.2% 暴跌 36.7 个百分点至 57.5%，决策次数从 12.5 翻倍至 28 次。",
+          "source": "ProDigi 技术报告 (arXiv:2612.41434v1, Table 3)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.41434v1"
+        }
+      ],
+      "counter_evidence": [
+        {
+          "claim": "人类建筑环境（楼梯、窄门、既有工程机械驾驶舱）仍天然适配双足/拟人尺寸；宇树 G1-D 选择轮式/升降立柱（0–2 米垂直范围）而非纯双足进汽配产线，恰恰反衬双足浮动基座在工业精度上仍有门槛。",
+          "source": "宇树科技 G1-D 汽配产线试点公告",
+          "date": "2026-12-23",
+          "url": "https://www.unitree.com/cn/news/55"
+        },
+        {
+          "claim": "标准化与备件规模效应仍倾向模块化平台：中联重科将人形机器人同一套大脑盒子装进挖掘机与无人矿卡（超百台混编、出勤率 95%+），显示“共脑异体”可能比单一双足更快回收研发成本。",
+          "source": "钛媒体 · 中联重科曾光访谈",
+          "date": "2026-12-25",
+          "url": "https://www.tmtpost.com/8249409.html"
+        }
+      ],
+      "open_questions": [
+        "异构双臂（重载臂 + 灵巧臂）在现场标定、双臂协同和备件维护上的增量成本，何时低于通用对称双臂？",
+        "未来是否会出现类似汽车模块化平台的三类标准本体底座（桌面双臂 / 轮式升降移动操作 / 重载工业）？"
+      ],
+      "watch_metrics": [
+        "2027 年汽车与 3C 产线真实采购中，轮式升降双臂 vs 纯双足人形的订单比例",
+        "指南 CB 异构肢体与仿生机器人连接器系列（截止 2027-01-16）的接口统一进度"
+      ],
+      "related_standards": [
+        "工信部联科〔2026〕285号（CB 异构肢体）",
+        "仿生机器人用连接器 第1–5部分",
+        "20266285-T-610（仿生机器人用钨丝）"
+      ],
+      "updated_at": "2026-12-28"
+    },
+    {
+      "id": "on-device-compute-energy-bottleneck",
+      "slug": "on-device-compute-energy-bottleneck",
+      "category": "系统与能源",
+      "title": "端侧部署的真正卡点，是算力峰值（TOPS）还是共享干扰与能耗确定性？",
+      "core_question": "把大模型策略与 50 Hz 底层全身运控放进同一颗端侧芯片时，为什么论文里的“单步推理延迟”会严重误导真实产线选型？",
+      "verdict": "EmbodiedPerf 实测推翻了只看纸面延迟的选型习惯：真实任务耗时 90% 以上常花在动作执行期，驻留模型空载功耗占总能耗 59%–95%，无协调共享 GPU 会直接拖垮闭环落地稳定性。",
+      "confidence": "高",
+      "pro_evidence": [
+        {
+          "claim": "在 Jetson Thor 上，高层策略与 SONIC 运控无协调共享 GPU 时，控制 P99 响应时间飙升至 21.949 ms（超 50 Hz/20 ms 周期），闭环 300 N 落地成功率跌至 28/50；改用 Policy Backbone 后 P99 降至 4.371 ms，落地成功率回升至 47/50。",
+          "source": "EmbodiedPerf (arXiv:2612.40954v1, Table 8a & 8c)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.40954v1"
+        },
+        {
+          "claim": "单纯压缩单步推理未必加速任务：RoboTwin 上 TurboVLA 单次仅 29.7 ms（比 Fast-WAM 391.0 ms 快 13×），但需调用 191 次（vs 8.5 次），最终任务总耗时 60.74 s vs 64.47 s，仅快 6%。",
+          "source": "EmbodiedPerf (arXiv:2612.40954v1, Table 3a)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.40954v1"
+        },
+        {
+          "claim": "供电侧同样受脉冲功率约束：新能安 JP 全极耳圆柱电芯将内阻降低超 80%，支持 5 秒 180A 脉冲与 10 分钟充至 80%；整包四段自研（500Wh+、峰值 280A/5 秒）满足高动态动作瞬态需求，对照国家指南 CH 能源模组条款。",
+          "source": "中国机器人网 · 新能安全极耳电芯分析稿",
+          "date": "2026-12-24",
+          "url": "https://www.robot-china.com/news/202612/24/97858.html"
+        }
+      ],
+      "counter_evidence": [
+        {
+          "claim": "云端 API 与轻量化路线可绕过部分端侧算力压力：在 1× H100/RTX 5090 条件下，CUDA graphs 可将 Fast-WAM 降 3.54×，Inductor 可将 π0.5 降 4.46×；云端 GPT-6 Astra 策略回放客户端能耗仅 0.819 kJ（但未计云端数据中心耗电与断网风险）。",
+          "source": "EmbodiedPerf (arXiv:2612.40954v1, Table 4c & Table 6)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.40954v1"
+        },
+        {
+          "claim": "Policy Backbone 仅解决 GPU 控制器调度，在 Jetson Orin 上高层大模型请求仍处于算力饱和状态（OpenHLM 与 Ψ0 完成率仅 57%–73%）。",
+          "source": "EmbodiedPerf (arXiv:2612.40954v1, Table 9)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.40954v1"
+        }
+      ],
+      "open_questions": [
+        "如果把 800 次循环后保持 60% 容量的整包电池放进工业两班倒（7×24），实际换电周期与单小时用电成本能否跑赢传统固定自动化？",
+        "端侧异构部署（小型控制放 CPU + 大策略放 GPU + 云端异步重规划）是否会成为 Jetson Thor / Orin 级量产机的默认架构？"
+      ],
+      "watch_metrics": [
+        "机器人整机测评是否开始强制公布 P99 控制响应时间、失败尝试能耗（含空载驻留功耗）与 DVFS 降频表现",
+        "工信部电气安全强标及 CH 能源模组标准对峰值放电、热失控与 BMS 通信协议的量化要求"
+      ],
+      "related_standards": [
+        "工信部联科〔2026〕285号（CH 能源模组 / AH 可持续能耗限值）",
+        "《人形机器人 电气安全要求》等 9 项强标立项"
+      ],
+      "updated_at": "2026-12-28"
+    },
+    {
+      "id": "real-data-vs-simulation-flywheel",
+      "slug": "real-data-vs-simulation-flywheel",
+      "category": "数据与仿真",
+      "title": "真机数据采集重资产建设，会不会被仿真与云端部署经验迅速摊薄？",
+      "core_question": "各地训练场与 66 家共研的数据采集标准正全面铺开；未来两年，真机示教数据、仿真强化学习与上线机队遥操作经验的权重将如何重排？",
+      "verdict": "三者并非非此即彼，而是分工切换：纯示教数采解决冷启动与基准对齐，高质量仿真适合低成本可复现验证与 RL 探索，真正形成长期壁垒的是大规模在岗部署持续回流的异常纠正数据。",
+      "confidence": "中高",
+      "pro_evidence": [
+        {
+          "claim": "Sergey Levine 明确指出机器人的独特优势在于“部署系统产生的经验远比其他数据源充沛”；同时警示仿真如同 RLHF 的代理目标——在过于人为设计的实验室环境里过度优化会重演模型学会讨好评分器的陷阱。",
+          "source": "Dwarkesh × Sergey Levine (ZEheHVY89Iw, 05:53 / 11:10)",
+          "date": "2026-12-22",
+          "url": "https://www.youtube.com/watch?v=ZEheHVY89Iw"
+        },
+        {
+          "claim": "工业界正从单次采数转向高频部署闭环：Figure 披露「The Loop」以 400 台集群每 5 分钟汇总成败经验并 OTA 微调；宇树 G1-D 在汽配试点用云端纠错轨迹驱动仿真与真机双阶段持续改进。",
+          "source": "Figure AI / 宇树科技官方公告",
+          "date": "2026-12-23",
+          "url": "https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale"
+        },
+        {
+          "claim": "国内标准先将“建场+采数”固化为基础设施：SJ/T 12353-2026《训练场构建技术规范》（42 家）已发布，2026-0576T-SJ《数据采集技术要求》（66 家，HEIS 归口）已进入报批公示（截止 2027-01-21）。",
+          "source": "工信部标准信息平台",
+          "date": "2026-12-23",
+          "url": "https://std.miit.gov.cn/#/ShowMoreView/3?noticeType=bpgs&t=hb&noticeId=122113162358170-2026&code=2026-0576T-SJ"
+        }
+      ],
+      "counter_evidence": [
+        {
+          "claim": "物理仿真接触保真度仍存在硬伤：ProDigi 论文直言 Newton 仿真器手指偶发穿模并粘附物体导致张开失败，作者怀疑大部分基线失败源自仿真接触参数问题。",
+          "source": "ProDigi 技术报告 (arXiv:2612.41434v1, Sec. 6)",
+          "date": "2026-12-24",
+          "url": "https://arxiv.org/abs/2612.41434v1"
+        },
+        {
+          "claim": "缺乏关节角、力觉与触觉真值的低成本第一视角视频数据，难以直接替代高精度真机操作轨迹；这也是中联重科区分 5PB 工业互联网数据与数百 TB 真机具身数据的原因。",
+          "source": "钛媒体 · 中联重科曾光访谈",
+          "date": "2026-12-25",
+          "url": "https://www.tmtpost.com/8249409.html"
+        }
+      ],
+      "open_questions": [
+        "跨厂共享真机数据时，如何通过统一数据格式与质量分级解决不同本体动力学参数、标定误差和隐私合规障碍？",
+        "2026-0576T-SJ 报批稿是否会明确触觉传感器采样率、力矩真值与失败纠正轨迹的元数据字段？"
+      ],
+      "watch_metrics": [
+        "2027-01-21 前 2026-0576T-SJ 报批公示反馈与正式发布时间表",
+        "主要本体厂是否随真机交付经校验的数字孪生资产包（质量/惯量/摩擦/回差分布）"
+      ],
+      "related_standards": [
+        "SJ/T 12353-2026（训练场构建技术规范）",
+        "2026-0576T-SJ（数据采集技术要求）",
+        "工信部联科〔2026〕285号（BB 数据）"
+      ],
+      "updated_at": "2026-12-28"
+    },
+    {
+      "id": "cross-committee-standard-governance",
+      "slug": "cross-committee-standard-governance",
+      "category": "标准与合规",
+      "title": "国内“50 子门类”全面施工后，企业真正的合规成本来自哪？",
+      "core_question": "顶层指南已明确 2028 年完成至少 100 项关键标准，但多标委会并行、强制性国标启动及海外 AI 法案落地，会否制造重复迎检摩擦？",
+      "verdict": "标准供给本身不再短缺，2027 年真正的风险点是“跨标委会术语与分级口径不齐”以及“国内物理/算法审计 + 欧盟内容安全红线”的双轨叠加。",
+      "confidence": "高",
+      "pro_evidence": [
+        {
+          "claim": "雷达库已收录 189 项核心标准（国标 135、行标 53、地标 1），其中 115 项处于报批审批、20 项立项在研、13 项拟立项；优必选（66 项）、电子标准院（65 项）、中兴（62 项）、北自所（60 项）成为最活跃参编节点。",
+          "source": "具身智能雷达标准库实时统计",
+          "date": "2026-12-28",
+          "url": "https://robotics.elizen.me/?view=standards"
+        },
+        {
+          "claim": "口径交叉已经出现：SAC/TC28 归口的 GB/Z 312-2026《人工智能 具身智能智能化分级》已于 2026-11-30 现行发布，同月 12 月 1 日 MIIT TC1 WG6 又通过《具身智能系统智能化分类分级规范》行标送审稿，且高频启用“物理智能系统”上位术语。",
+          "source": "市监总局公告 / MIIT TC1 官网",
+          "date": "2026-12-03",
+          "url": "https://miittc1.caict.ac.cn/newsDetail?id=161"
+        },
+        {
+          "claim": "海外监管进入即刻适用期：欧盟 AI Act 第 5(1)(ba)/(bb) 条（非自愿私密内容与涉儿童违法内容生成禁令）已于 2026-12-02 正式生效，增补指南公开咨询截止 2027-01-08。",
+          "source": "欧盟委员会数字战略官网",
+          "date": "2026-12-02",
+          "url": "https://digital-strategy.ec.europa.eu/en/consultations/consultation-draft-guidelines-prohibited-practices-ai-systems-generating-non-consensual-intimate"
+        }
+      ],
+      "counter_evidence": [
+        {
+          "claim": "九部门联合发文（工信部联科〔2026〕285号）首次把供给端（工信/发改/市监）、要素端（网信/数据）与应用端（民政/交通/文旅/卫健）拉进同一套 A–F 50 子门类目录，具备顶层协调机制。",
+          "source": "工信部科技司 / SAC/TC28",
+          "date": "2026-12-18",
+          "url": "https://www.nits.org.cn/tc28/hydt/202612/fd6092ac9bf54777a7eb00d6d7c3c6c6.shtml"
+        },
+        {
+          "claim": "GB/Z 318-2026（43 家）与 HEIS 行标矩阵高度重叠的起草单位阵营（如电子标准院、信通院、上海人形中心、优必选、宇树、小米等均跨口参编），客观上有助于降低一线条款冲突。",
+          "source": "具身智能雷达起草单位图谱",
+          "date": "2026-12-28",
+          "url": "https://robotics.elizen.me/?view=standards"
+        }
+      ],
+      "open_questions": [
+        "GB/Z 312-2026 与 MIIT TC1 行标送审稿在分级维度、测试方法和认证互认上能否实现完全映射？",
+        "九部门指南新增的“FB 物理熔断安全”和“FD 算法迭代审计”会在多大程度上约束产线高频 OTA（如 5 分钟级模型更新）？"
+      ],
+      "watch_metrics": [
+        "《人形机器人 电气安全要求》等 9 项强制性国标立项附件公布与后续起草进度",
+        "2027 上半年 HEIS、TC591/SC5、TC28/SC42、MIIT TC1 是否发布跨委协调对照清单"
+      ],
+      "related_standards": [
+        "工信部联科〔2026〕285号",
+        "GB/Z 312-2026",
+        "GB/Z 318-2026",
+        "2026-0576T-SJ",
+        "EU AI Act Art. 5(1)(ba)/(bb)"
+      ],
+      "updated_at": "2026-12-28"
+    }
+  ]
+}

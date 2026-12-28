@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from .auditor import format_audit_markdown, run_self_audit
-from .digest import DEFAULT_LIBRARY_DIR, build_digest, list_digests
+from .digest import DEFAULT_LIBRARY_DIR, build_digest, build_special_digest, list_digests
 from .exporter import (
     DEFAULT_EDGE_ADMIN_ENDPOINT,
     DEFAULT_EDGE_SYNC_ENDPOINT,
@@ -29,6 +29,11 @@ from .exporter import (
 from .feedback import DEFAULT_FEEDBACK_PATH, FeedbackEngine
 from .models import TRACKS, UpdateReport
 from .pipeline import DEFAULT_CONFIG_PATH, DEFAULT_OUTPUT_DIR, PROJECT_ROOT, run_update
+from .research import (
+    extract_arxiv_pdf_sections,
+    fetch_youtube_transcript,
+    load_theses,
+)
 from .storage import RadarStorage, resolve_db_path
 from .x_sync import DEFAULT_X_ACCOUNTS_PATH, sync_x_wire
 
@@ -849,11 +854,12 @@ def _cmd_digest(args: argparse.Namespace) -> int:
     if action == "list" or not action:
         grouped = list_digests(library_dir=lib_dir)
         rows = []
-        for period in ("weekly", "monthly"):
-            for d in grouped[period]:
+        label_map = {"weekly": "周报", "monthly": "月报", "special": "专题"}
+        for period in ("special", "weekly", "monthly"):
+            for d in grouped.get(period) or []:
                 rows.append(
                     [
-                        "周报" if period == "weekly" else "月报",
+                        label_map[period],
                         d["key"],
                         d["date_range"] or "-",
                         str(d["item_count"]),
@@ -861,11 +867,35 @@ def _cmd_digest(args: argparse.Namespace) -> int:
                         d["title"],
                     ]
                 )
-        print(f"本地研报库 ({lib_dir}) · 周报 {len(grouped['weekly'])} 期 · 月报 {len(grouped['monthly'])} 期")
-        print(format_table(["类型", "期号", "统计周期", "条目", "已归档", "标题"], rows, max_widths=[6, 12, 25, 6, 8, 44]))
+        print(
+            f"本地研报库 ({lib_dir}) · 专题 {len(grouped.get('special') or [])} 篇 · "
+            f"周报 {len(grouped['weekly'])} 期 · 月报 {len(grouped['monthly'])} 期"
+        )
+        print(format_table(["类型", "期号", "统计周期", "条目", "已归档", "标题"], rows, max_widths=[6, 26, 25, 6, 8, 44]))
         return 0
 
     if action == "build":
+        if args.period == "special":
+            sp_key = args.key or "special-draft"
+            res = build_special_digest(
+                key=sp_key,
+                title=args.title or f"深度专题 · {sp_key}",
+                force_report=args.force_report,
+                library_dir=lib_dir,
+            )
+            if args.output_dir:
+                db_p = resolve_db_path(args.db)
+                if db_p.is_file():
+                    with RadarStorage(db_p) as storage:
+                        export_all(
+                            storage,
+                            args.output_dir,
+                            feedback_path=args.feedback_path,
+                            library_dir=lib_dir,
+                        )
+            m = res["manifest"]
+            print(f"已创建专题框架: {m['title']} ({res['report_path']})")
+            return 0
         with RadarStorage(args.db) as storage:
             res = build_digest(
                 storage,
@@ -899,6 +929,72 @@ def _cmd_digest(args: argparse.Namespace) -> int:
                 pdf_count += len(ar.local_attachments)
             via_str = ", ".join(f"{k}={v}" for k, v in sorted(via_counts.items()))
             print(f"  - sources:  {via_str} | 本地 PDF 附件 {pdf_count} 份")
+        return 0
+
+    return 0
+
+
+def _cmd_research(args: argparse.Namespace) -> int:
+    action = getattr(args, "research_action", None)
+    if action == "transcript":
+        urls: list[tuple[str, str, str]] = []
+        if args.url:
+            urls.append((args.url, "", ""))
+        elif args.latest:
+            with RadarStorage(args.db) as storage:
+                projs = storage.list_projects()
+            vids = [
+                p for p in projs
+                if ("youtube.com/watch" in str(p.get("url") or "") or "youtu.be/" in str(p.get("url") or ""))
+                and str(p.get("status") or "") in ("大佬访谈", "真机与系统", "前沿圆桌")
+            ]
+            vids.sort(key=lambda x: str(x.get("published_at") or x.get("first_seen") or ""), reverse=True)
+            for v in vids[: max(1, int(args.latest))]:
+                urls.append((str(v["url"]), str(v.get("title") or ""), str(v.get("published_at") or "")))
+        else:
+            raise ValueError("请提供 --url <youtube_url> 或 --latest <N>")
+
+        ok_count = 0
+        for u, ttl, pub in urls:
+            res = fetch_youtube_transcript(u, output_dir=args.output_dir, title=ttl, published_at=pub)
+            if res["ok"]:
+                ok_count += 1
+                print(
+                    f"[OK] {res['video_id']} | {res['fetched_via']} ({res['language']}) | "
+                    f"{res['chars']} chars -> {res['output_path']}"
+                )
+            else:
+                print(f"[SKIP] {res['video_id']} | {res['error']}")
+        return 0 if ok_count > 0 else 1
+
+    if action == "paper":
+        res = extract_arxiv_pdf_sections(args.arxiv, output_dir=args.output_dir)
+        if res["ok"]:
+            print(
+                f"[OK] arXiv:{res['arxiv_id']} | {res['title']} | {res['total_chars']} chars | "
+                f"sections={res['sections']} -> {res['output_path']}"
+            )
+            return 0
+        print(f"[SKIP] arXiv:{res['arxiv_id']} | {res['error']}")
+        return 1
+
+    if action == "dossier" or not action:
+        sub_act = getattr(args, "dossier_action", None) or "list"
+        data = load_theses(library_dir=getattr(args, "library_dir", None))
+        theses = data.get("theses") or []
+        if sub_act == "show":
+            target = str(getattr(args, "thesis_id", "") or "").strip()
+            found = next((t for t in theses if t["id"] == target or t["slug"] == target), None)
+            if not found:
+                raise FileNotFoundError(f"未找到议题: {target}")
+            print(json.dumps(found, ensure_ascii=False, indent=2))
+            return 0
+        rows = [
+            [t["id"], t["category"], t["confidence"], str(len(t["pro_evidence"])), str(len(t["counter_evidence"])), t["title"]]
+            for t in theses
+        ]
+        print(f"长期路线分歧台账 · 共 {len(theses)} 项核心命题")
+        print(format_table(["ID", "类别", "置信度", "正方", "反方", "命题"], rows, max_widths=[18, 12, 8, 4, 4, 52]))
         return 0
 
     return 0
@@ -1086,8 +1182,9 @@ def build_parser() -> argparse.ArgumentParser:
     dig_sub = p_dig.add_subparsers(dest="digest_action", metavar="<action>")
 
     p_dig_build = dig_sub.add_parser("build", help="筛选本期精选条目、生成 manifest 与基线 REPORT.md")
-    p_dig_build.add_argument("--period", choices=["weekly", "monthly"], required=True, help="周期类型")
-    p_dig_build.add_argument("--key", default=None, help="期号（如 2026-W52 或 2026-12，默认当前周期）")
+    p_dig_build.add_argument("--period", choices=["weekly", "monthly", "special"], required=True, help="周期类型")
+    p_dig_build.add_argument("--key", default=None, help="期号（如 2026-W52、2026-12 或专题 slug）")
+    p_dig_build.add_argument("--title", default=None, help="专题标题（仅 --period special 使用）")
     p_dig_build.add_argument("--limit", type=int, default=None, help="精选条目数量上限")
     p_dig_build.add_argument("--archive", action="store_true", help="拉取每条原文全文（Jina/defuddle/直抓+PDF）至 sources/")
     p_dig_build.add_argument("--force", action="store_true", help="强制重新抓取已归档的原文文件")
@@ -1098,10 +1195,33 @@ def build_parser() -> argparse.ArgumentParser:
     p_dig_build.add_argument("--feedback-path", default=None, help="反馈文件路径")
     p_dig_build.set_defaults(func=_cmd_digest)
 
-    p_dig_list = dig_sub.add_parser("list", help="列出 library/ 中所有已生成的周报与月报")
+    p_dig_list = dig_sub.add_parser("list", help="列出 library/ 中所有已生成的专题、周报与月报")
     p_dig_list.add_argument("--library-dir", default=argparse.SUPPRESS, help="研报库根目录（默认 library/）")
     p_dig_list.set_defaults(func=_cmd_digest)
     p_dig.set_defaults(func=_cmd_digest)
+
+    # research
+    p_res = sub.add_parser("research", help="深度研究原料抓取与长期路线分歧台账管理")
+    res_sub = p_res.add_subparsers(dest="research_action", metavar="<action>")
+
+    p_res_tr = res_sub.add_parser("transcript", help="提取 YouTube 访谈字幕至 library/research/sources/transcripts/")
+    p_res_tr.add_argument("--url", default=None, help="单个 YouTube 视频 URL 或 11 位 ID")
+    p_res_tr.add_argument("--latest", type=int, default=None, help="从数据库自动提取最近 N 条精选访谈/视频")
+    p_res_tr.add_argument("--db", default=None, help="SQLite 数据库路径")
+    p_res_tr.add_argument("--output-dir", default=None, help="自定义字幕输出目录")
+    p_res_tr.set_defaults(func=_cmd_research)
+
+    p_res_pp = res_sub.add_parser("paper", help="下载并解析 arXiv PDF 关键章节（方法/消融/局限性）")
+    p_res_pp.add_argument("--arxiv", required=True, help="arXiv URL 或编号（如 2612.41454）")
+    p_res_pp.add_argument("--output-dir", default=None, help="自定义论文解析输出目录")
+    p_res_pp.set_defaults(func=_cmd_research)
+
+    p_res_dos = res_sub.add_parser("dossier", help="查看长期路线分歧台账 (library/dossiers/theses.json)")
+    p_res_dos.add_argument("dossier_action", nargs="?", choices=["list", "show"], default="list")
+    p_res_dos.add_argument("thesis_id", nargs="?", default="")
+    p_res_dos.add_argument("--library-dir", default=None, help="研报库根目录")
+    p_res_dos.set_defaults(func=_cmd_research)
+    p_res.set_defaults(func=_cmd_research)
 
     # audit
     p_aud = sub.add_parser("audit", help="执行自进化健康审计（信源衰减、打包公告盲区、归并质量与反馈漂移）")

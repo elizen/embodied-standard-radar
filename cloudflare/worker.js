@@ -265,12 +265,72 @@ function renderSsrHome(boot) {
   const flashIds = hasRealWire ? new Set() : new Set(flashFallbacks.map((x) => x.id));
   const shownRows = coreDocs.filter((it) => !flashIds.has(it.id)).slice(0, 16);
 
+  const fp = boot.frontpage && typeof boot.frontpage === "object" ? boot.frontpage : null;
+  const edNotes = (fp && fp.editor_notes && typeof fp.editor_notes === "object") ? fp.editor_notes : {};
+
+  let topHtml = "";
+  if (fp && (fp.cover || fp.featured_video || (Array.isArray(fp.deadlines) && fp.deadlines.length))) {
+    let coverHtml = "";
+    if (fp.cover) {
+      const c = fp.cover;
+      const metaBits = [
+        c.free_full ? "免费全文" : "Pro 会员",
+        c.reading_time_min ? `约 ${c.reading_time_min} 分钟阅读` : "",
+        c.date_range || "",
+      ].filter(Boolean).join(" · ");
+      const anchorsHtml = Array.isArray(c.anchors) && c.anchors.length
+        ? `<div class="fp-anchors">${c.anchors.map((a) => `<span class="fp-anchor-chip">${escHtml(a)}</span>`).join("")}</div>`
+        : "";
+      const deckHtml = c.deck ? `<p class="fp-deck">${escHtml(c.deck)}</p>` : "";
+      coverHtml = `<article class="fp-cover"><div class="fp-kicker-row"><span class="fp-kicker">${escHtml(c.kicker || "深度专题")}</span><span class="fp-kicker-meta">${escHtml(metaBits)}</span></div><h1 class="fp-title" data-ssr-report-tab="${escHtml(c.period || "special")}" data-ssr-report-key="${escHtml(c.key || "")}">${escHtml(c.headline || "")}</h1>${deckHtml}${anchorsHtml}<div class="fp-actions"><button type="button" class="fp-cta-primary" data-ssr-report-tab="${escHtml(c.period || "special")}" data-ssr-report-key="${escHtml(c.key || "")}">阅读封面专题全文 →</button><button type="button" class="text-btn is-muted" data-ssr-report-tab="weekly">本周周报试读 →</button></div></article>`;
+    } else {
+      coverHtml = `<article class="fp-cover"><div class="hero-eyebrow">EMBODIED AI &amp; STANDARDS · 公开动态免费开放</div><h1 class="fp-title">具身智能与标准动态</h1><p class="fp-deck">持续追踪标委会、国家与行业标准、部委政策、头部本体企业与前沿研究。</p></article>`;
+    }
+
+    let dlHtml = "";
+    if (Array.isArray(fp.deadlines) && fp.deadlines.length) {
+      const dlRows = fp.deadlines.slice(0, 3).map((d) => {
+        const sub = [d.code, d.org, d.drafting_orgs_count ? `${d.drafting_orgs_count} 家起草` : ""].filter(Boolean).join(" · ");
+        return `<button type="button" class="fp-dl-row" data-ssr-deadline-id="${escHtml(d.id || "")}" data-ssr-deadline-url="${escHtml(d.url || "")}"><span class="fp-dl-days${Number(d.days_left) <= 10 ? " is-urgent" : ""}">剩 ${escHtml(d.days_left ?? 0)} 天</span><div class="fp-dl-body"><div class="fp-dl-title">${escHtml(d.title || "")}</div><div class="fp-dl-meta">${escHtml(sub)}</div></div></button>`;
+      }).join("");
+      dlHtml = `<div class="fp-deadlines"><div class="fp-aside-head"><span class="fp-aside-title">正在公示 · 截止倒计时</span><button type="button" class="text-btn is-muted" data-ssr-std-sub="deadlines">全部 →</button></div>${dlRows}</div>`;
+    }
+
+    let vidHtml = "";
+    if (fp.featured_video && fp.featured_video.video_id) {
+      const fv = fp.featured_video;
+      const vid = String(fv.video_id);
+      const takeaway = fv.takeaway || fv.summary || "";
+      const takeHtml = takeaway ? `<p class="fp-video-takeaway">${escHtml(takeaway)}</p>` : "";
+      vidHtml = `<article class="fp-video" data-ssr-featured-video="${escHtml(vid)}"><div class="fp-video-thumb"><img src="/thumb/${escHtml(vid)}.jpg?q=max" alt="${escHtml(fv.title || "")}" decoding="async" /><div class="vf-play-veil"><div class="fp-play-btn"><span class="vg-mini-tri"></span></div><span class="vf-corner-tag">${escHtml(`${fv.status || "精选访谈"} · ${fv.org || ""}`)}</span></div></div><div class="fp-video-title">${escHtml(fv.title || "")}</div>${takeHtml}</article>`;
+    }
+
+    let dossiersHtml = "";
+    if (Array.isArray(fp.dossiers) && fp.dossiers.length) {
+      const cards = fp.dossiers.slice(0, 3).map((card) => {
+        const attr = card.kind === "standards"
+          ? `data-ssr-std-sub="${escHtml(card.target_tab || "coalitions")}"`
+          : `data-ssr-report-tab="${escHtml(card.target_tab || "weekly")}" data-ssr-report-key="${escHtml(card.key || "")}"`;
+        const desc = card.desc ? `<p class="fp-d-desc">${escHtml(card.desc)}</p>` : "";
+        return `<button type="button" class="fp-dossier-card" ${attr}><div class="fp-d-kicker">${escHtml(card.kicker || "深度栏目")}</div><div class="fp-d-title">${escHtml(card.title || "")}</div>${desc}<span class="fp-d-arrow">进入阅读 →</span></button>`;
+      }).join("");
+      dossiersHtml = `<section class="fp-dossiers">${cards}</section>`;
+    }
+
+    topHtml = `<section class="frontpage-grid">${coverHtml}<aside class="fp-aside">${dlHtml}${vidHtml}</aside></section>${dossiersHtml}<div class="stream-head"><h2 class="stream-title">实时动态流</h2><span class="stream-sub">公开信息持续收录 · 点击标签交叉筛选</span></div>`;
+  } else {
+    topHtml = `<section class="hero"><div class="hero-eyebrow">EMBODIED AI &amp; STANDARDS · 公开动态免费开放</div><h1 class="hero-h1">具身智能与标准动态</h1><p class="hero-lead">持续追踪标委会、国家与行业标准、部委政策、头部本体企业与前沿研究。所有公开动态均可免费浏览与检索；完整标准库图谱与往期深度研报向订阅会员开放。</p></section>`;
+  }
+
   const rowsHtml = shownRows.map((it) => {
     const isUrg = it.status === "拟立项" || it.status === "正在审批";
     const codeHtml = (it.std_code || it.plan_code)
       ? `<span class="row-code">${escHtml(it.std_code || it.plan_code)}</span>`
       : "";
-    const subHtml = it.summary ? `<div class="row-sub">${escHtml(it.summary)}</div>` : "";
+    const noteTxt = edNotes[it.project_key] || edNotes[it.id] || "";
+    const subHtml = noteTxt
+      ? `<div class="row-ed-note">${escHtml(noteTxt)}</div>`
+      : (it.summary ? `<div class="row-sub">${escHtml(it.summary)}</div>` : "");
     const statusHtml = it.status
       ? `<span class="row-end-status${isUrg ? " is-urgent" : ""}">${escHtml(it.status)}</span>`
       : "";
@@ -298,7 +358,7 @@ function renderSsrHome(boot) {
     railHtml = `<aside class="dual-rail"><div><div class="rail-block-head"><span class="rail-block-title">${hasRealWire ? "一手快讯 · X / 微博" : "高频速递"}</span><span class="rail-block-sub">${hasRealWire ? "业内大脑实时发声" : "不冲刷左侧主线"}</span></div>${cardsHtml}</div></aside>`;
   }
 
-  return `<section class="hero"><div class="hero-eyebrow">EMBODIED AI &amp; STANDARDS · 公开动态免费开放</div><h1 class="hero-h1">具身智能与标准动态</h1><p class="hero-lead">持续追踪标委会、国家与行业标准、部委政策、头部本体企业与前沿研究。所有公开动态均可免费浏览与检索；完整标准库图谱与往期深度研报向订阅会员开放。</p></section><div class="track-strip"><div class="track-tabs">${tabBtns}</div><div class="feed-controls"><input type="search" class="inline-search" placeholder="筛选当前列表…" /><div class="rel-toggle"><button type="button" class="rel-opt is-active" data-ssr-rel="core">核心</button><button type="button" class="rel-opt" data-ssr-rel="all">全部</button></div></div></div><div class="pro-whisper"><span><strong>${escHtml(whisperText)}</strong></span><div class="pro-whisper-links"><button type="button" class="text-btn" data-ssr-jump="reports">免费读本周研报 →</button><button type="button" class="text-btn is-muted" data-ssr-jump="videos">大佬访谈与视频 →</button></div></div><div class="dual-grid${wireCards.length === 0 ? " is-single" : ""}"><section class="dual-main"><div class="clean-list" id="home-feed-list">${rowsHtml}</div><div class="load-more-wrap" id="home-more-wrap">${moreHtml}</div></section>${railHtml}</div>`;
+  return `${topHtml}<div class="track-strip"><div class="track-tabs">${tabBtns}</div><div class="feed-controls"><input type="search" class="inline-search" placeholder="筛选当前列表…" /><div class="rel-toggle"><button type="button" class="rel-opt is-active" data-ssr-rel="core">核心</button><button type="button" class="rel-opt" data-ssr-rel="all">全部</button></div></div></div><div class="dual-grid${wireCards.length === 0 ? " is-single" : ""}"><section class="dual-main"><div class="clean-list" id="home-feed-list">${rowsHtml}</div><div class="load-more-wrap" id="home-more-wrap">${moreHtml}</div></section>${railHtml}</div>`;
 }
 
 async function handleRootHtml(request, env, ctx, url) {

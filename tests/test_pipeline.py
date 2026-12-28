@@ -347,7 +347,7 @@ class TestPipelineAndExportContract(unittest.TestCase):
                 set(meta1["tracks"].keys()),
                 {"committee", "standard", "policy", "industry", "tech"},
             )
-            self.assertEqual(meta1["digests_count"], {"weekly": 0, "monthly": 0})
+            self.assertEqual(meta1["digests_count"], {"weekly": 0, "monthly": 0, "special": 0})
             self.assertEqual(fb_prof1["stats"]["up_count"], 0)
             self.assertEqual(digests1["weekly"], [])
             self.assertEqual(meta1["total_projects"], 2)

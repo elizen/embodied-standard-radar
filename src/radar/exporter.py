@@ -18,6 +18,7 @@ from typing import Any, Callable
 from .digest import list_digests
 from .feedback import FeedbackEngine, apply_feedback_to_items
 from .models import now_iso
+from .research import load_theses
 from .storage import RadarStorage
 
 
@@ -302,15 +303,18 @@ def export_digests(
     library_dir: str | Path | None = None,
     generated_at: str | None = None,
 ) -> tuple[Path, dict[str, Any]]:
-    """Scan library/weekly and library/monthly and write site/data/digests.json."""
+    """Scan library/{weekly,monthly,specials} and dossiers/theses.json and write site/data/digests.json."""
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     ts = generated_at or now_iso()
     grouped = list_digests(library_dir=library_dir)
+    theses_doc = load_theses(library_dir=library_dir)
     payload: dict[str, Any] = {
         "generated_at": ts,
         "weekly": grouped["weekly"],
         "monthly": grouped["monthly"],
+        "special": grouped.get("special") or [],
+        "theses": theses_doc.get("theses") or [],
     }
     target = out / "digests.json"
     _write_json_atomic(target, payload)
@@ -354,10 +358,13 @@ def export_all(
     stats = storage.get_stats()
 
     digests_grouped = list_digests(library_dir=library_dir)
+    theses_doc = load_theses(library_dir=library_dir)
     digests_payload: dict[str, Any] = {
         "generated_at": ts,
         "weekly": digests_grouped["weekly"],
         "monthly": digests_grouped["monthly"],
+        "special": digests_grouped.get("special") or [],
+        "theses": theses_doc.get("theses") or [],
     }
 
     meta_payload: dict[str, Any] = {
@@ -375,6 +382,7 @@ def export_all(
         "digests_count": {
             "weekly": len(digests_grouped["weekly"]),
             "monthly": len(digests_grouped["monthly"]),
+            "special": len(digests_grouped.get("special") or []),
         },
     }
 
@@ -428,6 +436,12 @@ def export_all(
     _write_json_atomic(paths["changes"], changes_payload)
     _write_json_atomic(paths["feedback_profile"], fb_profile)
     _write_json_atomic(paths["digests"], digests_payload)
+    # Mirror public-safe editorial curation config for localhost dev server
+    ed_cfg = _load_editorial_config(site_dir=out.parent)
+    if ed_cfg:
+        ed_out = out / "editorial.json"
+        _write_json_atomic(ed_out, ed_cfg)
+        paths["editorial"] = ed_out
     return paths
 
 
@@ -580,11 +594,177 @@ def _build_standards_analytics(full_items: list[dict[str, Any]], ref_date: str) 
     }
 
 
+def _load_editorial_config(editorial_path: str | Path | None = None, site_dir: Path | None = None) -> dict[str, Any]:
+    """Load public-safe editorial curation config (cover override, featured video, editor notes)."""
+    candidates: list[Path] = []
+    if editorial_path is not None:
+        candidates.append(Path(editorial_path))
+    elif site_dir is not None:
+        candidates.append(site_dir.parent / "config" / "editorial.json")
+    for cand in candidates:
+        if cand.is_file():
+            try:
+                data = json.loads(cand.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return data
+            except (OSError, json.JSONDecodeError):
+                return {}
+    return {}
+
+
+def _card_from_digest(entry: dict[str, Any], period: str, *, fallback_kicker: str = "") -> dict[str, Any]:
+    return {
+        "period": period,
+        "key": str(entry.get("key") or ""),
+        "kicker": str(entry.get("kicker") or fallback_kicker),
+        "headline": _cap_text(str(entry.get("headline") or entry.get("title") or ""), 64),
+        "deck": _cap_text(str(entry.get("deck") or entry.get("summary") or ""), 150),
+        "date_range": str(entry.get("date_range") or ""),
+        "reading_time_min": int(entry.get("reading_time_min") or 0),
+        "anchors": [str(a) for a in (entry.get("anchors") or [])[:5]],
+        "free_full": not bool(entry.get("locked", False)),
+    }
+
+
+def _build_frontpage_payload(
+    *,
+    editorial: dict[str, Any],
+    public_special: list[dict[str, Any]],
+    public_weekly: list[dict[str, Any]],
+    public_monthly: list[dict[str, Any]],
+    theses: list[dict[str, Any]],
+    standards_summary: dict[str, Any],
+    deadlines: list[dict[str, Any]],
+    video_items: list[dict[str, Any]],
+    public_items: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Build lightweight magazine Front Page payload for bootstrap.json (zero full bodies)."""
+    cover_key = str(editorial.get("cover_key") or "").strip()
+    cover_entry: dict[str, Any] | None = None
+    cover_period = "special"
+    if cover_key:
+        for pool, p_name in ((public_special, "special"), (public_weekly, "weekly"), (public_monthly, "monthly")):
+            found = next((e for e in pool if e.get("key") == cover_key), None)
+            if found:
+                cover_entry = found
+                cover_period = p_name
+                break
+    if cover_entry is None:
+        featured_sp = next((e for e in public_special if e.get("featured")), None)
+        if featured_sp:
+            cover_entry, cover_period = featured_sp, "special"
+        elif public_special:
+            cover_entry, cover_period = public_special[0], "special"
+        elif public_weekly:
+            cover_entry, cover_period = public_weekly[0], "weekly"
+
+    cover = (
+        _card_from_digest(
+            cover_entry,
+            cover_period,
+            fallback_kicker="深度专题 · 免费全文" if cover_period == "special" else "周期周报 · 本期免费试读",
+        )
+        if cover_entry
+        else None
+    )
+
+    dossiers: list[dict[str, Any]] = []
+    if public_weekly and not (cover_period == "weekly" and cover_entry and cover_entry.get("key") == public_weekly[0].get("key")):
+        w0 = public_weekly[0]
+        dossiers.append({
+            "kind": "report",
+            "target_tab": "weekly",
+            "key": str(w0.get("key") or ""),
+            "kicker": "周期周报 · 免费全文试读" if not w0.get("locked") else "周期周报",
+            "title": _cap_text(str(w0.get("headline") or w0.get("title") or ""), 44),
+            "desc": _cap_text(str(w0.get("deck") or w0.get("summary") or ""), 84),
+        })
+    if public_monthly:
+        m0 = public_monthly[0]
+        dossiers.append({
+            "kind": "report",
+            "target_tab": "monthly",
+            "key": str(m0.get("key") or ""),
+            "kicker": "月度深度复盘 · Pro" if m0.get("locked") else "月度深度复盘",
+            "title": _cap_text(str(m0.get("headline") or m0.get("title") or ""), 44),
+            "desc": _cap_text(str(m0.get("deck") or m0.get("summary") or ""), 84),
+        })
+    if theses:
+        dossiers.append({
+            "kind": "report",
+            "target_tab": "theses",
+            "key": "",
+            "kicker": f"长期路线分歧台账 · {len(theses)} 项核心命题",
+            "title": "正反证据对照：跨期追踪具身行业真问题",
+            "desc": _cap_text(
+                " / ".join(str(t.get("category") or t.get("title") or "") for t in theses[:3]),
+                84,
+            ),
+        })
+    elif standards_summary.get("total"):
+        dossiers.append({
+            "kind": "standards",
+            "target_tab": "coalitions",
+            "key": "",
+            "kicker": f"标准图谱 · {standards_summary.get('total')} 项核心标准",
+            "title": "起草单位与归口标委会全景分布",
+            "desc": "追踪国标、行标与国际标准六阶段生命周期及公示倒计时。",
+        })
+
+    # Featured interview video (honors editorial override, else latest interview)
+    wanted_vid = str(editorial.get("featured_video_id") or "").strip()
+    fv_raw: dict[str, Any] | None = None
+    if wanted_vid:
+        fv_raw = next((v for v in video_items if v.get("video_id") == wanted_vid), None)
+    if fv_raw is None:
+        fv_raw = next((v for v in video_items if v.get("video_category") == "interview"), None)
+    if fv_raw is None and video_items:
+        fv_raw = video_items[0]
+
+    fv_takeaway = _cap_text(str(editorial.get("featured_video_takeaway") or ""), 120)
+    featured_video = None
+    if fv_raw:
+        featured_video = {
+            "id": fv_raw.get("id") or fv_raw.get("video_id"),
+            "video_id": fv_raw.get("video_id"),
+            "title": _cap_text(str(fv_raw.get("title") or ""), 96),
+            "org": str(fv_raw.get("org") or fv_raw.get("source_name") or ""),
+            "status": str(fv_raw.get("status") or "大佬访谈"),
+            "effective_date": _sort_date_key(fv_raw),
+            "summary": _cap_text(str(fv_raw.get("summary") or ""), 140),
+            "takeaway": fv_takeaway,
+            "url": str(fv_raw.get("url") or ""),
+            "tracks": list(fv_raw.get("tracks") or ["tech"]),
+        }
+
+    # Filter editor notes to public keys only (never leaks internal IDs/hidden items)
+    raw_notes = editorial.get("editor_notes") if isinstance(editorial.get("editor_notes"), dict) else {}
+    known_keys: set[str] = set()
+    for it in public_items:
+        for k in (it.get("project_key"), it.get("id")):
+            if k:
+                known_keys.add(str(k))
+    editor_notes: dict[str, str] = {}
+    for k, v in raw_notes.items():
+        ks, vs = str(k).strip(), str(v or "").strip()
+        if ks and vs and (not known_keys or ks in known_keys):
+            editor_notes[ks] = _cap_text(vs, 110)
+
+    return {
+        "cover": cover,
+        "dossiers": dossiers[:3],
+        "deadlines": deadlines[:3],
+        "featured_video": featured_video,
+        "editor_notes": editor_notes,
+    }
+
+
 def export_public_site(
     site_dir: str | Path,
     out_dir: str | Path,
     *,
     pro_dir: str | Path | None = None,
+    editorial_path: str | Path | None = None,
 ) -> dict[str, Path]:
     """Build sanitized public site (dist-public/) AND optional private Pro KV bundle (dist-pro/).
 
@@ -837,16 +1017,41 @@ def export_public_site(
 
     raw_weekly = [e for e in (digests_raw.get("weekly") or []) if isinstance(e, dict)]
     raw_monthly = [e for e in (digests_raw.get("monthly") or []) if isinstance(e, dict)]
+    raw_special = [e for e in (digests_raw.get("special") or []) if isinstance(e, dict)]
+    raw_theses = [t for t in (digests_raw.get("theses") or []) if isinstance(t, dict)]
 
-    # Public digests: latest 1 weekly is 100% free full trial; older weekly & all monthly are preview-only
+    # Public digests: latest 1 weekly is 100% free full trial; older weekly & all monthly are preview-only;
+    # special dossiers marked free_full=True (or index 0 if none flagged) are full-text free.
+    any_sp_free = any(bool(e.get("free_full")) for e in raw_special)
     public_weekly = [
         _clean_digest_entry(e, full_text=(idx == 0)) for idx, e in enumerate(raw_weekly)
     ]
     public_monthly = [_clean_digest_entry(e, full_text=False) for e in raw_monthly]
+    public_special = [
+        _clean_digest_entry(
+            e,
+            full_text=(bool(e.get("free_full")) if any_sp_free else idx == 0),
+        )
+        for idx, e in enumerate(raw_special)
+    ]
 
     # Full Pro digests (strictly written to pro_dir, NEVER inside dist-public/)
     pro_weekly = [_clean_digest_entry(e, full_text=True) for e in raw_weekly]
     pro_monthly = [_clean_digest_entry(e, full_text=True) for e in raw_monthly]
+    pro_special = [_clean_digest_entry(e, full_text=True) for e in raw_special]
+
+    editorial_cfg = _load_editorial_config(editorial_path=editorial_path, site_dir=src_site)
+    frontpage = _build_frontpage_payload(
+        editorial=editorial_cfg,
+        public_special=public_special,
+        public_weekly=public_weekly,
+        public_monthly=public_monthly,
+        theses=raw_theses,
+        standards_summary=standards_summary,
+        deadlines=analytics["deadlines"],
+        video_items=video_items,
+        public_items=public_items_raw_order,
+    )
 
     public_meta: dict[str, Any] = {
         "generated_at": ts,
@@ -856,6 +1061,7 @@ def export_public_site(
         "digests_count": {
             "weekly": len(public_weekly),
             "monthly": len(public_monthly),
+            "special": len(public_special),
         },
     }
     public_radar: dict[str, Any] = {
@@ -869,6 +1075,7 @@ def export_public_site(
         "items": boot_items,
         "wire": wire_list,
         "has_weekly_digest": len(public_weekly) > 0,
+        "frontpage": frontpage,
         "standards_summary": {
             "total": standards_summary["total"],
             "open_deadlines_count": standards_summary["open_deadlines_count"],
@@ -888,6 +1095,8 @@ def export_public_site(
         "generated_at": ts,
         "weekly": public_weekly,
         "monthly": public_monthly,
+        "special": public_special,
+        "theses": raw_theses,
     }
 
     out_paths: dict[str, Path] = {
@@ -942,6 +1151,8 @@ def export_public_site(
                 "generated_at": ts,
                 "weekly": pro_weekly,
                 "monthly": pro_monthly,
+                "special": pro_special,
+                "theses": raw_theses,
             },
             compact=True,
         )

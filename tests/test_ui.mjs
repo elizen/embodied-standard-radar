@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   TRACKS,
   TRACK_SHORT,
+  REPORT_TABS,
   STAGES,
   VIDEO_CATS,
   STD_SUBVIEWS,
@@ -19,6 +20,7 @@ import {
   computeItemTracks,
   normalizeItem,
   sanitizeEditorialLines,
+  parseEditorialBlocks,
   filterFeedItems,
   daysUntilDeadline,
 } from '../site/assets/app.js';
@@ -244,9 +246,33 @@ test('daysUntilDeadline calculates non-negative remaining days in CST', () => {
   assert.equal(daysUntilDeadline('2026-12-01', '2026-12-26'), 0);
 });
 
+test('parseEditorialBlocks parses headings, quotes, lists, and Markdown tables while stripping kitchen lines', () => {
+  const md = [
+    '# 专题大标题',
+    '**统计周期**：2026-12-21 ~ 2026-12-28 | **全文归档**：12 条',
+    '> 一句核心判断。',
+    '## 一、核心对照表',
+    '| 维度 | 结论 | 依据 |',
+    '| :--- | :--- | :--- |',
+    '| 模型 | 视频监督胜出 | **+10.65 pp** |',
+    '| 算力 | 隔离调度关键 | `P99` 降 5.8× |',
+    '- 条目一',
+    '- 条目二',
+    '正文段落。',
+  ].join('\n');
+  const blocks = parseEditorialBlocks(md);
+  assert.equal(blocks.map((b) => b.kind).join(','), 'quote,heading,table,list,paragraph');
+  assert.deepEqual(blocks[2].headers, ['维度', '结论', '依据']);
+  assert.equal(blocks[2].rows.length, 2);
+  assert.equal(blocks[2].rows[0][2], '+10.65 pp');
+  assert.deepEqual(blocks[3].items, ['条目一', '条目二']);
+  assert.equal(JSON.stringify(blocks).includes('统计周期'), false);
+});
+
 test('5-pillar navigation constants remain intact', () => {
   assert.equal(TRACKS.length, 6);
   assert.equal(Object.keys(TRACK_SHORT).length, 5);
+  assert.equal(REPORT_TABS.length, 4);
   assert.equal(STAGES.length, 6);
   assert.equal(VIDEO_CATS.length, 4);
   assert.equal(STD_SUBVIEWS.length, 4);

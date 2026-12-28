@@ -208,7 +208,7 @@ class TestDigestEngine(unittest.TestCase):
                 digests_json = json.loads((out_dir / "digests.json").read_text(encoding="utf-8"))
                 meta_json = json.loads((out_dir / "meta.json").read_text(encoding="utf-8"))
 
-                self.assertEqual(meta_json["digests_count"], {"weekly": 1, "monthly": 1})
+                self.assertEqual(meta_json["digests_count"], {"weekly": 1, "monthly": 1, "special": 0})
                 self.assertEqual(len(digests_json["weekly"]), 1)
                 self.assertEqual(digests_json["weekly"][0]["title"], "精编深度周报 · 2026-W52")
                 self.assertIn("精编的深度周报摘要", digests_json["weekly"][0]["summary"])

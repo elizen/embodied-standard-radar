@@ -163,3 +163,39 @@
 | 浙江/杭州政务网、深圳工信/科创、安徽、四川 | `jxt.zj.gov.cn`、`gxj.sz.gov.cn`、`stic.sz.gov.cn`、`jx.ah.gov.cn`、`jxt.sc.gov.cn` | **SSL 超时/BAD_ECPOINT/521/403** | TLS 不兼容或 WAF 拦截 |
 | 上海经信委旧通知 / 北京科委旧栏目 | `sheitc.sh.gov.cn/tzgg`、`kw.beijing.gov.cn/col/col736` | **2014 停更 / HTTP 404** | 由 `shanghai.gov.cn/nw12344/` 与 `jxj.beijing.gov.cn/zwgk/2024zcwj/` 覆盖 |
 | The Robot Report / Boston Dynamics / NVIDIA Robotics Tag / GitHub 空 Release 仓 / 中国政府网搜索接口 | 详见 v1 记录 | **403 / 404 / 空 Feed / 校验失败** | 已由 IEEE Spectrum / NVIDIA 主 Feed / 国务院静态 JSON 等高稳定源替代 |
+
+---
+
+## 七、2026-12-28 增量：头部具身工程与研究博客（+7 个启用源）
+
+为补充头部具身实验室与本体企业一手工程/研究博文（区别于已有的 `yt-*` 视频频道），完成本轮 7 个新增信源实测验证并写入 `config/sources.json`（均在独立临时库 `/tmp/src_audit_test.db` + `/tmp/src_audit_out` 完成 `tracker.py update --source ...` 实测，未覆盖线上库）：
+
+### A. 新增启用信源（7/7 HTTP 200，共 67 条高质量留存）
+
+| ID | 轨道 | Adapter | 实测 HTTP / 耗时 | 抓 / 留 | 日期覆盖 | 代表性样本标题 |
+|---|---|---|---|---:|---:|---|
+| `oem-apptronik` | `industry` | `html_list` | HTTP 200 / 316ms | 16 / 16 | 16/16 | `GXO and Apptronik Expand Partnership to Scale Humanoid Deployment` (`2026-11-17`) |
+| `skild-ai-blog` | `tech` | `html_list` | HTTP 200 / 349ms | 16 / 16 | 15/16 | `Loops of Steel` (`2026-12-17`) / `Self-Improvement in the Physical World` (`2026-12-09`) |
+| `tri-research-rss` | `tech` | `atom_rss` | HTTP 200 / 1067ms | 10 / 4 | 4/4 | `RoboDream: Compositional World Models for Scalable Robot Data Synthesis` (`2026-11-23`) |
+| `tri-news` | `tech` | `html_list` | HTTP 200 / 1073ms | 8 / 1 | 1/1 | `Humanoid Robots Hit a Turning Point as Their Brains Catch Up` (`2026-04-02`) |
+| `boston-dynamics-blog` | `tech` | `json_api` | HTTP 200 / 1246ms | 15 / 15 | 15/15 | `Atlas’ Evolution From Research Robot to Industrial Humanoid` (`2026-12-21`) |
+| `generalist-ai-blog` | `tech` | `html_list` | HTTP 200 / 632ms | 11 / 11 | 11/11 | `GEN-1.6 / Accelerating Pretraining` (`2026-12-08`) |
+| `sunday-robotics-blog` | `tech` | `html_list` | HTTP 200 / 725ms | 4 / 4 | 4/4 | `Bringing Intelligence Home` (`2026-12-03`) / `ACT-2 Preview: Generalizing Reliability` (`2026-07-17`) |
+
+关键适配说明：
+- 专用机器人实验室/本体博客（`oem-apptronik`、`skild-ai-blog`、`boston-dynamics-blog`、`generalist-ai-blog`、`sunday-robotics-blog`）设 `require_domain_match: false` 与 `default_relevance: "core"`，避免无字面 `robot/humanoid` 词的硬核博文（如 `Loops of Steel`、`GEN-1.6`、`ACT-2 Preview`、`Actions and Agents for Long-Horizon Work`）被误滤。
+- 综合型机构 TRI（`tri-research-rss`、`tri-news`）保持 `require_domain_match: true` 与 `min_relevance: "core"`，精准剔除电动车/驾驶/材料科学等非机器人动态。
+- `boston-dynamics-blog` 直连 WordPress 官方 REST API（`wp-json/wp/v2/blog`），并通过 `"status": "__none__"` / `"org": "__none__"` 回退至 `"前沿动态"` / `"Boston Dynamics"`（规避 WordPress 返回 `"publish"` 状态与数字 author ID）；`skild-ai-blog` 置顶文章 `Steel` 列表页仅标注 `Nov 2026` 无具体日期，其余 15/16 均含精确日期。
+
+### B. 淘汰与改道候选记录
+
+| 候选 URL | 实测结果 | 处置与原因 |
+|---|---|---|
+| `https://www.physicalintelligence.company/blog`（及 `/`、`/research`） | **HTTP 429 Too Many Requests** | `Server: Vercel`、`X-Vercel-Mitigated: challenge`，反爬质询拦截，严格跳过不绕过 |
+| `https://www.therobotreport.com/feed/` | **HTTP 403 Forbidden** | `Server: cloudflare` WAF 拦截（与 v1 结论一致），跳过 |
+| `https://covariant.ai/insights/` | **HTTP 404 Not Found** | `Server: Netlify`；首页 `https://covariant.ai/` 仅 2.6 KB 静态单页，无博客/新闻入口，跳过 |
+| `https://apptronik.com/news`（及 `/feed/`、`/newsroom`、`/media`） | **HTTP 404 Not Found** | 改道至官方活跃页 `https://apptronik.com/company/press-releases`（16 条新闻稿，`oem-apptronik`）；`/blog` 仅 1 篇未单建 |
+| `https://bostondynamics.com/blog/feed/` & `/feed/` | **HTTP 404** / **HTTP 200（0 条目空 RSS）** | 改道至 WordPress REST API `https://bostondynamics.com/wp-json/wp/v2/blog`（`boston-dynamics-blog`） |
+| `https://www.skild.ai/rss.xml` | **HTTP 404 Not Found** | 改道至 SSR HTML 列表 `https://www.skild.ai/blogs`（`skild-ai-blog`） |
+| `https://www.tri.global/feed` | **HTTP 404 Not Found** | 改道至官方 RSS 2.0 `https://www.tri.global/rss.xml`（`tri-research-rss`） |
+| `https://generalistai.com/research` | **HTTP 404 Not Found** | 使用 `https://generalistai.com/blog`（`generalist-ai-blog`） |
