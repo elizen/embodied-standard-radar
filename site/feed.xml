@@ -5,7 +5,7 @@
   <id>https://robotics.elizen.me/</id>
   <link href="https://robotics.elizen.me/" rel="alternate" type="text/html" />
   <link href="https://robotics.elizen.me/feed.xml" rel="self" type="application/atom+xml" />
-  <updated>2026-12-29T17:42:21+08:00</updated>
+  <updated>2026-12-29T22:02:39+08:00</updated>
   <author>
     <name>具身纪要</name>
     <uri>https://robotics.elizen.me/</uri>
@@ -17,6 +17,102 @@
     <updated>2026-12-29T08:00:00+08:00</updated>
     <category term="report:special" />
     <summary type="text">标准只是行业拼图的一部分。面对刷榜论文、发布会翻跟头视频、动辄上万台的合作意向和一年近两百项新标准，做研发、投资和采购真正需要算清四笔实账：通用大模型能替代哪些软件模块、还差在哪；延迟功耗与零部件寿命允许哪种形态先进厂；17 家主要厂商实际交付了多少、钱投向了哪；以及密集出台的标准背后支持什么、淘汰什么。</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:6767c6b736b3eb30</id>
+    <title>智元姚卯青：没有人比我们更懂部署，规模化已成护城河</title>
+    <link href="https://www.tmtpost.com/8255718.html" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="industry" />
+    <summary type="text">科技异端 · 产业动态 — 技术叙事主导着2026年上半年整个具身智能行业，那时大家关心的还是技术路线的分歧和优劣：架构的创新、数据的优化、训练的投入、世界模型的引入等等。</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:08e6fcd53d212ae6</id>
+    <title>人形机器人安全试验方法 第5部分：特种应用领域</title>
+    <link href="https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&amp;id=63C50242934F4329E06397BE0A0A3DCF" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="standard" />
+    <summary type="text">国家标准化管理委员会（SAC） · 拟立项 — 国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007517</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:1c549e78be2c7c82</id>
+    <title>人形机器人安全试验方法 第3部分：个人及家用服务领域</title>
+    <link href="https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&amp;id=63C5024293574329E06397BE0A0A3DCF" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="standard" />
+    <summary type="text">国家标准化管理委员会（SAC） · 拟立项 — 国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007514</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:638c5de8ebf31125</id>
+    <title>人形机器人末端执行器接口规范</title>
+    <link href="https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&amp;id=63C50242934B4329E06397BE0A0A3DCF" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="standard" />
+    <summary type="text">国家标准化管理委员会（SAC） · 拟立项 — 国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007521</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:89ec7276fe15176f</id>
+    <title>人形机器人安全试验方法 第4部分：公共服务领域</title>
+    <link href="https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&amp;id=63C5024293534329E06397BE0A0A3DCF" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="standard" />
+    <summary type="text">国家标准化管理委员会（SAC） · 拟立项 — 国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007515</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:9aa42c71e1e39da6</id>
+    <title>人形机器人安全试验方法 第1部分：通用安全</title>
+    <link href="https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&amp;id=63C50242934E4329E06397BE0A0A3DCF" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="standard" />
+    <summary type="text">国家标准化管理委员会（SAC） · 拟立项 — 国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007501</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:a43c4ff612a15e3e</id>
+    <title>腱绳传动仿生多指灵巧手技术规范</title>
+    <link href="https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&amp;id=63C50242933F4329E06397BE0A0A3DCF" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="standard" />
+    <summary type="text">国家标准化管理委员会（SAC） · 拟立项 — 国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007086</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:a4c1b4cb976be81e</id>
+    <title>人形机器人数据采集手套技术规范</title>
+    <link href="https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&amp;id=63C5024293564329E06397BE0A0A3DCF" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="standard" />
+    <summary type="text">国家标准化管理委员会（SAC） · 拟立项 — 国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007531</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:b90a5e771df46bce</id>
+    <title>人形机器人安全试验方法 第2部分：工业领域</title>
+    <link href="https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&amp;id=63C5024293514329E06397BE0A0A3DCF" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="standard" />
+    <summary type="text">国家标准化管理委员会（SAC） · 拟立项 — 国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007512</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:919377844a6d7853</id>
+    <title>人形机器人 失效安全状态操作规范</title>
+    <link href="https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&amp;id=63C47FA809500AF4E06397BE0A0AFB09" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="standard" />
+    <summary type="text">国家标准化管理委员会（SAC） · 拟立项 — 国标委拟立项公示｜强制性国标｜截止 2027-01-28｜申报号：2026007881</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:ca5664f47318d493</id>
+    <title>人形机器人 安全事件记录及报告要求</title>
+    <link href="https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&amp;id=63C47FA809510AF4E06397BE0A0AFB09" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="standard" />
+    <summary type="text">国家标准化管理委员会（SAC） · 拟立项 — 国标委拟立项公示｜强制性国标｜截止 2027-01-28｜申报号：2026007883</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:d4c64878872051d8</id>
+    <title>人形机器人 安全要求</title>
+    <link href="https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&amp;id=63C47FA809550AF4E06397BE0A0AFB09" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="standard" />
+    <summary type="text">国家标准化管理委员会（SAC） · 拟立项 — 国标委拟立项公示｜强制性国标｜截止 2027-01-28｜申报号：2026007880</summary>
   </entry>
   <entry>
     <id>urn:robotics-elizen-me:item:title:f1d7db811644150e</id>
@@ -75,6 +171,30 @@
     <summary type="text">David Edwards · 产业动态 — A humanoid robot walking across a factory floor is a persuasive sight. It has two arms, two legs and roughly the proportions of the people it works beside, so it is easy to imagine it taking on whatever they do. That image can lead a purchasing discussion in the wrong direction. A factory manage…</summary>
   </entry>
   <entry>
+    <id>urn:robotics-elizen-me:item:title:5a63ef80959149d4</id>
+    <title>$η_0$-RL Towards General Embodied Intelligence</title>
+    <link href="https://arxiv.org/abs/2612.45317v1" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">OpenETA Team · 预印本 — Building embodied agents that generalize reliably across tasks, environments, and robots has long centered on specialist policies trained from robot demonstrations. Recent frontier multimodal agents point to a complementary paradigm: treating physical manipulation as a native agentic domain solved…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:7e27e8bc00109bf3</id>
+    <title>MimicDuo: Co-Designed Differentiable Physics and Policy Learning for General Humanoid Motion Tracking in Minutes</title>
+    <link href="https://arxiv.org/abs/2612.45358v1" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Yufei Jia, Zhanxiang Cao, Simiao Wang et al. · 预印本 — Training one whole-body humanoid tracking policy on a hundred thousand motions involves two time scales: pose error is local and correctable as it appears, while falls often stem from yaw or gait-phase drift begun seconds earlier. Short-window differentiable simulat…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:c6193bb2ee7a1cd0</id>
+    <title>Look Ahead Together, Act Locally: Learning a Shared Predictive Brain for Multi-Robot Manipulation</title>
+    <link href="https://huggingface.co/papers/2612.45387" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Yu-Yang Sheng · 预印本 — Multi-robot manipulation requires robots to coordinate their actions while reliably performing their individual operations. Existing approaches often face a trade-off between decentralized policies that preserve per-robot controllers but lack global coordination context, and centralized policies…</summary>
+  </entry>
+  <entry>
     <id>urn:robotics-elizen-me:item:title:27436b5e208e2cf7</id>
     <title>DM1-Flash: Towards Dexterous Intelligence</title>
     <link href="https://arxiv.org/abs/2612.44337v1" rel="alternate" />
@@ -97,125 +217,5 @@
     <updated>2026-12-28T08:00:00+08:00</updated>
     <category term="tech" />
     <summary type="text">Puyue Wang, Zhiliang Zhu, Zijie Yang et al. · 预印本 — Humanoid loco-manipulation requires whole-body skills that can be learned across embodiments and transferred across tasks. We rethink the design of hierarchies in embodied systems and propose HERON-E0, a unified framework for humanoid loco-manipulation. Central to ou…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:727731df4dad2493</id>
-    <title>RoboFlywheel: Towards a Data-Centric Foundation for Embodied AI</title>
-    <link href="https://arxiv.org/abs/2612.44705v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Bo Zhao, Chaojian Li, Cong Yan et al. · 预印本 — As embodied intelligence cycles through new model architectures and training paradigms, one question remains fundamental: what makes embodied data effective? We present RoboFlywheel, an open, reproducible, and continuously evolving data-centric foundation for embodied AI r…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:78c31883aa4bd909</id>
-    <title>Hi-AM: Efficient World-Action Modeling for Humanoid Loco-Manipulation</title>
-    <link href="https://arxiv.org/abs/2612.44425v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Zhaowei Lu, Ziluo Ding, Xin Deng et al. · 预印本 — World--action models (WAMs) guide robot control by jointly predicting visual dynamics and actions, but their large video-generation backbones limit real-time onboard deployment, and existing efficient WAMs may trade robustness for speed. We present \textbf{Hi-AM}, a comp…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:79c09839c16d2cba</id>
-    <title>Unifying Fingertip Motion and Joint Posture for Dexterous Hand Retargeting</title>
-    <link href="https://arxiv.org/abs/2612.44305v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Juhan Park, Yeoncheol Jang, joong Gil Kim et al. · 预印本 — Unsupervised hand retargeting trains a feed-forward map from the operator's hand, the leader, to a robot hand, the follower, using geometric objectives alone. These objectives constrain fingertip positions but leave the hand posture ambiguous. The robot may bend…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:a01376694513bcee</id>
-    <title>Gamma-Zero ($γ_0$): A Coarse-to-Fine World-Action Model for Humanoid Loco-Manipulation</title>
-    <link href="https://arxiv.org/abs/2612.44265v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Jiakun Zheng, Zehao Yu, Feng Jian et al. · 预印本 — Humanoid whole-body loco-manipulation requires continuous coordination between how a robot moves through its environment and how it interacts with objects. Learning such coordination across diverse tasks and environments remains challenging, particularly given the cost…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:b6bb0de6e065e6dd</id>
-    <title>S$^2$Ctrl: Speculative Steering for Non-Blocking VLA Control</title>
-    <link href="https://arxiv.org/abs/2612.45130v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Chujie Wang, Yuhao Pan, Sibo He et al. · 预印本 — General-purpose vision-language models (VLMs) offer strong semantic understanding and reasoning, yet their high inference latency and potential for harmful interventions limit their deployment in real-time robot control. We introduce S$^2$Ctrl, a speculative steering fram…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:bf766827226c8162</id>
-    <title>Bilaterally Equivariant and Modular Architecture for Learning General-Terrain Humanoid Locomotion</title>
-    <link href="https://arxiv.org/abs/2612.45000v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Yoonyoung Cho, Dongjae Moon, Beomjoon Kim · 预印本 — General-terrain humanoid locomotion requires coordinated control to accommodate diverse terrain constraints, such as elevation changes, obstacles, and overhead clearances. When learning behaviors that satisfy such diverse conditions, two challenges arise: first, confli…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:d57e5e7a96838eca</id>
-    <title>Depth-Only Adaptation of a Pretrained Vision-Language-Action Model via Paired RGB-Depth Images</title>
-    <link href="https://arxiv.org/abs/2612.44319v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Yechan Seo, Jae Hun Hwang, Hong-In Won · 预印本 — Can a robot policy trained on color images perform the same tasks using depth images alone? We use paired color (RGB) and depth images to adapt the visual encoder of $π_{0.5}$, a vision-language-action model already trained on the LIBERO tasks. For each patch of a depth i…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:d6e335259aadea13</id>
-    <title>AlphaBrain 2.0: A Brain-Inspired Embodied Foundation Model with Ultra-Long Memory and Safe Control</title>
-    <link href="https://arxiv.org/abs/2612.45040v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">AI2 Robotics XLab Team · 预印本 — Scaling generalist vision-language-action (VLA) foundation models to diverse robots and long-horizon real-world tasks requires more than raw data volume. Existing policies remain constrained by noisy, unaligned multi-source trajectories that cap pretraining quality, closed language-only…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:d87741784c0eb041</id>
-    <title>PACT: Learning Perceptive Humanoid Traversal through Contact and Path Composition</title>
-    <link href="https://arxiv.org/abs/2612.44993v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Yoontae Cho, Junhyek Han, Beomjoon Kim · 预印本 — To work in human environments, humanoid robots must traverse scenes that constrain the whole body, such as ladders, hurdle courses, and windows. Since such traversal is hard to learn from a sparse task reward, tracking demonstrations with reinforcement learning has emerge…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:d87f7692b16c2b10</id>
-    <title>Assessing Embodiment of an Ankle Exoskeleton: Can Wearable Robotic Assistance Preserve Agency?</title>
-    <link href="https://arxiv.org/abs/2612.45039v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Paula Ferreira González, Iván Ortiz, Andrés Chavarrias et al. · 预印本 — Wearable robots assist movement and support motor rehabilitation. Their effectiveness depends not only on mechanical performance but on how naturally users perceive and integrate the device into their own body, a phenomenon known as embodiment. Desp…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:eade3addab5f4fff</id>
-    <title>XMan-VLA: Training and Execution Recipesfor Everyday Humanoid Manipulation</title>
-    <link href="https://arxiv.org/abs/2612.44350v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Guodong Zhang, Fangyu Sun, Ao Shen et al. · 预印本 — Adapting a pretrained vision-language-action (VLA) model to a humanoid requires the robot to coordinate its body, identify the requested object, and recover from errors during execution. We present XMan-VLA, a three-stage system for autonomous drink retrieval on the Ag…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:f636c49f244f55c5</id>
-    <title>MXI-Heft: Outcome-Driven Dexterous Control from Incomplete Intents</title>
-    <link href="https://arxiv.org/abs/2612.44851v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Yang Li, Wenyuan Sheng, Hao Zhou et al. · 预印本 — A dexterous intent never specifies how the fingers should contact the object, often omits the finger motion, and is accompanied by an object state that is refreshed intermittently and with error. We argue that a dexterous controller should be trained and judged by what h…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:f7c565889c21bf58</id>
-    <title>ACA: Adaptive Action Chunking for Efficient Vision-Language-Action Asynchronous Inference</title>
-    <link href="https://arxiv.org/abs/2612.44403v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Sifan Zhou, Ao Li, Hongbo Gao et al. · 预印本 — In real-time vision-language-action (VLA) execution, adaptive action chunking determines not only how long the robot executes without new feedback, but also the time window available to hide the latency of the next asynchronous inference. Given the selected chunk length, th…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:2ee4ed068942d5fd</id>
-    <title>CAPO: Real-World Reinforcement Learning for VLA via Corrective Adjoint Policy Optimization</title>
-    <link href="https://arxiv.org/abs/2612.44465v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Guojin Zhong, Weiyao Zhang, Xingyao Lin et al. · 预印本 — Human-in-the-Loop Reinforcement Learning (HiL-RL) offers a practical route for adapting Vision-Language-Action (VLA) models through real-world interaction guided by human interventions. Yet effectively leveraging these interventions remains challenging, their corr…</summary>
-  </entry>
-  <entry>
-    <id>urn:robotics-elizen-me:item:title:431e70d2df87e632</id>
-    <title>SimFoundry: Closed-Loop Simulation Generation with Embodied Program Validation</title>
-    <link href="https://arxiv.org/abs/2612.44077v1" rel="alternate" />
-    <updated>2026-12-28T08:00:00+08:00</updated>
-    <category term="tech" />
-    <summary type="text">Wei Liu, Jiaqi Cheng, Zhaoren Zhou et al. · 预印本 — Scaling bimanual robotic manipulation requires large-scale action trajectories, yet collecting such data is costly. Existing simulation pipelines rely on labor-intensive asset annotation lacking manipulation semantics, while LLM-generated task programs frequently fail…</summary>
   </entry>
 </feed>

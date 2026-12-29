@@ -1,19 +1,19 @@
 {
-  "generated_at": "2026-12-29T17:42:21+08:00",
-  "total": 189,
+  "generated_at": "2026-12-29T22:02:39+08:00",
+  "total": 200,
   "stage_counts": {
-    "拟立项": 13,
+    "拟立项": 24,
     "立项": 20,
     "正在审批": 115,
     "已发布": 7,
     "即将实施": 7,
     "现行": 27
   },
-  "open_deadlines_count": 18,
+  "open_deadlines_count": 29,
   "level_breakdown": [
     {
       "level": "国标",
-      "count": 135
+      "count": 146
     },
     {
       "level": "行标",
@@ -222,6 +222,127 @@
       "days_left": 23,
       "drafting_orgs_count": 32,
       "url": "https://std.miit.gov.cn/#/ShowMoreView/3?noticeType=bpgs&t=hb&noticeId=122113162358170-2026&code=2026-1297T-SJ"
+    },
+    {
+      "id": "title:08e6fcd53d212ae6",
+      "title": "人形机器人安全试验方法 第5部分：特种应用领域",
+      "code": "国标",
+      "status": "拟立项",
+      "org": "国家标准化管理委员会（SAC）",
+      "deadline": "2027-01-28",
+      "days_left": 30,
+      "drafting_orgs_count": 0,
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C50242934F4329E06397BE0A0A3DCF"
+    },
+    {
+      "id": "title:1c549e78be2c7c82",
+      "title": "人形机器人安全试验方法 第3部分：个人及家用服务领域",
+      "code": "国标",
+      "status": "拟立项",
+      "org": "国家标准化管理委员会（SAC）",
+      "deadline": "2027-01-28",
+      "days_left": 30,
+      "drafting_orgs_count": 0,
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293574329E06397BE0A0A3DCF"
+    },
+    {
+      "id": "title:638c5de8ebf31125",
+      "title": "人形机器人末端执行器接口规范",
+      "code": "国标",
+      "status": "拟立项",
+      "org": "国家标准化管理委员会（SAC）",
+      "deadline": "2027-01-28",
+      "days_left": 30,
+      "drafting_orgs_count": 0,
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C50242934B4329E06397BE0A0A3DCF"
+    },
+    {
+      "id": "title:89ec7276fe15176f",
+      "title": "人形机器人安全试验方法 第4部分：公共服务领域",
+      "code": "国标",
+      "status": "拟立项",
+      "org": "国家标准化管理委员会（SAC）",
+      "deadline": "2027-01-28",
+      "days_left": 30,
+      "drafting_orgs_count": 0,
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293534329E06397BE0A0A3DCF"
+    },
+    {
+      "id": "title:9aa42c71e1e39da6",
+      "title": "人形机器人安全试验方法 第1部分：通用安全",
+      "code": "国标",
+      "status": "拟立项",
+      "org": "国家标准化管理委员会（SAC）",
+      "deadline": "2027-01-28",
+      "days_left": 30,
+      "drafting_orgs_count": 0,
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C50242934E4329E06397BE0A0A3DCF"
+    },
+    {
+      "id": "title:a43c4ff612a15e3e",
+      "title": "腱绳传动仿生多指灵巧手技术规范",
+      "code": "国标",
+      "status": "拟立项",
+      "org": "国家标准化管理委员会（SAC）",
+      "deadline": "2027-01-28",
+      "days_left": 30,
+      "drafting_orgs_count": 0,
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C50242933F4329E06397BE0A0A3DCF"
+    },
+    {
+      "id": "title:a4c1b4cb976be81e",
+      "title": "人形机器人数据采集手套技术规范",
+      "code": "国标",
+      "status": "拟立项",
+      "org": "国家标准化管理委员会（SAC）",
+      "deadline": "2027-01-28",
+      "days_left": 30,
+      "drafting_orgs_count": 0,
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293564329E06397BE0A0A3DCF"
+    },
+    {
+      "id": "title:b90a5e771df46bce",
+      "title": "人形机器人安全试验方法 第2部分：工业领域",
+      "code": "国标",
+      "status": "拟立项",
+      "org": "国家标准化管理委员会（SAC）",
+      "deadline": "2027-01-28",
+      "days_left": 30,
+      "drafting_orgs_count": 0,
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293514329E06397BE0A0A3DCF"
+    },
+    {
+      "id": "title:919377844a6d7853",
+      "title": "人形机器人 失效安全状态操作规范",
+      "code": "国标",
+      "status": "拟立项",
+      "org": "国家标准化管理委员会（SAC）",
+      "deadline": "2027-01-28",
+      "days_left": 30,
+      "drafting_orgs_count": 0,
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA809500AF4E06397BE0A0AFB09"
+    },
+    {
+      "id": "title:ca5664f47318d493",
+      "title": "人形机器人 安全事件记录及报告要求",
+      "code": "国标",
+      "status": "拟立项",
+      "org": "国家标准化管理委员会（SAC）",
+      "deadline": "2027-01-28",
+      "days_left": 30,
+      "drafting_orgs_count": 0,
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA809510AF4E06397BE0A0AFB09"
+    },
+    {
+      "id": "title:d4c64878872051d8",
+      "title": "人形机器人 安全要求",
+      "code": "国标",
+      "status": "拟立项",
+      "org": "国家标准化管理委员会（SAC）",
+      "deadline": "2027-01-28",
+      "days_left": 30,
+      "drafting_orgs_count": 0,
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA809550AF4E06397BE0A0AFB09"
     }
   ],
   "top_orgs": [
@@ -320,6 +441,10 @@
       "count": 25
     },
     {
+      "name": "国家标准化管理委员会（SAC）",
+      "count": 16
+    },
+    {
       "name": "工业和信息化部",
       "count": 12
     },
@@ -329,10 +454,6 @@
     },
     {
       "name": "人工智能标准化技术委员会",
-      "count": 5
-    },
-    {
-      "name": "国家标准化管理委员会（SAC）",
       "count": 5
     },
     {
@@ -369,6 +490,369 @@
     }
   ],
   "items": [
+    {
+      "id": "title:08e6fcd53d212ae6",
+      "track": "standard",
+      "relevance": "core",
+      "level": "国标",
+      "status": "拟立项",
+      "title": "人形机器人安全试验方法 第5部分：特种应用领域",
+      "summary": "国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007517",
+      "org": "国家标准化管理委员会（SAC）",
+      "first_seen": "2026-12-29T20:00:55+08:00",
+      "source_id": "samr-gb-suggestion-publicity",
+      "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C50242934F4329E06397BE0A0A3DCF",
+      "tags": [
+        "拟立项公示",
+        "推荐性国标",
+        "人形机器人",
+        "机器人"
+      ],
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "拟立项",
+          "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+          "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C50242934F4329E06397BE0A0A3DCF"
+        }
+      ],
+      "tracks": [
+        "standard"
+      ],
+      "media_type": "doc",
+      "events_count": 1
+    },
+    {
+      "id": "title:1c549e78be2c7c82",
+      "track": "standard",
+      "relevance": "core",
+      "level": "国标",
+      "status": "拟立项",
+      "title": "人形机器人安全试验方法 第3部分：个人及家用服务领域",
+      "summary": "国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007514",
+      "org": "国家标准化管理委员会（SAC）",
+      "first_seen": "2026-12-29T20:00:55+08:00",
+      "source_id": "samr-gb-suggestion-publicity",
+      "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293574329E06397BE0A0A3DCF",
+      "tags": [
+        "拟立项公示",
+        "推荐性国标",
+        "人形机器人",
+        "机器人"
+      ],
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "拟立项",
+          "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+          "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293574329E06397BE0A0A3DCF"
+        }
+      ],
+      "tracks": [
+        "standard"
+      ],
+      "media_type": "doc",
+      "events_count": 1
+    },
+    {
+      "id": "title:638c5de8ebf31125",
+      "track": "standard",
+      "relevance": "core",
+      "level": "国标",
+      "status": "拟立项",
+      "title": "人形机器人末端执行器接口规范",
+      "summary": "国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007521",
+      "org": "国家标准化管理委员会（SAC）",
+      "first_seen": "2026-12-29T20:00:55+08:00",
+      "source_id": "samr-gb-suggestion-publicity",
+      "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C50242934B4329E06397BE0A0A3DCF",
+      "tags": [
+        "拟立项公示",
+        "推荐性国标",
+        "人形机器人",
+        "机器人"
+      ],
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "拟立项",
+          "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+          "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C50242934B4329E06397BE0A0A3DCF"
+        }
+      ],
+      "tracks": [
+        "standard"
+      ],
+      "media_type": "doc",
+      "events_count": 1
+    },
+    {
+      "id": "title:89ec7276fe15176f",
+      "track": "standard",
+      "relevance": "core",
+      "level": "国标",
+      "status": "拟立项",
+      "title": "人形机器人安全试验方法 第4部分：公共服务领域",
+      "summary": "国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007515",
+      "org": "国家标准化管理委员会（SAC）",
+      "first_seen": "2026-12-29T20:00:55+08:00",
+      "source_id": "samr-gb-suggestion-publicity",
+      "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293534329E06397BE0A0A3DCF",
+      "tags": [
+        "拟立项公示",
+        "推荐性国标",
+        "人形机器人",
+        "机器人"
+      ],
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "拟立项",
+          "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+          "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293534329E06397BE0A0A3DCF"
+        }
+      ],
+      "tracks": [
+        "standard"
+      ],
+      "media_type": "doc",
+      "events_count": 1
+    },
+    {
+      "id": "title:9aa42c71e1e39da6",
+      "track": "standard",
+      "relevance": "core",
+      "level": "国标",
+      "status": "拟立项",
+      "title": "人形机器人安全试验方法 第1部分：通用安全",
+      "summary": "国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007501",
+      "org": "国家标准化管理委员会（SAC）",
+      "first_seen": "2026-12-29T20:00:55+08:00",
+      "source_id": "samr-gb-suggestion-publicity",
+      "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C50242934E4329E06397BE0A0A3DCF",
+      "tags": [
+        "拟立项公示",
+        "推荐性国标",
+        "人形机器人",
+        "机器人"
+      ],
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "拟立项",
+          "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+          "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C50242934E4329E06397BE0A0A3DCF"
+        }
+      ],
+      "tracks": [
+        "standard"
+      ],
+      "media_type": "doc",
+      "events_count": 1
+    },
+    {
+      "id": "title:a43c4ff612a15e3e",
+      "track": "standard",
+      "relevance": "core",
+      "level": "国标",
+      "status": "拟立项",
+      "title": "腱绳传动仿生多指灵巧手技术规范",
+      "summary": "国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007086",
+      "org": "国家标准化管理委员会（SAC）",
+      "first_seen": "2026-12-29T20:00:55+08:00",
+      "source_id": "samr-gb-suggestion-publicity",
+      "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C50242933F4329E06397BE0A0A3DCF",
+      "tags": [
+        "拟立项公示",
+        "推荐性国标",
+        "灵巧手"
+      ],
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "拟立项",
+          "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+          "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C50242933F4329E06397BE0A0A3DCF"
+        }
+      ],
+      "tracks": [
+        "standard",
+        "tech"
+      ],
+      "media_type": "doc",
+      "events_count": 1
+    },
+    {
+      "id": "title:a4c1b4cb976be81e",
+      "track": "standard",
+      "relevance": "core",
+      "level": "国标",
+      "status": "拟立项",
+      "title": "人形机器人数据采集手套技术规范",
+      "summary": "国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007531",
+      "org": "国家标准化管理委员会（SAC）",
+      "first_seen": "2026-12-29T20:00:55+08:00",
+      "source_id": "samr-gb-suggestion-publicity",
+      "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293564329E06397BE0A0A3DCF",
+      "tags": [
+        "拟立项公示",
+        "推荐性国标",
+        "人形机器人",
+        "机器人"
+      ],
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "拟立项",
+          "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+          "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293564329E06397BE0A0A3DCF"
+        }
+      ],
+      "tracks": [
+        "standard"
+      ],
+      "media_type": "doc",
+      "events_count": 1
+    },
+    {
+      "id": "title:b90a5e771df46bce",
+      "track": "standard",
+      "relevance": "core",
+      "level": "国标",
+      "status": "拟立项",
+      "title": "人形机器人安全试验方法 第2部分：工业领域",
+      "summary": "国标委拟立项公示｜推荐性国标｜截止 2027-01-28｜申报号：2026007512",
+      "org": "国家标准化管理委员会（SAC）",
+      "first_seen": "2026-12-29T20:00:55+08:00",
+      "source_id": "samr-gb-suggestion-publicity",
+      "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293514329E06397BE0A0A3DCF",
+      "tags": [
+        "拟立项公示",
+        "推荐性国标",
+        "人形机器人",
+        "机器人"
+      ],
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "拟立项",
+          "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+          "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293514329E06397BE0A0A3DCF"
+        }
+      ],
+      "tracks": [
+        "standard"
+      ],
+      "media_type": "doc",
+      "events_count": 1
+    },
+    {
+      "id": "title:919377844a6d7853",
+      "track": "standard",
+      "relevance": "core",
+      "level": "国标",
+      "status": "拟立项",
+      "title": "人形机器人 失效安全状态操作规范",
+      "summary": "国标委拟立项公示｜强制性国标｜截止 2027-01-28｜申报号：2026007881",
+      "org": "国家标准化管理委员会（SAC）",
+      "first_seen": "2026-12-29T19:00:07+08:00",
+      "source_id": "samr-gb-suggestion-publicity",
+      "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA809500AF4E06397BE0A0AFB09",
+      "tags": [
+        "拟立项公示",
+        "强制性国标",
+        "人形机器人",
+        "机器人"
+      ],
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "拟立项",
+          "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+          "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA809500AF4E06397BE0A0AFB09"
+        }
+      ],
+      "tracks": [
+        "standard"
+      ],
+      "media_type": "doc",
+      "events_count": 1
+    },
+    {
+      "id": "title:ca5664f47318d493",
+      "track": "standard",
+      "relevance": "core",
+      "level": "国标",
+      "status": "拟立项",
+      "title": "人形机器人 安全事件记录及报告要求",
+      "summary": "国标委拟立项公示｜强制性国标｜截止 2027-01-28｜申报号：2026007883",
+      "org": "国家标准化管理委员会（SAC）",
+      "first_seen": "2026-12-29T19:00:07+08:00",
+      "source_id": "samr-gb-suggestion-publicity",
+      "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA809510AF4E06397BE0A0AFB09",
+      "tags": [
+        "拟立项公示",
+        "强制性国标",
+        "人形机器人",
+        "机器人"
+      ],
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "拟立项",
+          "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+          "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA809510AF4E06397BE0A0AFB09"
+        }
+      ],
+      "tracks": [
+        "standard"
+      ],
+      "media_type": "doc",
+      "events_count": 1
+    },
+    {
+      "id": "title:d4c64878872051d8",
+      "track": "standard",
+      "relevance": "core",
+      "level": "国标",
+      "status": "拟立项",
+      "title": "人形机器人 安全要求",
+      "summary": "国标委拟立项公示｜强制性国标｜截止 2027-01-28｜申报号：2026007880",
+      "org": "国家标准化管理委员会（SAC）",
+      "first_seen": "2026-12-29T19:00:07+08:00",
+      "source_id": "samr-gb-suggestion-publicity",
+      "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+      "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA809550AF4E06397BE0A0AFB09",
+      "tags": [
+        "拟立项公示",
+        "强制性国标",
+        "人形机器人",
+        "机器人"
+      ],
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "拟立项",
+          "source_name": "全国标准信息平台 · 国标拟立项公示（全量展开）",
+          "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA809550AF4E06397BE0A0AFB09"
+        }
+      ],
+      "tracks": [
+        "standard"
+      ],
+      "media_type": "doc",
+      "events_count": 1
+    },
     {
       "id": "plan:20266285-T-610",
       "track": "standard",

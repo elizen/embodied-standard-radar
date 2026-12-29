@@ -1,16 +1,7 @@
-"""AI-first full-text Markdown & PDF archiver (Python 3 stdlib only).
-
-Cascade:
-  1. Primary:    Jina Reader (https://r.jina.ai/{url}) with gentle pacing
-  2. Fallback 1: defuddle.md (https://defuddle.md/{url})
-  3. Fallback 2: Direct HTTP fetch + stdlib HTML-to-Markdown extraction
-  + Special enhancements for std.samr.gov.cn (_initDetailedData + PDF download)
-    and arxiv.org (clean abstract extraction + PDF URL recording).
-"""
+"""AI-first full-text Markdown & PDF archiver (Python 3 stdlib only)."""
 
 from __future__ import annotations
 
-import html
 import json
 import os
 import re
@@ -21,39 +12,43 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
-from .adapters import (
-    DEFAULT_USER_AGENT,
-    Fetcher,
-    HttpFetchError,
-    http_fetch,
-    parse_samr_detail_html,
-)
+from .adapters import DEFAULT_USER_AGENT, Fetcher, HttpFetchError, http_fetch, parse_samr_detail_html
 from .models import clean_text, dedupe_attachments, dedupe_str_list, now_iso, safe_url, strip_html
 
-MIN_CONTENT_CHARS = 200
-MAX_BODY_CHARS = 120_000
-MAX_PDF_BYTES = 15 * 1024 * 1024
+MIN_CONTENT_CHARS, MAX_BODY_CHARS, MAX_PDF_BYTES = 200, 120_000, 15 * 1024 * 1024
 
 _BLOCKED_WALL_PATTERNS = (
-    "just a moment...",
-    "attention required! | cloudflare",
-    "verify you are human",
-    "enable javascript and cookies to continue",
-    "please complete the security check",
-    "warning: target url returned error 403",
-    "warning: target url returned error 404",
-    "warning: target url returned error 5",
-    "target url returned error 403",
-    "target url returned error 429",
-    "403 forbidden",
-    "429 too many requests",
-    "access denied",
-    "robot check",
-    "checking if the site connection is secure",
+    "just a moment...", "attention required! | cloudflare", "verify you are human",
+    "enable javascript and cookies to continue", "please complete the security check",
+    "warning: target url returned error 403", "warning: target url returned error 404",
+    "warning: target url returned error 5", "target url returned error 403",
+    "target url returned error 429", "403 forbidden", "429 too many requests",
+    "access denied", "robot check", "checking if the site connection is secure",
 )
-
 _SLUG_BAD_RE = re.compile(r"[^\u4e00-\u9fffA-Za-z0-9_-]+")
+_MULTI_DASH_RE = re.compile(r"-{2,}")
+_WS_RE = re.compile(r"[ \t\r\n]+")
+_MULTI_NL_RE = re.compile(r"\n{3,}")
 _ARXIV_ID_RE = re.compile(r"arxiv\.org/(?:abs|pdf|html)/([0-9]{4}\.[0-9]{4,5}(?:v\d+)?)", re.IGNORECASE)
+_MAIN_REGION_RES = (re.compile(r"<article\b[^>]*>(.*?)</article>", re.I | re.S), re.compile(r"<main\b[^>]*>(.*?)</main>", re.I | re.S))
+_BODY_RE = re.compile(r"<body\b[^>]*>(.*?)</body>", re.I | re.S)
+_SAMR_KV_RE = re.compile(r"<(?:t[hd]|dt)[^>]*>(.*?)</(?:t[hd]|dt)>\s*<(?:td|dd)[^>]*>(.*?)</(?:td|dd)>", re.I | re.S)
+_ARXIV_FIELD_RES = {
+    "abstract": re.compile(r"""<blockquote\b[^>]*class\s*=\s*["'][^"']*abstract[^"']*["'][^>]*>(.*?)</blockquote>""", re.I | re.S),
+    "authors": re.compile(r"""<div\b[^>]*class\s*=\s*["'][^"']*authors[^"']*["'][^>]*>(.*?)</div>""", re.I | re.S),
+    "subjects": re.compile(r"""<td\b[^>]*class\s*=\s*["'][^"']*tablecell\s+subjects[^"']*["'][^>]*>(.*?)</td>""", re.I | re.S),
+    "comments": re.compile(r"""<td\b[^>]*class\s*=\s*["'][^"']*tablecell\s+comments[^"']*["'][^>]*>(.*?)</td>""", re.I | re.S),
+}
+_SAMR_META_SPEC = (
+    ("标准号", "stdCode", "std_code"), ("计划号", "planCode", "plan_code"), ("中文名称", "cnName", "title"),
+    ("英文名称", "enName", ""), ("当前状态", "stateName", "status"), ("发布日期", "issueDate", "published_at"),
+    ("实施日期", "actDate", ""), ("归口单位", "tcName", "org"), ("主管部门", "chargeDept", ""),
+    ("ICS 分类", "ics", ""), ("CCS 分类", "ccs", ""),
+)
+_FRONTMATTER_SCALARS = (
+    "title", "project_key", "track", "level", "std_code", "plan_code", "status",
+    "org", "source_name", "published_at", "url", "pdf_url", "fetched_via", "archived_at",
+)
 
 
 @dataclass
@@ -70,86 +65,45 @@ class ArchiveResult:
     error: str | None = None
 
 
+def _atomic_write(path: Path, data: str | bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp.{os.getpid()}")
+    tmp.write_bytes(data) if isinstance(data, bytes) else tmp.write_text(data, encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def safe_slug(text: str, max_len: int = 44) -> str:
-    """Create a filesystem-safe, readable slug supporting CJK and ASCII."""
-    cleaned = clean_text(text)
-    slug = _SLUG_BAD_RE.sub("-", cleaned).strip("-_")
-    slug = re.sub(r"-{2,}", "-", slug)
-    if not slug:
-        slug = "item"
-    if len(slug) > max_len:
-        slug = slug[:max_len].rstrip("-_")
-    return slug or "item"
+    slug = _MULTI_DASH_RE.sub("-", _SLUG_BAD_RE.sub("-", clean_text(text)).strip("-_"))
+    return (slug[:max_len].rstrip("-_") if len(slug) > max_len else slug) or "item"
 
 
 def _is_blocked_or_short(text: str | None, min_chars: int = MIN_CONTENT_CHARS) -> bool:
-    if not text:
-        return True
-    stripped = text.strip()
-    if len(stripped) < min_chars:
-        return True
-    head_lower = stripped[:1600].lower()
-    for pat in _BLOCKED_WALL_PATTERNS:
-        if pat in head_lower:
-            return True
-    return False
-
-
-# ---------------------------------------------------------------------------
-# Pure-stdlib HTML -> Clean Markdown converter
-# ---------------------------------------------------------------------------
+    stripped = (text or "").strip()
+    return len(stripped) < min_chars or any(p in stripped[:1600].lower() for p in _BLOCKED_WALL_PATTERNS)
 
 
 class _HtmlToMarkdownParser(HTMLParser):
     SKIP_TAGS = {"script", "style", "noscript", "svg", "iframe", "nav", "footer", "aside", "form", "button"}
-    BLOCK_TAGS = {"p", "div", "section", "article", "main", "header", "hr", "br", "tr"}
+    START_TOKENS = {"p": "\n\n", "br": "\n", "hr": "\n\n---\n\n", "li": "\n- ", "blockquote": "\n\n> "}
 
     def __init__(self, base_url: str = "") -> None:
         super().__init__(convert_charrefs=True)
-        self.base_url = base_url
-        self._skip_depth = 0
-        self._buf: list[str] = []
-        self._in_pre = False
-        self._in_code = False
-        self._in_a = False
-        self._a_href = ""
-        self._a_text: list[str] = []
-        self._in_blockquote = False
-        self._table_row_cells: list[str] = []
-        self._in_cell = False
-        self._cell_buf: list[str] = []
+        self.base_url, self._skip_depth, self._a_href = base_url, 0, ""
+        self._buf, self._a_text, self._row_cells, self._cell_buf = [], [], [], []
+        self._in_pre = self._in_code = self._in_a = self._in_cell = False
 
     def _emit(self, text: str) -> None:
-        if self._in_cell:
-            self._cell_buf.append(text)
-        elif self._in_a:
-            self._a_text.append(text)
-        else:
-            self._buf.append(text)
+        (self._cell_buf if self._in_cell else (self._a_text if self._in_a else self._buf)).append(text)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         t = tag.lower()
-        if t in self.SKIP_TAGS:
-            self._skip_depth += 1
+        if t in self.SKIP_TAGS or self._skip_depth > 0:
+            self._skip_depth += int(t in self.SKIP_TAGS)
             return
-        if self._skip_depth > 0:
-            return
-        attr_map = {k.lower(): (v or "") for k, v in attrs}
-
-        if t in ("h1", "h2", "h3", "h4", "h5", "h6"):
-            level = min(int(t[1]), 4)
-            self._emit(f"\n\n{'#' * level} ")
-        elif t == "p":
-            self._emit("\n\n")
-        elif t == "br":
-            self._emit("\n")
-        elif t == "hr":
-            self._emit("\n\n---\n\n")
-        elif t == "li":
-            self._emit("\n- ")
-        elif t == "blockquote":
-            self._in_blockquote = True
-            self._emit("\n\n> ")
+        if len(t) == 2 and t[0] == "h" and t[1] in "123456":
+            self._emit(f"\n\n{'#' * min(int(t[1]), 4)} ")
+        elif t in self.START_TOKENS:
+            self._emit(self.START_TOKENS[t])
         elif t == "pre":
             self._in_pre = True
             self._emit("\n\n```\n")
@@ -157,41 +111,26 @@ class _HtmlToMarkdownParser(HTMLParser):
             self._in_code = True
             self._emit("`")
         elif t == "a":
-            href = attr_map.get("href", "").strip()
+            href = dict((k.lower(), v or "") for k, v in attrs).get("href", "").strip()
             if href and not href.lower().startswith(("javascript:", "mailto:", "#")):
-                abs_href = safe_url(urllib.parse.urljoin(self.base_url, href)) if self.base_url else safe_url(href)
-                if abs_href:
-                    self._in_a = True
-                    self._a_href = abs_href
-                    self._a_text = []
+                if abs_href := (safe_url(urllib.parse.urljoin(self.base_url, href)) if self.base_url else safe_url(href)):
+                    self._in_a, self._a_href, self._a_text = True, abs_href, []
         elif t == "tr":
-            self._table_row_cells = []
+            self._row_cells = []
         elif t in ("td", "th"):
-            self._in_cell = True
-            self._cell_buf = []
+            self._in_cell, self._cell_buf = True, []
 
     def handle_data(self, data: str) -> None:
-        if self._skip_depth > 0:
-            return
-        if self._in_pre:
-            self._emit(data)
-            return
-        text = re.sub(r"[ \t\r\n]+", " ", data)
-        if text:
+        if self._skip_depth == 0 and (text := (data if self._in_pre else _WS_RE.sub(" ", data))):
             self._emit(text)
 
     def handle_endtag(self, tag: str) -> None:
         t = tag.lower()
         if t in self.SKIP_TAGS:
-            if self._skip_depth > 0:
-                self._skip_depth -= 1
+            self._skip_depth = max(0, self._skip_depth - 1)
+        elif self._skip_depth > 0:
             return
-        if self._skip_depth > 0:
-            return
-        if t in ("h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "section", "article"):
-            self._emit("\n\n")
-        elif t == "blockquote":
-            self._in_blockquote = False
+        elif t in ("h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "section", "article", "blockquote"):
             self._emit("\n\n")
         elif t == "pre":
             self._in_pre = False
@@ -200,622 +139,244 @@ class _HtmlToMarkdownParser(HTMLParser):
             self._in_code = False
             self._emit("`")
         elif t == "a" and self._in_a:
-            label = clean_text("".join(self._a_text))
-            href = self._a_href
-            self._in_a = False
-            self._a_href = ""
-            self._a_text = []
-            if label and href:
-                self._emit(f"[{label}]({href})")
-            elif label:
-                self._emit(label)
+            label, href = clean_text("".join(self._a_text)), self._a_href
+            self._in_a, self._a_href, self._a_text = False, "", []
+            if label:
+                self._emit(f"[{label}]({href})" if href else label)
         elif t in ("td", "th") and self._in_cell:
-            cell_txt = clean_text("".join(self._cell_buf))
-            self._table_row_cells.append(cell_txt)
-            self._in_cell = False
-            self._cell_buf = []
-        elif t == "tr" and self._table_row_cells:
-            non_empty = [c for c in self._table_row_cells if c]
-            if non_empty:
-                self._buf.append("\n| " + " | ".join(self._table_row_cells) + " |")
-            self._table_row_cells = []
+            self._row_cells.append(clean_text("".join(self._cell_buf)))
+            self._in_cell, self._cell_buf = False, []
+        elif t == "tr" and self._row_cells:
+            if any(self._row_cells):
+                self._buf.append("\n| " + " | ".join(self._row_cells) + " |")
+            self._row_cells = []
 
     def get_markdown(self) -> str:
-        raw = "".join(self._buf)
-        lines = [line.rstrip() for line in raw.splitlines()]
-        cleaned = "\n".join(lines)
-        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
-        return cleaned
-
-
-def _extract_main_html_region(html_text: str) -> str:
-    """Prefer <article> or <main> HTML slice when substantial to reduce boilerplate."""
-    for tag in ("article", "main"):
-        m = re.search(rf"<{tag}\b[^>]*>(.*?)</{tag}>", html_text, re.IGNORECASE | re.DOTALL)
-        if m:
-            candidate = m.group(1)
-            if len(strip_html(candidate)) >= 240:
-                return candidate
-    body_m = re.search(r"<body\b[^>]*>(.*?)</body>", html_text, re.IGNORECASE | re.DOTALL)
-    return body_m.group(1) if body_m else html_text
+        return _MULTI_NL_RE.sub("\n\n", "\n".join(ln.rstrip() for ln in "".join(self._buf).splitlines())).strip()
 
 
 def html_to_markdown(html_text: str, base_url: str = "") -> str:
-    """Convert raw HTML to clean Markdown using Python 3 stdlib only."""
     if not html_text:
         return ""
-    region = _extract_main_html_region(html_text)
-    parser = _HtmlToMarkdownParser(base_url=base_url)
-    parser.feed(region)
-    md = parser.get_markdown()
-    if len(md) < MIN_CONTENT_CHARS and region is not html_text:
-        # Retry full HTML if <article>/<main> was unexpectedly thin
-        parser_full = _HtmlToMarkdownParser(base_url=base_url)
-        parser_full.feed(html_text)
-        full_md = parser_full.get_markdown()
-        if len(full_md) > len(md):
-            md = full_md
+    region = next((m.group(1) for rx in _MAIN_REGION_RES if (m := rx.search(html_text)) and len(strip_html(m.group(1))) >= 240), None)
+    if region is None:
+        region = bm.group(1) if (bm := _BODY_RE.search(html_text)) else html_text
+
+    def _run(chunk: str) -> str:
+        p = _HtmlToMarkdownParser(base_url=base_url)
+        p.feed(chunk)
+        return p.get_markdown()
+
+    md = _run(region)
+    if len(md) < MIN_CONTENT_CHARS and region is not html_text and len(full_md := _run(html_text)) > len(md):
+        md = full_md
     return md[:MAX_BODY_CHARS]
 
 
-# ---------------------------------------------------------------------------
-# Special handlers: std.samr.gov.cn & arxiv.org
-# ---------------------------------------------------------------------------
-
-
 def _format_samr_markdown(item: dict[str, Any], detail_html: str, detail_url: str) -> tuple[str, dict[str, Any]]:
-    """Build rich Markdown from std.samr.gov.cn detail page (_initDetailedData + tables)."""
     parsed = parse_samr_detail_html(detail_html, detail_url)
     sd = parsed.get("script_data") or {}
-
-    # Also extract HTML key-value table rows or definition pairs
-    kv_pairs: list[tuple[str, str]] = []
-    for m in re.finditer(
-        r"<t[hd][^>]*>(.*?)</t[hd]>\s*<td[^>]*>(.*?)</td>",
-        detail_html,
-        re.IGNORECASE | re.DOTALL,
-    ):
-        k = clean_text(m.group(1)).rstrip("：:")
-        v = clean_text(m.group(2))
-        if k and v and len(k) <= 24 and len(v) <= 800:
-            kv_pairs.append((k, v))
-
-    # Extract <dt>/<dd> metadata used by gbDetailed pages
-    for m in re.finditer(
-        r"<dt[^>]*>(.*?)</dt>\s*<dd[^>]*>(.*?)</dd>",
-        detail_html,
-        re.IGNORECASE | re.DOTALL,
-    ):
-        k = clean_text(m.group(1)).rstrip("：:")
-        v = clean_text(m.group(2))
-        if k and v and len(k) <= 24 and len(v) <= 800:
-            kv_pairs.append((k, v))
-
-    lines: list[str] = [f"# {clean_text(item.get('title'))}", ""]
-    lines.append("## 标准官方元数据（std.samr.gov.cn）")
-    lines.append("")
-    meta_rows = [
-        ("标准号", clean_text(sd.get("stdCode") or item.get("std_code"))),
-        ("计划号", clean_text(sd.get("planCode") or item.get("plan_code"))),
-        ("中文名称", clean_text(sd.get("cnName") or item.get("title"))),
-        ("英文名称", clean_text(sd.get("enName") or "")),
-        ("当前状态", clean_text(sd.get("stateName") or item.get("status"))),
-        ("发布日期", clean_text(sd.get("issueDate") or item.get("published_at"))),
-        ("实施日期", clean_text(sd.get("actDate") or "")),
-        ("归口单位", clean_text(sd.get("tcName") or item.get("org"))),
-        ("主管部门", clean_text(sd.get("chargeDept") or "")),
-        ("ICS 分类", clean_text(sd.get("ics") or "")),
-        ("CCS 分类", clean_text(sd.get("ccs") or "")),
-    ]
-    lines.append("| 字段 | 内容 |")
-    lines.append("| :--- | :--- |")
-    seen_labels: set[str] = set()
-    for label, val in meta_rows:
-        if val:
-            seen_labels.add(label)
-            lines.append(f"| {label} | {val} |")
-    for label, val in kv_pairs:
-        if label not in seen_labels and val not in ("-", "无", "N/A"):
-            seen_labels.add(label)
-            lines.append(f"| {label} | {val} |")
-
-    drafting = dedupe_str_list(list(item.get("drafting_orgs") or []) + list(parsed.get("drafting_orgs") or []))
-    if drafting:
-        lines.extend(["", "## 主要起草单位", ""])
-        for org in drafting:
-            lines.append(f"- {org}")
-
-    drafters = clean_text(parsed.get("main_drafters"))
-    if drafters:
-        lines.extend(["", "## 主要起草人", "", drafters])
-
-    scope = clean_text(sd.get("scope") or sd.get("stdScope") or "")
-    if scope:
-        lines.extend(["", "## 标准范围 / 简介", "", scope])
-
-    if item.get("summary"):
-        lines.extend(["", "## 雷达摘要", "", clean_text(item["summary"])])
-
-    body_md = html_to_markdown(detail_html, base_url=detail_url)
-    if body_md and len(body_md) >= 120:
+    rows = [(lbl, clean_text(sd.get(sk) or (item.get(ik) if ik else ""))) for lbl, sk, ik in _SAMR_META_SPEC]
+    for m in _SAMR_KV_RE.finditer(detail_html):
+        k, v = clean_text(m.group(1)).rstrip("：:"), clean_text(m.group(2))
+        if k and v and len(k) <= 24 and len(v) <= 800 and v not in ("-", "无", "N/A"):
+            rows.append((k, v))
+    lines = [f"# {clean_text(item.get('title'))}", "", "## 标准官方元数据（std.samr.gov.cn）", "", "| 字段 | 内容 |", "| :--- | :--- |"]
+    seen: set[str] = set()
+    for lbl, val in rows:
+        if val and lbl not in seen:
+            seen.add(lbl)
+            lines.append(f"| {lbl} | {val} |")
+    if drafting := dedupe_str_list(list(item.get("drafting_orgs") or []) + list(parsed.get("drafting_orgs") or [])):
+        lines.extend(["", "## 主要起草单位", "", *(f"- {o}" for o in drafting)])
+    for h, val in (("主要起草人", parsed.get("main_drafters")), ("标准范围 / 简介", sd.get("scope") or sd.get("stdScope")), ("雷达摘要", item.get("summary"))):
+        if txt := clean_text(val or ""):
+            lines.extend(["", f"## {h}", "", txt])
+    if len(body_md := html_to_markdown(detail_html, base_url=detail_url)) >= 120:
         lines.extend(["", "## 详情页提取正文", "", body_md[:12000]])
-
     return "\n".join(lines).strip(), parsed
 
 
-def _download_samr_pdfs(
-    attachments: list[dict[str, str]],
-    sources_dir: Path,
-    file_prefix: str,
-    fetcher: Fetcher,
-    timeout: int = 25,
-) -> list[str]:
-    """Download valid PDF attachments into sources_dir; return relative filenames."""
-    downloaded: list[str] = []
-    seen_urls: set[str] = set()
-    idx = 0
+def _download_samr_pdfs(attachments: list[dict[str, str]], sources_dir: Path, file_prefix: str, fetcher: Fetcher, timeout: int = 25) -> list[str]:
+    downloaded, seen_urls, idx = [], set(), 0
     for att in dedupe_attachments(attachments):
         att_url = att.get("url") or ""
         if not att_url or att_url in seen_urls:
             continue
         seen_urls.add(att_url)
-        label = clean_text(att.get("label") or "attachment")
-        # Identify suffix (draft / explanation / pdf)
-        if "征求意见" in label or "draft" in att_url.lower() or "rfc" in att_url.lower():
+        label, low_url = clean_text(att.get("label") or "attachment"), att_url.lower()
+        if "征求意见" in label or "draft" in low_url or "rfc" in low_url:
             suffix = "draft"
-        elif "编制说明" in label or "explanation" in att_url.lower() or "coi" in att_url.lower():
+        elif "编制说明" in label or "explanation" in low_url or "coi" in low_url:
             suffix = "explanation"
         else:
             idx += 1
             suffix = f"att{idx}"
-
-        filename = f"{file_prefix}_{suffix}.pdf"
-        out_path = sources_dir / filename
+        filename, out_path = f"{file_prefix}_{suffix}.pdf", sources_dir / f"{file_prefix}_{suffix}.pdf"
         if out_path.is_file() and out_path.stat().st_size > 500:
             downloaded.append(filename)
             continue
-
         try:
-            resp = fetcher(
-                att_url,
-                method="GET",
-                headers={
-                    "Referer": "https://std.samr.gov.cn/",
-                    "Accept": "application/pdf,application/octet-stream,*/*;q=0.8",
-                },
-                timeout=timeout,
-                retries=1,
-            )
+            resp = fetcher(att_url, method="GET", timeout=timeout, retries=1, headers={"Referer": "https://std.samr.gov.cn/", "Accept": "application/pdf,application/octet-stream,*/*;q=0.8"})
         except HttpFetchError:
             continue
-
-        raw = resp.raw_bytes
-        ctype = (resp.headers.get("content-type") or "").lower()
-        is_pdf = raw.startswith(b"%PDF") or ("application/pdf" in ctype and len(raw) > 500)
-        if not is_pdf or len(raw) > MAX_PDF_BYTES:
-            continue
-
-        sources_dir.mkdir(parents=True, exist_ok=True)
-        tmp_path = out_path.with_name(f".{out_path.name}.tmp.{os.getpid()}")
-        tmp_path.write_bytes(raw)
-        os.replace(tmp_path, out_path)
-        downloaded.append(filename)
-
+        raw, ctype = resp.raw_bytes, (resp.headers.get("content-type") or "").lower()
+        if (raw.startswith(b"%PDF") or ("application/pdf" in ctype and len(raw) > 500)) and len(raw) <= MAX_PDF_BYTES:
+            _atomic_write(out_path, raw)
+            downloaded.append(filename)
     return downloaded
 
 
 def _extract_arxiv_markdown(html_text: str, url: str, pdf_url: str, item: dict[str, Any]) -> str:
-    """Cleanly parse an arXiv /abs/ HTML page into structured Markdown."""
-    abs_m = re.search(
-        r"""<blockquote\b[^>]*class\s*=\s*["'][^"']*abstract[^"']*["'][^>]*>(.*?)</blockquote>""",
-        html_text,
-        re.IGNORECASE | re.DOTALL,
-    )
-    abstract = clean_text(abs_m.group(1)) if abs_m else ""
-    abstract = re.sub(r"^Abstract:\s*", "", abstract, flags=re.IGNORECASE)
-
-    auth_m = re.search(
-        r"""<div\b[^>]*class\s*=\s*["'][^"']*authors[^"']*["'][^>]*>(.*?)</div>""",
-        html_text,
-        re.IGNORECASE | re.DOTALL,
-    )
-    authors = clean_text(auth_m.group(1)) if auth_m else clean_text(item.get("org"))
-    authors = re.sub(r"^Authors:\s*", "", authors, flags=re.IGNORECASE)
-
-    subj_m = re.search(
-        r"""<td\b[^>]*class\s*=\s*["'][^"']*tablecell\s+subjects[^"']*["'][^>]*>(.*?)</td>""",
-        html_text,
-        re.IGNORECASE | re.DOTALL,
-    )
-    subjects = clean_text(subj_m.group(1)) if subj_m else ""
-
-    comm_m = re.search(
-        r"""<td\b[^>]*class\s*=\s*["'][^"']*tablecell\s+comments[^"']*["'][^>]*>(.*?)</td>""",
-        html_text,
-        re.IGNORECASE | re.DOTALL,
-    )
-    comments = clean_text(comm_m.group(1)) if comm_m else ""
-
-    lines = [
-        f"# {clean_text(item.get('title'))}",
-        "",
-        f"- **arXiv 页面**：{url}",
-        f"- **PDF 链接**：{pdf_url}",
-    ]
-    if authors:
-        lines.append(f"- **作者**：{authors}")
-    if subjects:
-        lines.append(f"- **学科分类**：{subjects}")
-    if comments:
-        lines.append(f"- **备注**：{comments}")
-    lines.append("")
-    lines.append("## Abstract")
-    lines.append("")
-    lines.append(abstract or clean_text(item.get("summary")) or "(摘要提取为空)")
+    grab = lambda k: clean_text(m.group(1)) if (m := _ARXIV_FIELD_RES[k].search(html_text)) else ""
+    abstract = re.sub(r"^Abstract:\s*", "", grab("abstract"), flags=re.I)
+    authors = re.sub(r"^Authors:\s*", "", grab("authors") or clean_text(item.get("org")), flags=re.I)
+    lines = [f"# {clean_text(item.get('title'))}", "", f"- **arXiv 页面**：{url}", f"- **PDF 链接**：{pdf_url}"]
+    lines.extend(f"- **{lbl}**：{v}" for lbl, v in (("作者", authors), ("学科分类", grab("subjects")), ("备注", grab("comments"))) if v)
+    lines.extend(["", "## Abstract", "", abstract or clean_text(item.get("summary")) or "(摘要提取为空)"])
     return "\n".join(lines).strip()
 
 
-# ---------------------------------------------------------------------------
-# YAML frontmatter builder & parser (zero external YAML deps)
-# ---------------------------------------------------------------------------
-
-
-def _yaml_scalar(value: Any) -> str:
-    if value is None:
-        return '""'
-    return json.dumps(str(value), ensure_ascii=False)
-
-
 def _render_frontmatter(meta: dict[str, Any]) -> str:
-    lines = ["---"]
-    scalar_keys = (
-        "title",
-        "project_key",
-        "track",
-        "level",
-        "std_code",
-        "plan_code",
-        "status",
-        "org",
-        "source_name",
-        "published_at",
-        "url",
-        "pdf_url",
-        "fetched_via",
-        "archived_at",
-    )
-    for k in scalar_keys:
-        val = meta.get(k)
-        if k == "pdf_url" and not val:
-            continue
-        lines.append(f"{k}: {_yaml_scalar(val or '')}")
-
-    for list_key in ("tags", "local_attachments"):
-        vals = meta.get(list_key) or []
-        if not vals:
-            lines.append(f"{list_key}: []")
-        else:
-            lines.append(f"{list_key}:")
-            for v in vals:
-                lines.append(f"  - {_yaml_scalar(v)}")
-    lines.append("---")
-    return "\n".join(lines)
+    q = lambda v: json.dumps(str("" if v is None else v), ensure_ascii=False)
+    lines = ["---", *(f"{k}: {q(meta.get(k) or '')}" for k in _FRONTMATTER_SCALARS if not (k == "pdf_url" and not meta.get(k)))]
+    for lk in ("tags", "local_attachments"):
+        vals = meta.get(lk) or []
+        lines.extend([f"{lk}: []"] if not vals else [f"{lk}:", *(f"  - {q(v)}" for v in vals)])
+    return "\n".join([*lines, "---"])
 
 
 def parse_frontmatter_quick(md_text: str) -> dict[str, Any]:
-    """Quickly parse our own generated YAML frontmatter for idempotent skips."""
     result: dict[str, Any] = {"fetched_via": "", "local_attachments": [], "pdf_url": ""}
-    if not md_text.startswith("---\n"):
+    if not md_text.startswith("---\n") or (end := md_text.find("\n---\n", 4)) == -1:
         return result
-    end = md_text.find("\n---\n", 4)
-    if end == -1:
-        return result
-    block = md_text[4:end]
-    current_list_key: str | None = None
-    for line in block.splitlines():
-        if line.startswith("  - ") and current_list_key:
-            raw_v = line[4:].strip()
-            try:
-                val = json.loads(raw_v)
-            except json.JSONDecodeError:
-                val = raw_v.strip("\"'")
-            result.setdefault(current_list_key, []).append(str(val))
-            continue
-        current_list_key = None
-        if ":" not in line:
-            continue
-        k, raw_v = line.split(":", 1)
-        k = k.strip()
-        raw_v = raw_v.strip()
-        if raw_v == "":
-            current_list_key = k
-            result.setdefault(k, [])
-        elif raw_v == "[]":
-            result[k] = []
-        else:
-            try:
-                result[k] = json.loads(raw_v)
-            except json.JSONDecodeError:
-                result[k] = raw_v.strip("\"'")
+    def _val(s: str) -> str:
+        try:
+            return str(json.loads(s))
+        except json.JSONDecodeError:
+            return s.strip("\"'")
+
+    cur_list: str | None = None
+    for line in md_text[4:end].splitlines():
+        if line.startswith("  - ") and cur_list:
+            result.setdefault(cur_list, []).append(_val(line[4:].strip()))
+        elif ":" in line:
+            cur_list = None
+            k, raw_v = (p.strip() for p in line.split(":", 1))
+            if raw_v == "":
+                cur_list = k
+                result.setdefault(k, [])
+            else:
+                result[k] = [] if raw_v == "[]" else _val(raw_v)
     return result
 
 
-# ---------------------------------------------------------------------------
-# Core archiving API
-# ---------------------------------------------------------------------------
-
-
-def _fetch_via_jina(url: str, fetcher: Fetcher, timeout: int = 25) -> str | None:
-    jina_url = f"https://r.jina.ai/{url}"
-    headers = {
-        "User-Agent": DEFAULT_USER_AGENT,
-        "Accept": "text/markdown, text/plain;q=0.9, */*;q=0.8",
-    }
-    api_key = os.environ.get("JINA_API_KEY", "").strip()
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
+def _fetch_proxy_md(prefix: str, url: str, fetcher: Fetcher, timeout: int, retries: int, token: str = "") -> str | None:
+    headers = {"User-Agent": DEFAULT_USER_AGENT, "Accept": "text/markdown, text/plain;q=0.9, */*;q=0.8"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     try:
-        resp = fetcher(jina_url, method="GET", headers=headers, timeout=timeout, retries=1)
+        resp = fetcher(f"{prefix}{url}", method="GET", headers=headers, timeout=timeout, retries=retries)
     except HttpFetchError:
         return None
-    if resp.status_code != 200 or _is_blocked_or_short(resp.text):
-        return None
-    return resp.text.strip()[:MAX_BODY_CHARS]
-
-
-def _fetch_via_defuddle(url: str, fetcher: Fetcher, timeout: int = 10) -> str | None:
-    defuddle_url = f"https://defuddle.md/{url}"
-    headers = {
-        "User-Agent": DEFAULT_USER_AGENT,
-        "Accept": "text/markdown, text/plain;q=0.9, */*;q=0.8",
-    }
-    try:
-        resp = fetcher(defuddle_url, method="GET", headers=headers, timeout=timeout, retries=0)
-    except HttpFetchError:
-        return None
-    if resp.status_code != 200 or _is_blocked_or_short(resp.text):
-        return None
-    return resp.text.strip()[:MAX_BODY_CHARS]
-
-
-def _fetch_via_direct(url: str, fetcher: Fetcher, timeout: int = 20) -> tuple[str | None, str]:
-    try:
-        resp = fetcher(url, method="GET", timeout=timeout, retries=1)
-    except HttpFetchError:
-        return None, ""
-    if resp.status_code != 200 or not resp.text:
-        return None, ""
-    md = html_to_markdown(resp.text, base_url=resp.url or url)
-    if _is_blocked_or_short(md, min_chars=140):
-        return None, resp.text
-    return md, resp.text
+    return None if (resp.status_code != 200 or _is_blocked_or_short(resp.text)) else resp.text.strip()[:MAX_BODY_CHARS]
 
 
 def _build_metadata_fallback_body(item: dict[str, Any], pdf_url: str = "") -> str:
-    lines = [
-        f"# {clean_text(item.get('title'))}",
-        "",
-        "> 原文抓取受限或页面内容较短，以下保留权威元数据与雷达摘要。",
-        "",
-        f"- **来源**：{clean_text(item.get('source_name'))}",
-        f"- **赛道**：{clean_text(item.get('track'))}",
-        f"- **发布日期**：{clean_text(item.get('published_at') or str(item.get('first_seen') or '')[:10])}",
-        f"- **状态**：{clean_text(item.get('status'))}",
-        f"- **归口/机构**：{clean_text(item.get('org'))}",
-        f"- **原始链接**：{clean_text(item.get('url'))}",
+    pairs = [
+        ("来源", clean_text(item.get("source_name"))), ("赛道", clean_text(item.get("track"))),
+        ("发布日期", clean_text(item.get("published_at") or str(item.get("first_seen") or "")[:10])),
+        ("状态", clean_text(item.get("status"))), ("归口/机构", clean_text(item.get("org"))), ("原始链接", clean_text(item.get("url"))),
     ]
-    if item.get("std_code"):
-        lines.append(f"- **标准号**：{clean_text(item['std_code'])}")
-    if item.get("plan_code"):
-        lines.append(f"- **计划号**：{clean_text(item['plan_code'])}")
-    if pdf_url:
-        lines.append(f"- **PDF 链接**：{pdf_url}")
+    for lbl, val in (("标准号", item.get("std_code")), ("计划号", item.get("plan_code")), ("PDF 链接", pdf_url)):
+        if val:
+            pairs.append((lbl, clean_text(val) if lbl != "PDF 链接" else val))
     if item.get("drafting_orgs"):
-        lines.append(f"- **起草单位**：{'、'.join(str(x) for x in item['drafting_orgs'])}")
+        pairs.append(("起草单位", "、".join(str(x) for x in item["drafting_orgs"])))
+    lines = [f"# {clean_text(item.get('title'))}", "", "> 原文抓取受限或页面内容较短，以下保留权威元数据与雷达摘要。", "", *(f"- **{k}**：{v}" for k, v in pairs)]
     if item.get("summary"):
         lines.extend(["", "## 摘要", "", clean_text(item["summary"])])
     return "\n".join(lines).strip()
 
 
 def archive_item(
-    item: dict[str, Any],
-    sources_dir: str | Path,
-    *,
-    rank: int = 1,
-    fetcher: Fetcher = http_fetch,
-    force: bool = False,
-    jina_delay: float = 1.0,
-    timeout: int = 25,
-    _last_jina_ts: list[float] | None = None,
+    item: dict[str, Any], sources_dir: str | Path, *, rank: int = 1, fetcher: Fetcher = http_fetch,
+    force: bool = False, jina_delay: float = 1.0, timeout: int = 25, _last_jina_ts: list[float] | None = None,
 ) -> ArchiveResult:
-    """Archive a single radar item to `<sources_dir>/<rank:02d>_<safe_slug>.md` (+ PDFs)."""
     sdir = Path(sources_dir)
     sdir.mkdir(parents=True, exist_ok=True)
-
     project_key = str(item.get("project_key") or item.get("id") or f"item-{rank}")
-    title = clean_text(item.get("title") or project_key)
-    url = safe_url(item.get("url"))
-    slug = safe_slug(title)
-    file_prefix = f"{rank:02d}_{slug}"
-    filename = f"{file_prefix}.md"
-    out_path = sdir / filename
-    rel_path = f"sources/{filename}"
+    title, url = clean_text(item.get("title") or project_key), safe_url(item.get("url"))
+    file_prefix = f"{rank:02d}_{safe_slug(title)}"
+    out_path, rel_path = sdir / f"{file_prefix}.md", f"sources/{file_prefix}.md"
 
-    # Detect arXiv PDF URL upfront
-    pdf_url = ""
-    arxiv_m = _ARXIV_ID_RE.search(url)
+    pdf_url, arxiv_m = "", _ARXIV_ID_RE.search(url)
     if arxiv_m:
-        arxiv_id = arxiv_m.group(1)
-        pdf_url = f"https://arxiv.org/pdf/{arxiv_id}"
-        url = f"https://arxiv.org/abs/{arxiv_id}"
+        pdf_url, url = f"https://arxiv.org/pdf/{arxiv_m.group(1)}", f"https://arxiv.org/abs/{arxiv_m.group(1)}"
     else:
-        for att in item.get("attachments") or []:
-            if isinstance(att, dict) and str(att.get("url") or "").lower().endswith(".pdf"):
-                pdf_url = safe_url(att.get("url"))
-                break
+        pdf_url = next((safe_url(a.get("url")) for a in (item.get("attachments") or []) if isinstance(a, dict) and str(a.get("url") or "").lower().endswith(".pdf")), "")
 
-    # Idempotent skip if non-empty archive already exists
     if not force and out_path.is_file() and out_path.stat().st_size > 150:
-        existing_meta = parse_frontmatter_quick(out_path.read_text(encoding="utf-8", errors="replace"))
-        return ArchiveResult(
-            project_key=project_key,
-            title=title,
-            url=url,
-            archive_path=out_path,
-            relative_path=rel_path,
-            fetched_via=str(existing_meta.get("fetched_via") or "cached"),
-            local_attachments=list(existing_meta.get("local_attachments") or []),
-            pdf_url=str(existing_meta.get("pdf_url") or pdf_url),
-            skipped_existing=True,
-        )
+        meta = parse_frontmatter_quick(out_path.read_text(encoding="utf-8", errors="replace"))
+        return ArchiveResult(project_key, title, url, out_path, rel_path, str(meta.get("fetched_via") or "cached"), list(meta.get("local_attachments") or []), str(meta.get("pdf_url") or pdf_url), True)
 
-    body_md = ""
-    fetched_via = "metadata_fallback"
-    local_attachments: list[str] = []
-    err_msg: str | None = None
-
-    host = (urllib.parse.urlsplit(url).hostname or "").lower()
-
-    # Special Case 1: std.samr.gov.cn (official detail metadata + PDF downloads)
-    if "std.samr.gov.cn" in host:
-        all_attachments = list(item.get("attachments") or [])
-        samr_md = ""
+    body_md, fetched_via, local_attachments, err_msg = "", "metadata_fallback", [], None
+    if "std.samr.gov.cn" in (urllib.parse.urlsplit(url).hostname or "").lower():
+        all_atts = list(item.get("attachments") or [])
         try:
-            d_resp = fetcher(
-                url,
-                method="GET",
-                headers={"Referer": "https://std.samr.gov.cn/"},
-                timeout=timeout,
-                retries=1,
-            )
+            d_resp = fetcher(url, method="GET", headers={"Referer": "https://std.samr.gov.cn/"}, timeout=timeout, retries=1)
             if d_resp.status_code == 200 and d_resp.text:
-                samr_md, parsed_detail = _format_samr_markdown(item, d_resp.text, url)
-                all_attachments = dedupe_attachments(all_attachments + list(parsed_detail.get("attachments") or []))
-                if parsed_detail.get("drafting_orgs"):
-                    item = dict(item)
-                    item["drafting_orgs"] = dedupe_str_list(
-                        list(item.get("drafting_orgs") or []) + list(parsed_detail["drafting_orgs"])
-                    )
+                samr_md, parsed = _format_samr_markdown(item, d_resp.text, url)
+                all_atts = dedupe_attachments(all_atts + list(parsed.get("attachments") or []))
+                if parsed.get("drafting_orgs"):
+                    item = {**item, "drafting_orgs": dedupe_str_list(list(item.get("drafting_orgs") or []) + list(parsed["drafting_orgs"]))}
+                if len(samr_md) >= 120:
+                    body_md, fetched_via = samr_md, "samr_detail"
         except HttpFetchError as exc:
             err_msg = str(exc)
+        if all_atts:
+            local_attachments = _download_samr_pdfs(all_atts, sdir, file_prefix, fetcher=fetcher, timeout=timeout)
 
-        if all_attachments:
-            local_attachments = _download_samr_pdfs(
-                all_attachments, sdir, file_prefix, fetcher=fetcher, timeout=timeout
-            )
-
-        if samr_md and len(samr_md) >= 120:
-            body_md = samr_md
-            fetched_via = "samr_detail"
-        else:
-            # Try Jina as secondary for SAMR if direct detail fetch failed
-            if _last_jina_ts is not None and jina_delay > 0:
-                elapsed = time.monotonic() - _last_jina_ts[0]
-                if elapsed < jina_delay:
-                    time.sleep(jina_delay - elapsed)
-            if _last_jina_ts is not None:
-                _last_jina_ts[0] = time.monotonic()
-            jina_md = _fetch_via_jina(url, fetcher, timeout=timeout)
-            if jina_md:
-                body_md = jina_md
-                fetched_via = "jina"
-
-    # Special Case 2 & General Cascade: Jina -> defuddle -> direct HTML (+ arXiv structured parser)
     if not body_md and url:
-        if _last_jina_ts is not None and jina_delay > 0 and _last_jina_ts[0] > 0:
-            elapsed = time.monotonic() - _last_jina_ts[0]
-            if elapsed < jina_delay:
-                time.sleep(jina_delay - elapsed)
         if _last_jina_ts is not None:
+            if jina_delay > 0 and _last_jina_ts[0] > 0 and (elapsed := time.monotonic() - _last_jina_ts[0]) < jina_delay:
+                time.sleep(jina_delay - elapsed)
             _last_jina_ts[0] = time.monotonic()
-
-        jina_md = _fetch_via_jina(url, fetcher, timeout=timeout)
-        if jina_md:
-            body_md = jina_md
-            fetched_via = "jina"
+        if jina_md := _fetch_proxy_md("https://r.jina.ai/", url, fetcher, timeout, 1, os.environ.get("JINA_API_KEY", "").strip()):
+            body_md, fetched_via = jina_md, "jina"
+        elif defuddle_md := _fetch_proxy_md("https://defuddle.md/", url, fetcher, min(timeout, 10), 0):
+            body_md, fetched_via = defuddle_md, "defuddle"
         else:
-            defuddle_md = _fetch_via_defuddle(url, fetcher, timeout=min(timeout, 10))
-            if defuddle_md:
-                body_md = defuddle_md
-                fetched_via = "defuddle"
-            else:
-                direct_md, raw_html = _fetch_via_direct(url, fetcher, timeout=min(timeout, 20))
-                if arxiv_m and raw_html:
-                    body_md = _extract_arxiv_markdown(raw_html, url, pdf_url, item)
-                    fetched_via = "direct_html"
-                elif direct_md:
-                    body_md = direct_md
-                    fetched_via = "direct_html"
+            try:
+                resp = fetcher(url, method="GET", timeout=min(timeout, 20), retries=1)
+                raw_html = resp.text if resp.status_code == 200 else ""
+            except HttpFetchError:
+                raw_html = ""
+            if arxiv_m and raw_html:
+                body_md, fetched_via = _extract_arxiv_markdown(raw_html, url, pdf_url, item), "direct_html"
+            elif raw_html and not _is_blocked_or_short(direct_md := html_to_markdown(raw_html, base_url=resp.url or url), min_chars=140):
+                body_md, fetched_via = direct_md, "direct_html"
 
     if not body_md:
-        body_md = _build_metadata_fallback_body(item, pdf_url=pdf_url)
-        fetched_via = "metadata_fallback"
+        body_md, fetched_via = _build_metadata_fallback_body(item, pdf_url=pdf_url), "metadata_fallback"
     elif arxiv_m and pdf_url and pdf_url not in body_md:
         body_md = f"> arXiv PDF: {pdf_url}\n\n{body_md}"
 
-    frontmatter = _render_frontmatter(
-        {
-            "title": title,
-            "project_key": project_key,
-            "track": item.get("track") or "",
-            "level": item.get("level") or "",
-            "std_code": item.get("std_code") or "",
-            "plan_code": item.get("plan_code") or "",
-            "status": item.get("status") or "",
-            "org": item.get("org") or "",
-            "source_name": item.get("source_name") or "",
-            "published_at": item.get("published_at") or "",
-            "url": url,
-            "pdf_url": pdf_url,
-            "fetched_via": fetched_via,
-            "archived_at": now_iso(),
-            "tags": list(item.get("tags") or []),
-            "local_attachments": local_attachments,
-        }
-    )
-
-    full_doc = f"{frontmatter}\n\n{body_md.strip()}\n"
-    tmp_path = out_path.with_name(f".{out_path.name}.tmp.{os.getpid()}")
-    tmp_path.write_text(full_doc, encoding="utf-8")
-    os.replace(tmp_path, out_path)
-
-    return ArchiveResult(
-        project_key=project_key,
-        title=title,
-        url=url,
-        archive_path=out_path,
-        relative_path=rel_path,
-        fetched_via=fetched_via,
-        local_attachments=local_attachments,
-        pdf_url=pdf_url,
-        skipped_existing=False,
-        error=err_msg,
-    )
+    fm = _render_frontmatter({
+        **{k: item.get(k) or "" for k in ("track", "level", "std_code", "plan_code", "status", "org", "source_name", "published_at")},
+        "title": title, "project_key": project_key, "url": url, "pdf_url": pdf_url, "fetched_via": fetched_via,
+        "archived_at": now_iso(), "tags": list(item.get("tags") or []), "local_attachments": local_attachments,
+    })
+    _atomic_write(out_path, f"{fm}\n\n{body_md.strip()}\n")
+    return ArchiveResult(project_key, title, url, out_path, rel_path, fetched_via, local_attachments, pdf_url, False, err_msg)
 
 
 def archive_items(
-    items: list[dict[str, Any]],
-    sources_dir: str | Path,
-    *,
-    fetcher: Fetcher = http_fetch,
-    force: bool = False,
-    jina_delay: float = 1.0,
-    timeout: int = 25,
+    items: list[dict[str, Any]], sources_dir: str | Path, *, fetcher: Fetcher = http_fetch,
+    force: bool = False, jina_delay: float = 1.0, timeout: int = 25,
 ) -> list[ArchiveResult]:
-    """Archive a ranked list of items sequentially with gentle Jina pacing."""
     last_jina_ts = [0.0]
-    results: list[ArchiveResult] = []
-    for idx, item in enumerate(items, start=1):
-        rank = int(item.get("rank") or idx)
-        res = archive_item(
-            item,
-            sources_dir,
-            rank=rank,
-            fetcher=fetcher,
-            force=force,
-            jina_delay=jina_delay,
-            timeout=timeout,
-            _last_jina_ts=last_jina_ts,
-        )
-        results.append(res)
-    return results
+    return [
+        archive_item(it, sources_dir, rank=int(it.get("rank") or idx), fetcher=fetcher, force=force, jina_delay=jina_delay, timeout=timeout, _last_jina_ts=last_jina_ts)
+        for idx, it in enumerate(items, start=1)
+    ]

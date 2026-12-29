@@ -99,7 +99,7 @@
                 "standard_policy"
               ]
             },
-            "description": "按四个分析维度筛选（agi / tech_industry / market / standard_policy）"
+            "description": "按四个分析维度筛选"
           },
           {
             "name": "category",
@@ -108,7 +108,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "按类别筛选（如 模型路线、世界模型、硬件形态、端侧算力）"
+            "description": "按类别筛选"
           },
           {
             "name": "q",
@@ -152,7 +152,7 @@
                 "hype_risk"
               ]
             },
-            "description": "按状态筛选（inflection / engineering_gap / stack_shift / hype_risk 或 开始落地 / 卡在工程关 / 路线在变 / 宣传过热）"
+            "description": "按状态筛选"
           },
           {
             "name": "chain",
@@ -167,7 +167,7 @@
                 "standard_to_policy"
               ]
             },
-            "description": "按分析维度筛选（agi_to_ceiling / tech_to_industry / market_to_reality / standard_to_policy）"
+            "description": "按分析维度筛选"
           },
           {
             "name": "q",
@@ -250,7 +250,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "按生命周期阶段筛选（如 拟立项 / 正在审批 / 现行）"
+            "description": "按生命周期阶段筛选"
           },
           {
             "name": "org",

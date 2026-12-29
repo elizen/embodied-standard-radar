@@ -1,22 +1,22 @@
 {
   "version": 1,
-  "generated_at": "2026-12-29T17:42:21+08:00",
+  "generated_at": "2026-12-29T22:02:39+08:00",
   "guideline_ref": "工信部联科〔2026〕285号《国家人形机器人产业标准体系建设指南（2026版）》",
   "summary": {
     "total_pillars": 6,
     "total_subcategories": 50,
     "covered_subcategories": 46,
     "whitespace_subcategories": 4,
-    "mapped_standards_count": 330,
-    "mandatory_count": 6,
-    "open_deadlines_count": 22
+    "mapped_standards_count": 386,
+    "mandatory_count": 10,
+    "open_deadlines_count": 78
   },
   "pillars": [
     {
       "code": "A",
       "name": "基础共性",
       "desc": "解决行业共同语言、统一分类分级口径、数字身份、中试验证、测试评估与可靠性可持续标尺问题。",
-      "standards_count": 79,
+      "standards_count": 93,
       "mandatory_count": 1,
       "subcategories": [
         {
@@ -59,7 +59,7 @@
           "name": "分类分级",
           "pillar": "A",
           "desc": "规范物理形态分类、智能化程度分级与软硬件平台分类方法体系。",
-          "count": 7,
+          "count": 8,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -212,7 +212,7 @@
           "name": "测试与评估",
           "pillar": "A",
           "desc": "规范物理机能、智能特征及系统协同能力的通用试验方法与评估体系。",
-          "count": 34,
+          "count": 45,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -271,7 +271,7 @@
           "name": "可靠性与可维修性",
           "pillar": "A",
           "desc": "规范寿命评估、故障恢复、安全失效机制及全生命周期运维管理要求。",
-          "count": 6,
+          "count": 7,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -367,7 +367,7 @@
           "name": "其他基础共性",
           "pillar": "A",
           "desc": "涵盖新型交叉共性技术、前瞻性预研与先导基础标准。",
-          "count": 18,
+          "count": 19,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -427,8 +427,8 @@
       "code": "B",
       "name": "类脑与智算",
       "desc": "统筹人形机器人大小脑与智算领域，规范智能计算、多模态数据、基础模型、世界模型与群体智能技术要求。",
-      "standards_count": 89,
-      "mandatory_count": 0,
+      "standards_count": 102,
+      "mandatory_count": 1,
       "subcategories": [
         {
           "code": "BA",
@@ -494,7 +494,7 @@
           "name": "数据",
           "pillar": "B",
           "desc": "规范多模态数据规划、采集、预处理、存储、质量评估与跨模态互操作要求。",
-          "count": 28,
+          "count": 31,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -757,7 +757,7 @@
           "name": "垂类模型",
           "pillar": "B",
           "desc": "规范面向特定工序与垂直场景的专用模型架构、多模态交互及场景适配要求。",
-          "count": 12,
+          "count": 13,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -816,7 +816,7 @@
           "name": "通用模型",
           "pillar": "B",
           "desc": "规范通用模型预训练、跨任务泛化、端云部署及成熟度评测方法。",
-          "count": 9,
+          "count": 15,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -920,10 +920,18 @@
           "name": "其他类脑智算",
           "pillar": "B",
           "desc": "涵盖新兴交叉智能技术、配套支撑与暂未独立成类的智算标准。",
-          "count": 3,
-          "mandatory_count": 0,
+          "count": 6,
+          "mandatory_count": 1,
           "is_whitespace": false,
           "sample_standards": [
+            {
+              "id": "title:54a404e07f079843",
+              "code": "国标",
+              "title": "人工智能眼镜音视频数据收集要求",
+              "status": "拟立项",
+              "org": "国家标准化管理委员会（SAC）",
+              "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA8094C0AF4E06397BE0A0AFB09"
+            },
             {
               "id": "std:SJ/T 12121-2026",
               "code": "SJ/T 12121-2026",
@@ -947,6 +955,22 @@
               "status": "现行",
               "org": "工信部人工智能标委会（MIIT TC1）",
               "url": "https://miittc1.caict.ac.cn/standardDetail?id=30"
+            },
+            {
+              "id": "title:4942cfbc75073a03",
+              "code": "国标",
+              "title": "人工智能芯片 系统协同能力测试验证要求",
+              "status": "拟立项",
+              "org": "国家标准化管理委员会（SAC）",
+              "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293394329E06397BE0A0A3DCF"
+            },
+            {
+              "id": "title:e6e7cf524358a937",
+              "code": "国标",
+              "title": "人工智能芯片 对大模型应用适配技术要求",
+              "status": "拟立项",
+              "org": "国家标准化管理委员会（SAC）",
+              "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293234329E06397BE0A0A3DCF"
             }
           ]
         }
@@ -956,7 +980,7 @@
       "code": "C",
       "name": "肢体与部组件",
       "desc": "覆盖类人肢体、异构肢体及感知、执行器、致动、通信、芯片、能源、连接等核心模组模块化与通用化要求。",
-      "standards_count": 42,
+      "standards_count": 44,
       "mandatory_count": 0,
       "subcategories": [
         {
@@ -1060,7 +1084,7 @@
           "name": "执行器模组",
           "pillar": "C",
           "desc": "规范多指灵巧手、平行/磁力夹爪、吸附型等末端执行单元性能参数与接口测试方法。",
-          "count": 7,
+          "count": 9,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -1330,7 +1354,7 @@
       "code": "D",
       "name": "整机与系统",
       "desc": "规范通专整机机械与性能指标、接口与中间件、操作系统、设计仿真平台、互联互通及人机环交互要求。",
-      "standards_count": 43,
+      "standards_count": 50,
       "mandatory_count": 0,
       "subcategories": [
         {
@@ -1397,7 +1421,7 @@
           "name": "接口与中间件",
           "pillar": "D",
           "desc": "规范控制接口、反馈接口、硬件模块化接口框架及模块间实时通信中间件。",
-          "count": 7,
+          "count": 8,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -1679,7 +1703,7 @@
           "name": "其他整机系统",
           "pillar": "D",
           "desc": "规范整机工程验收、集群部署运维、数字孪生标定适配等配套系统标准。",
-          "count": 5,
+          "count": 11,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -1722,6 +1746,14 @@
               "status": "正在审批",
               "org": "国家标准委",
               "url": "https://std.samr.gov.cn/gb/search/gbDetailed?id=613F9C98B2BA1931E06397BE0A0A7FBA"
+            },
+            {
+              "id": "title:1606d5b22842d468",
+              "code": "国标",
+              "title": "地坪涂料涂敷机器人",
+              "status": "拟立项",
+              "org": "国家标准化管理委员会（SAC）",
+              "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293584329E06397BE0A0A3DCF"
             }
           ]
         }
@@ -1731,7 +1763,7 @@
       "code": "E",
       "name": "应用",
       "desc": "规定工业制造、民生服务与特种作业等重点行业和典型场景下人形机器人开发、运行、协同与维护技术要求。",
-      "standards_count": 17,
+      "standards_count": 32,
       "mandatory_count": 0,
       "subcategories": [
         {
@@ -1739,7 +1771,7 @@
           "name": "工业领域",
           "pillar": "E",
           "desc": "规范结构化与半结构化工业制造场景下典型作业任务定义、节拍协同效率与应用评价。",
-          "count": 5,
+          "count": 15,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -1782,6 +1814,14 @@
               "status": "正在审批",
               "org": "中国机械工业联合会",
               "url": "https://std.samr.gov.cn/gb/search/gbDetailed?id=60239037304E5D3CE06397BE0A0A96E7"
+            },
+            {
+              "id": "title:040f8c2932a63521",
+              "code": "国标",
+              "title": "智能制造 数智化精益管理平台 第3部分：元数据及数据结构",
+              "status": "拟立项",
+              "org": "国家标准化管理委员会（SAC）",
+              "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024293244329E06397BE0A0A3DCF"
             }
           ]
         },
@@ -1790,7 +1830,7 @@
           "name": "服务领域",
           "pillar": "E",
           "desc": "规范养老康养、家政分选、商业文旅、卫健教育等高频人机接触场景功能与服务质量评价。",
-          "count": 5,
+          "count": 7,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -1833,6 +1873,14 @@
               "status": "正在审批",
               "org": "中国机械工业联合会",
               "url": "https://std.samr.gov.cn/gb/search/gbDetailed?id=61B355DF828C378EE06397BE0A0A9EF6"
+            },
+            {
+              "id": "title:ad3402adabf110af",
+              "code": "国标",
+              "title": "标准化教育课程建设指南 人工智能标准化",
+              "status": "拟立项",
+              "org": "国家标准化管理委员会（SAC）",
+              "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C5024292AB4329E06397BE0A0A3DCF"
             }
           ]
         },
@@ -1841,7 +1889,7 @@
           "name": "特种领域",
           "pillar": "E",
           "desc": "规范危险环境探测、应急侦察、电力矿山与抢险救援等复杂环境下远控与应急处置要求。",
-          "count": 7,
+          "count": 10,
           "mandatory_count": 0,
           "is_whitespace": false,
           "sample_standards": [
@@ -1911,8 +1959,8 @@
       "code": "F",
       "name": "安全伦理",
       "desc": "贯穿人形机器人全生命周期安全底线，涵盖物理本体熔断安全、网络数据安全、模型算法迭代审计、行为应用安全与伦理治理。",
-      "standards_count": 60,
-      "mandatory_count": 5,
+      "standards_count": 65,
+      "mandatory_count": 8,
       "subcategories": [
         {
           "code": "FA",
@@ -1946,7 +1994,7 @@
           "name": "物理本体安全",
           "pillar": "F",
           "desc": "规范机械结构可靠性、电气系统安全、急停与物理熔断机制及核心硬件供应链安全可控。",
-          "count": 17,
+          "count": 19,
           "mandatory_count": 3,
           "is_whitespace": false,
           "sample_standards": [
@@ -2276,10 +2324,34 @@
           "name": "其他安全伦理",
           "pillar": "F",
           "desc": "规范跨境合规互认、新型自主智能体跨域治理等前沿安全标准。",
-          "count": 1,
-          "mandatory_count": 0,
+          "count": 4,
+          "mandatory_count": 3,
           "is_whitespace": false,
           "sample_standards": [
+            {
+              "id": "title:919377844a6d7853",
+              "code": "国标",
+              "title": "人形机器人 失效安全状态操作规范",
+              "status": "拟立项",
+              "org": "国家标准化管理委员会（SAC）",
+              "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA809500AF4E06397BE0A0AFB09"
+            },
+            {
+              "id": "title:ca5664f47318d493",
+              "code": "国标",
+              "title": "人形机器人 安全事件记录及报告要求",
+              "status": "拟立项",
+              "org": "国家标准化管理委员会（SAC）",
+              "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA809510AF4E06397BE0A0AFB09"
+            },
+            {
+              "id": "title:d4c64878872051d8",
+              "code": "国标",
+              "title": "人形机器人 安全要求",
+              "status": "拟立项",
+              "org": "国家标准化管理委员会（SAC）",
+              "url": "https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=63C47FA809550AF4E06397BE0A0AFB09"
+            },
             {
               "id": "plan:20262605-Z-469",
               "code": "20262605-Z-469",
