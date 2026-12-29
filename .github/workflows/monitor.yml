@@ -17,6 +17,7 @@ on:
       - 'site/**'
       - 'src/**'
       - 'config/sources.json'
+      - 'config/editorial.json'
       - 'library/**'
       - 'tracker.py'
       - '.github/workflows/monitor.yml'
@@ -472,12 +473,20 @@ jobs:
       - name: Verify static site artifacts
         run: |
           test -s site/index.html
+          test -s site/llms.txt
+          test -s site/llms-full.txt
+          test -s site/feed.xml
+          test -s site/openapi.json
           test -s site/data/meta.json
           test -s site/data/radar.json
+          test -s site/data/standards.json
           test -s site/data/sources.json
           test -s site/data/changes.json
           test -s site/data/feedback_profile.json
           test -s site/data/digests.json
+          test -s site/data/framework.json
+          test -s site/data/theses.json
+          test -s site/data/taxonomy.json
           touch site/.nojekyll
 
       - name: Build sanitized public site (front-of-house only) & private Pro KV bundle
@@ -485,14 +494,23 @@ jobs:
           python3 tracker.py export-public --site-dir site --out-dir dist-public --pro-dir dist-pro
           test -s dist-public/index.html
           test -s dist-public/sw.js
+          test -s dist-public/llms.txt
+          test -s dist-public/llms-full.txt
+          test -s dist-public/feed.xml
+          test -s dist-public/openapi.json
           test -s dist-public/data/meta.json
           test -s dist-public/data/bootstrap.json
           test -s dist-public/data/videos.json
           test -s dist-public/data/radar.json
+          test -s dist-public/data/standards.json
           test -s dist-public/data/changes.json
           test -s dist-public/data/digests.json
+          test -s dist-public/data/framework.json
+          test -s dist-public/data/theses.json
+          test -s dist-public/data/taxonomy.json
           test ! -e dist-public/data/sources.json
           test ! -e dist-public/data/feedback_profile.json
+          test ! -e dist-public/data/feedback.json
           test ! -e dist-public/data/pro-standards.json
           test ! -e dist-public/data/pro-digests.json
 

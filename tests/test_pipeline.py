@@ -325,7 +325,7 @@ class TestPipelineAndExportContract(unittest.TestCase):
             fb_prof1 = json.loads((out_dir / "feedback_profile.json").read_text(encoding="utf-8"))
             digests1 = json.loads((out_dir / "digests.json").read_text(encoding="utf-8"))
 
-            # Verify exact v2 contract keys
+            # Verify exact contract keys (including hourly_pulse rollup)
             self.assertEqual(
                 set(meta1.keys()),
                 {
@@ -341,8 +341,11 @@ class TestPipelineAndExportContract(unittest.TestCase):
                     "tracks",
                     "feedback_summary",
                     "digests_count",
+                    "hourly_pulse",
                 },
             )
+            self.assertIn("window_24h", meta1["hourly_pulse"])
+            self.assertIn("recent_increments", meta1["hourly_pulse"])
             self.assertEqual(
                 set(meta1["tracks"].keys()),
                 {"committee", "standard", "policy", "industry", "tech"},

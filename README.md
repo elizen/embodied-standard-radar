@@ -1,6 +1,11 @@
 # 具身智能与标准动态雷达（Embodied AI & Standard Radar）
 
-面向人形机器人与具身智能领域的**标委会 · 标准 · 政策 · 产业与资本 · 前沿技术**五大赛道全景监测、自适应偏好学习与深度周/月报系统（当前内置 **64 个**实测可用且全球 CI 可达的启用信源）。
+面向具身智能与人形机器人领域的**实时动态监测、行业判断与出货融资核实系统**。每小时自动抓取信源并写入中心 SQLite 数据库（`standards.db`），按四条清晰的分析主线同步更新到每一个栏目：
+
+1. **AI 与大模型**（`agi_to_ceiling`）：通用多模态大模型与视频世界模型能直接解决哪些问题，在高频物理接触和毫秒级反应上还差在哪。
+2. **技术与量产**（`tech_to_industry`）：抗干扰成功率、端侧共享芯片控制延迟与待机功耗、关节/电池/连接器寿命和物料成本如何决定哪种构型能进工厂。
+3. **出货与融资**（`market_to_reality`）：区分框架意向单与**已核实实际交付台数**，持续跟踪老客户二次复购、18–24 个月回本周期与**一二级市场资金流向**。
+4. **政策与标准**（`standard_to_policy`）：**全库免费开放**全部核心标准、完整起草单位名单、历次进度节点、征求意见截止 `.ics` 日历提醒、2026 九部门 50 子门类分布与多构型产品合规自检。
 
 - **零依赖内核**：后端采集、SQLite 持久化、反馈权重学习、AI 全文归档与 CLI 全部基于 Python 3 标准库，前端为纯静态 HTML/CSS/JS，无构建步骤、无本地后台守护进程、无 macOS 弹窗打扰。
 - **全生命周期追踪**：按标准号/计划号归并同一标准项目，持续沉淀 `拟立项 → 征求意见 → 正在审批 → 即将实施 → 现行` 状态迁移时间线，不因单次上游波动覆盖历史记录。
@@ -38,12 +43,15 @@
 ├── src/radar/                   # Python 3 标准库核心模块
 │   ├── adapters.py              # 多协议采集适配器（HTML/JSON API/RSS/SAMR/__NEXT_DATA__）
 │   ├── pipeline.py              # 五赛道过滤、资本子标签标注、反水文规则与按域名限流并发抓取
-│   ├── storage.py               # SQLite 规范化存储、项目归并与状态迁移事件线
+│   ├── storage.py               # SQLite 规范化存储、每小时增量统计（hourly_pulse）与免费周报邮箱订阅表
+│   ├── framework.py             # 行业判断（AI与大模型/技术与量产/出货与融资台账/政策与标准）及分栏目增量汇总引擎
+│   ├── taxonomy.py              # 政策与标准支柱子工具：2026九部门50子门类矩阵、多构型合规自检与Pro密钥哈希
+│   ├── mcp_server.py            # 纯标准库 stdio MCP Server（10项工具 + 4项资源，兼容换行与Content-Length帧）
 │   ├── feedback.py              # 👍/👎 反馈持久化、负向模式提炼与自适应降权引擎
 │   ├── archiver.py              # Jina Reader → defuddle.md → 直抓 HTML/SAMR/arXiv 全文归档器
 │   ├── digest.py                # 五赛道均衡选篇、防遗漏盲区识别与周/月报清单生成
-│   ├── exporter.py              # 原子化导出 site/data/*.json（6 份静态数据文件）
-│   └── cli.py                   # 终端 CLI 与本地 HTTP 服务（/api/health, /api/refresh, /api/feedback）
+│   ├── exporter.py              # 原子化导出 site/data/*.json、脱敏 dist-public/ 及 llms.txt / feed.xml / openapi.json
+│   └── cli.py                   # 终端 CLI 与本地 HTTP 服务（/api/v1/*, /api/billing/*, /llms.txt, /feed.xml）
 ├── tracker.py                   # 统一命令行入口
 ├── site/                        # 纯静态 Web 看板（可直接托管至 GitHub/Cloudflare Pages）
 │   ├── index.html
@@ -147,6 +155,53 @@ python3 tracker.py digest list
 **归档策略与版权/隐私边界**：
 - **三级全文抓取级联**：`Jina Reader (https://r.jina.ai/{url})` → `defuddle.md` → 纯标准库直抓 HTML 转 Markdown，并对 `std.samr.gov.cn` 详情页（`_initDetailedData` 起草单位/起草人/PDF 线索）与 `arxiv.org` 论文页做专项增强。
 - **严格隔离本地全文与公开仓库**：`.gitignore` 明确忽略 `library/*/*/sources/`、`/library/**/sources/` 与 `*.pdf`，确保第三方原文全文和 PDF 附件仅保存在本地 OneDrive；仅将原创精编 `library/*/*/REPORT.md` 与结构化索引 `library/*/*/manifest.json` 纳入版本控制，并自动导出至 `site/data/digests.json` 供看板「周/月报」频道渲染阅读。
+
+---
+
+## 行业判断、出货与融资台账、MCP Server 与合规自检 CLI
+
+内置**四线行业判断与 SQLite 实时关联引擎**（`framework.py`）、整机出货与投融资核实台账、零依赖 `stdio` MCP Server，以及`政策与标准`栏目下的 50 子门类与产品合规自检工具：
+
+```bash
+# 1. 终端查看行业判断、细分方向评估（开始落地/卡在工程关/路线在变/宣传过热）与出货融资核实台账
+python3 tracker.py framework
+python3 tracker.py framework --section matrix --diagnosis inflection
+python3 tracker.py framework --section shipments --query 宇树
+python3 tracker.py framework --section funding --format json
+
+# 2. 启动本地 stdio MCP Server（兼容 Claude Desktop / Cursor / Antigravity，零第三方依赖）
+python3 tracker.py mcp --data-dir site/data
+
+# 3. 政策与标准工具：生成多构型产品准入合规对标底稿（5 类构型 × 3 大市场 × 5 类子系统）
+python3 tracker.py compliance --morphology biped_humanoid --market cn
+python3 tracker.py compliance --morphology wheeled_dual_arm --market eu --subsystems safety_electrical,model_ota --format json
+
+# 4. 离线签发深度研报订阅码或计算 SHA-256 哈希（明文永不落库，KV 仅存 SHA-256）
+python3 tracker.py pro-key issue --label "深度研报订阅" --expires 2027-12-31
+python3 tracker.py pro-key hash rbt_live_0123456789abcdef0123456789abcdef
+```
+
+**Claude Desktop / Cursor MCP 配置示例**：
+
+```json
+{
+  "mcpServers": {
+    "embodied-standard-radar": {
+      "command": "python3",
+      "args": ["/Users/elizen/具身X/tracker.py", "mcp", "--data-dir", "/Users/elizen/具身X/site/data"]
+    }
+  }
+}
+```
+
+- **10 项内置 MCP 工具**：`radar_framework_diagnose`、`radar_market_ledger`、`radar_search`、`radar_theses`、`radar_latest_digest`、`radar_deadlines`、`radar_standard_detail`、`radar_compliance_check`、`radar_taxonomy_matrix`、`radar_coalition_org`。
+- **4 项内置 MCP 资源**：`radar://framework/4d-essence`、`radar://llms/overview`、`radar://theses/all`、`radar://taxonomy/2026-guidelines`。
+- **开放数据文件与接口**（线上与本地 `tracker.py serve` 同构提供，严格排除后厨 `sources.json`/`feedback*.json` 与付费研报完整正文）：
+  - `/data/framework.json`、`/api/v1/framework` 与 `/api/v1/market`（四个判断维度、细分方向评估、整机核实交付台账、投融资流向与大模型进展接口）
+  - `/data/standards.json` 与 `/api/v1/standards`（免费开放全部核心标准、完整起草单位名单、历次状态变更节点与参与单位排行）
+  - `/llms.txt` 与 `/llms-full.txt`（符合 llmstxt.org 规范的公开知识库，不含后厨采集源配置与加锁研报完整正文）
+  - `/feed.xml` 与 `POST /api/leads/subscribe`（Atom 1.0 订阅流与免费每周重点汇总邮箱登记）
+  - `/openapi.json`（OpenAPI 3.1.0 接口定义，覆盖 `/api/v1/pulse`、`/api/v1/framework`、`/api/v1/market`、`/api/v1/standards`、`/api/v1/theses`、`/api/v1/deadlines`、`/api/v1/taxonomy`、`/api/v1/compliance`、`/api/leads/subscribe`、`/api/v1/pro/digests`）
 
 ---
 

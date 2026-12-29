@@ -1,0 +1,453 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "具身智能与标准动态雷达 API (Embodied AI & Standard Radar)",
+    "version": "1.1.0",
+    "summary": "最新动态简报、行业判断、出货与融资台账、公开标准全库、50子门类矩阵与产品合规自检接口",
+    "description": "免费开放全站最新动态简报、四个维度行业判断、整机出货与投融资核实台账、完整标准库（含全部起草单位与状态节点）、国家人形机器人产业标准体系 50 子门类矩阵与产品合规自检接口；深度研报历史专栏全文通过订阅凭证鉴权访问。"
+  },
+  "servers": [
+    {
+      "url": "https://robotics.elizen.me",
+      "description": "Cloudflare Edge Production API"
+    },
+    {
+      "url": "http://127.0.0.1:8765",
+      "description": "Local Stdlib Radar Server"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "ProBearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "rbt_live_<hex>",
+        "description": "Pro / Team 订阅访问令牌（Authorization: Bearer rbt_live_...）"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/pulse": {
+      "get": {
+        "operationId": "getRadarPulse",
+        "summary": "获取雷达实时脉搏、五赛道计数、封面专题与紧急公示倒计时",
+        "responses": {
+          "200": {
+            "description": "实时脉搏快照 JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deadlines": {
+      "get": {
+        "operationId": "listOpenDeadlines",
+        "summary": "查询当前处于立项公示、征求意见或报批公示期的标准倒计时",
+        "parameters": [
+          {
+            "name": "max_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 90
+            },
+            "description": "最大剩余天数过滤"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "按剩余天数升序排列的公示清单",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/theses": {
+      "get": {
+        "operationId": "listDebateTheses",
+        "summary": "查询长期技术与商业路线分歧及正反实证台账",
+        "parameters": [
+          {
+            "name": "lens",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "agi",
+                "tech_industry",
+                "market",
+                "standard_policy"
+              ]
+            },
+            "description": "按四个分析维度筛选（agi / tech_industry / market / standard_policy）"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "按类别筛选（如 模型路线、世界模型、硬件形态、端侧算力）"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "关键词模糊检索"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "核心路线分歧数组",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/framework": {
+      "get": {
+        "operationId": "getIndustryJudgmentFramework",
+        "summary": "查询四个分析维度、细分方向落地进度评估、现象拆解案例与政策标准解读",
+        "parameters": [
+          {
+            "name": "diagnosis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inflection",
+                "engineering_gap",
+                "stack_shift",
+                "hype_risk"
+              ]
+            },
+            "description": "按状态筛选（inflection / engineering_gap / stack_shift / hype_risk 或 开始落地 / 卡在工程关 / 路线在变 / 宣传过热）"
+          },
+          {
+            "name": "chain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "agi_to_ceiling",
+                "tech_to_industry",
+                "market_to_reality",
+                "standard_to_policy"
+              ]
+            },
+            "description": "按分析维度筛选（agi_to_ceiling / tech_to_industry / market_to_reality / standard_to_policy）"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "关键词检索"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "行业判断与细分方向评估结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/market": {
+      "get": {
+        "operationId": "getMarketRealityLedgers",
+        "summary": "查询整机厂商出货核实台账、一二级市场资金流向与大模型能力边界",
+        "parameters": [
+          {
+            "name": "section",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "shipments",
+                "funding",
+                "agi"
+              ],
+              "default": "all"
+            },
+            "description": "台账分区筛选"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "按企业、产品、投资方或模型关键词检索"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "出货核实台账、投融资记录与大模型进展数据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/standards": {
+      "get": {
+        "operationId": "getPublicStandardsLibrary",
+        "summary": "免费查询完整公开标准库、全部起草单位名单、历次状态变更节点与参与单位排行",
+        "parameters": [
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "按生命周期阶段筛选（如 拟立项 / 正在审批 / 现行）"
+          },
+          {
+            "name": "org",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "按起草单位或归口标委会名称反查"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "按标准号、计划号或标题关键词检索"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "完整公开标准库与参与单位统计",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leads/subscribe": {
+      "post": {
+        "operationId": "subscribeWeeklyBriefing",
+        "summary": "免费登记邮箱订阅每周重点动态汇总",
+        "responses": {
+          "200": {
+            "description": "订阅登记成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "邮箱格式无效"
+          }
+        }
+      }
+    },
+    "/api/v1/taxonomy": {
+      "get": {
+        "operationId": "getStandardTaxonomy",
+        "summary": "查询《国家人形机器人产业标准体系建设指南（2026版）》6大板块与50子门类矩阵",
+        "parameters": [
+          {
+            "name": "pillar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "A",
+                "B",
+                "C",
+                "D",
+                "E",
+                "F"
+              ]
+            },
+            "description": "可选过滤单个一级板块（A..F）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "50子门类标准覆盖与空白立项机会分布",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compliance": {
+      "get": {
+        "operationId": "evaluateProductCompliance",
+        "summary": "按本体构型、目标市场与关键子系统生成产品合规清单与 Markdown 底稿",
+        "parameters": [
+          {
+            "name": "morphology",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "biped_humanoid",
+                "wheeled_dual_arm",
+                "dexterous_hand",
+                "industrial_mobile",
+                "service_interactive"
+              ],
+              "default": "biped_humanoid"
+            }
+          },
+          {
+            "name": "market",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cn",
+                "eu",
+                "global"
+              ],
+              "default": "cn"
+            }
+          },
+          {
+            "name": "subsystems",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "逗号分隔的子系统 ID（safety_electrical, battery_power, model_ota, data_training, actuators_connectors）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "匹配合规条款、强标红线计数、紧急公示窗口与 Markdown 审计底稿",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pro/standards": {
+      "get": {
+        "operationId": "getProStandardsAtlas",
+        "summary": "获取完整起草单位阵营与多节点生命周期时间线（需 Pro 鉴权）",
+        "security": [
+          {
+            "ProBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "完整 Pro 标准图谱数据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未提供有效 Pro 订阅凭证"
+          }
+        }
+      }
+    },
+    "/api/v1/pro/digests": {
+      "get": {
+        "operationId": "getProDigestsArchive",
+        "summary": "获取全量月度深度复盘、专题与往期周报全文（需 Pro 鉴权）",
+        "security": [
+          {
+            "ProBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "完整 Pro 研报档案数据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未提供有效 Pro 订阅凭证"
+          }
+        }
+      }
+    }
+  }
+}

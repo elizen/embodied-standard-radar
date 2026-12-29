@@ -389,7 +389,9 @@
       "视频合集|盘点视频|趣味视频",
       "Happy holidays|viral video|prank|gossip|funny robot|cute robot|hilarious|dancing robot|robot dance|backflip video",
       "TechCrunch Founder Summit|TechCrunch Disrupt.*Ticket|Skip the small talk",
-      "^WEBINAR\\b|\\bWebinar:\\b|Sponsored Post|Negligent Parties|Injury Lawyer|Personal Injury"
+      "^WEBINAR\\b|\\bWebinar:\\b|Sponsored Post|Negligent Parties|Injury Lawyer|Personal Injury",
+      "^【?钛晨报】?",
+      "厂商推荐|品牌推荐|哪家好|选哪家"
     ]
   },
   "sources": [
@@ -1377,7 +1379,7 @@
         "default_org": "Import AI (Jack Clark)"
       },
       "cadence": "weekly",
-      "notes": "已于 2026-12-24 停用：本地 HTTP 200（0 条核心留存），但 *.substack.com 的 Cloudflare WAF 对 GitHub Actions 海外 Azure IP 返回 HTTP 403 Forbidden（导致 Run #51500356942 告警）；备注：作者自建站 https://jack-clark.net/feed/ 无 Cloudflare 拦截，后续如需恢复可评估切换"
+      "notes": "已于 2026-12-24 停用：*.substack.com 的 Cloudflare WAF 对 GitHub Actions 海外 Azure IP 返回 HTTP 403 Forbidden（Run #51500356942）；已于 2026-12-28 正式切换至作者无 WAF 独立站源 import-ai-web（https://jack-clark.net/feed/）"
     },
     {
       "id": "a3-robotics-news",
@@ -2281,10 +2283,10 @@
         "default_org": "Dwarkesh Podcast",
         "default_relevance": "core",
         "require_keywords": [
-          "AI", "AGI", "robot", "robotics", "embodied", "humanoid", "world model",
-          "scaling", "LLM", "Claude", "OpenAI", "DeepMind", "Anthropic", "NVIDIA",
-          "Sergey Levine", "Demis Hassabis", "Dario Amodei", "Ilya", "Karpathy",
-          "Physical Intelligence", "reinforcement learning", "neural"
+          "robot", "robotics", "embodied", "humanoid", "world model", "physical AI",
+          "dexterous", "manipulation", "VLA", "sim-to-real", "teleoperation",
+          "Sergey Levine", "Demis Hassabis", "Fei-Fei Li", "Jensen Huang", "Pieter Abbeel",
+          "Physical Intelligence", "Boston Dynamics", "Figure", "Optimus", "Unitree"
         ]
       },
       "cadence": "daily",
@@ -2327,9 +2329,10 @@
         "default_org": "No Priors Podcast",
         "default_relevance": "core",
         "require_keywords": [
-          "AI", "robotics", "robot", "humanoid", "embodied", "physical AI",
-          "Jensen Huang", "Fei-Fei Li", "NVIDIA", "world model", "foundation model",
-          "agent", "compute", "scaling", "Anthropic", "OpenAI", "DeepMind"
+          "robotics", "robot", "humanoid", "embodied", "physical AI", "world model",
+          "spatial intelligence", "dexterous", "manipulation", "VLA", "locomotion",
+          "Jensen Huang", "Fei-Fei Li", "Sergey Levine", "Pieter Abbeel",
+          "Physical Intelligence", "Figure", "1X", "Agility", "Skild", "Cosmos", "GR00T"
         ]
       },
       "cadence": "daily",
@@ -2352,9 +2355,9 @@
         "default_org": "Lex Fridman Podcast",
         "default_relevance": "core",
         "require_keywords": [
-          "AI", "AGI", "robot", "robotics", "humanoid", "embodied",
-          "Anthropic", "OpenAI", "DeepMind", "NVIDIA", "Claude", "world model",
-          "Tesla", "Optimus", "Boston Dynamics", "Figure", "reinforcement learning"
+          "robot", "robotics", "humanoid", "embodied", "physical AI", "world model",
+          "dexterous", "manipulation", "locomotion", "Optimus", "Boston Dynamics",
+          "Figure", "Unitree", "Agility", "Sergey Levine", "Russ Tedrake", "Pieter Abbeel"
         ]
       },
       "cadence": "daily",
@@ -2377,8 +2380,9 @@
         "default_org": "Latent Space Podcast",
         "default_relevance": "core",
         "require_keywords": [
-          "AI", "robot", "robotics", "world model", "agent", "multimodal",
-          "embodied", "VLA", "reasoning", "foundation model", "NVIDIA", "DeepMind"
+          "robot", "robotics", "humanoid", "embodied", "physical AI", "world model",
+          "VLA", "dexterous", "manipulation", "sim-to-real", "Cosmos", "GR00T",
+          "Physical Intelligence", "Skild", "Sergey Levine", "Fei-Fei Li"
         ]
       },
       "cadence": "daily",
@@ -2401,8 +2405,9 @@
         "default_org": "Sequoia Capital",
         "default_relevance": "core",
         "require_keywords": [
-          "AI", "robot", "robotics", "humanoid", "embodied", "Physical Intelligence",
-          "OpenAI", "Anthropic", "DeepMind", "NVIDIA", "world model", "foundation model", "agent"
+          "robot", "robotics", "humanoid", "embodied", "physical AI", "world model",
+          "spatial intelligence", "Physical Intelligence", "Figure", "1X", "Skild",
+          "Agility", "Sergey Levine", "Fei-Fei Li", "Jensen Huang"
         ]
       },
       "cadence": "daily",
@@ -2425,8 +2430,8 @@
         "default_org": "Stanford HAI",
         "default_relevance": "core",
         "require_keywords": [
-          "AI", "robotics", "robot", "embodied", "spatial intelligence",
-          "Fei-Fei Li", "governance", "safety", "standard", "foundation model"
+          "robotics", "robot", "humanoid", "embodied", "physical AI",
+          "spatial intelligence", "world model", "dexterous", "manipulation", "Fei-Fei Li", "Chelsea Finn"
         ]
       },
       "cadence": "daily",
@@ -2449,8 +2454,8 @@
         "default_org": "Machine Learning Street Talk",
         "default_relevance": "core",
         "require_keywords": [
-          "AI", "AGI", "robot", "robotics", "world model", "embodied",
-          "reasoning", "scaling", "reinforcement learning", "neuro", "causal"
+          "robot", "robotics", "humanoid", "embodied", "physical AI",
+          "world model", "spatial intelligence", "VLA", "dexterous", "manipulation", "Sergey Levine"
         ]
       },
       "cadence": "daily",
@@ -2674,8 +2679,8 @@
         "default_org": "Google DeepMind",
         "default_relevance": "core",
         "require_keywords": [
-          "robot", "robotics", "embodied", "world model", "Genie", "Gemini",
-          "Demis Hassabis", "agent", "Alpha", "AI"
+          "robot", "robotics", "humanoid", "embodied", "physical AI",
+          "world model", "Genie", "Gemini Robotics", "MuJoCo", "dexterous", "manipulation"
         ]
       },
       "cadence": "daily",
@@ -2701,6 +2706,44 @@
       },
       "cadence": "daily",
       "notes": "IEEE 权威工程媒体机器人一手采访与实验室探访"
+    },
+    {
+      "id": "openai-news",
+      "name": "OpenAI · 官方研究与前沿模型发布",
+      "track": "tech",
+      "level": "研究博客",
+      "adapter": "atom_rss",
+      "url": "https://openai.com/news/rss.xml",
+      "homepage": "https://openai.com/news/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 30,
+        "min_relevance": "core",
+        "default_level": "研究博客",
+        "default_org": "OpenAI"
+      },
+      "cadence": "daily",
+      "notes": "OpenAI 官方 RSS 公开源，以 require_domain_match + core 阈值守望通用多模态推理、世界模型、物理 AI 与机器人合作外溢信号，零泛软件营销噪声"
+    },
+    {
+      "id": "import-ai-web",
+      "name": "Import AI (Jack Clark) · 前沿 AGI 与物理世界周报（独立站）",
+      "track": "tech",
+      "level": "Newsletter",
+      "adapter": "atom_rss",
+      "url": "https://jack-clark.net/feed/",
+      "homepage": "https://jack-clark.net/",
+      "enabled": true,
+      "require_domain_match": true,
+      "params": {
+        "max_items": 15,
+        "min_relevance": "core",
+        "default_level": "Newsletter",
+        "default_org": "Import AI (Jack Clark)"
+      },
+      "cadence": "weekly",
+      "notes": "替代海外 CI 403 的 importai.substack.com；直连作者自建 WordPress/nginx 独立站 RSS（无 Cloudflare WAF），以 core 阈值守望前沿 AGI 能力跃迁、世界模型与机器人算力/评测专题"
     }
   ]
 }

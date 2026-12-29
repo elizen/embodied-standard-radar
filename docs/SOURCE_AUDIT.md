@@ -199,3 +199,30 @@
 | `https://www.skild.ai/rss.xml` | **HTTP 404 Not Found** | 改道至 SSR HTML 列表 `https://www.skild.ai/blogs`（`skild-ai-blog`） |
 | `https://www.tri.global/feed` | **HTTP 404 Not Found** | 改道至官方 RSS 2.0 `https://www.tri.global/rss.xml`（`tri-research-rss`） |
 | `https://generalistai.com/research` | **HTTP 404 Not Found** | 使用 `https://generalistai.com/blog`（`generalist-ai-blog`） |
+
+---
+
+## 八、2026-12-28 v2.4 自检闭环：泛 AI 播客噪声收紧、反馈闭环与 GEO 荐股软文拦截
+
+运行 `python3 tracker.py audit` 对全库 **95 个启用信源、976 项归并项目（核心 795 项、标准赛道 270 项 / 核心标准 189 项）** 执行四维自检，结果与闭环处置如下：
+
+1. **泛 AI 播客频道 `core` 噪声根因修复（8 个 `yt-*` 综合访谈源）**：
+   - **问题定位**：`yt-dwarkesh`、`yt-no-priors`、`yt-lex-fridman`、`yt-latent-space`、`yt-sequoia`、`yt-stanford-hai`、`yt-mlst`、`yt-deepmind` 此前在 `require_domain_match: false` + `default_relevance: "core"` 下，将宽泛词 `"AI"` / `"AGI"` / `"LLM"` / `"agent"` 写入 `require_keywords`，导致纯软件开发与语言学访谈（如 `yt-latent-space` 的 `The Death of Human Code Review? — Greptile CEO`、`Do AI Models Know When They’re Cheating?` 及 `yt-mlst` 的 `Chomsky's Mentee on Language and AI`）被误标为 `core` 混入首页与放映室。
+   - **修复与实测验证**：从上述 8 个综合频道的 `require_keywords` 中移除泛 AI 词，收敛至具身/机器人/物理 AI/世界模型与核心领军学者实体词（`robot`、`robotics`、`humanoid`、`embodied`、`physical AI`、`world model`、`spatial intelligence`、`VLA`、`dexterous`、`Sergey Levine`、`Jensen Huang`、`Fei-Fei Li`、`Genie`、`Cosmos`、`GR00T`、`Gemini Robotics` 等）。内存单源实测确认：`yt-latent-space` 泛软件期数留存由 `8 -> 0` 精准清零，`yt-no-priors` 保留黄仁勋 Physical AI 访谈（HTTP 200），零误伤核心具身访谈。
+2. **用户反馈闭环与 GEO 荐股问答软文拦截（`filtering.exclude_title_patterns`）**：
+   - 核查 `config/feedback.json` 差评记录：`tmtpost-rss` 的 `【钛晨报】REITs发行交易机制再优化...` 因 RSS 聚合分类标签带“具身智能”误入 `core` 并被标记 `👎`；新增标题排除正则 `"^【?钛晨报】?"` 完成闭环（保留含真实行业情报的 `Edge AI Daily`）。
+   - 抽检 `robot-china-news` 发现标题为《人形机器人腱绳材料厂商推荐怎么看？三类材料路线对比》（`97870.html`）实为定向植入特定 A 股代码的问答式品牌软文；新增 `"厂商推荐|品牌推荐|哪家好|选哪家"` 规则后，内存单源实测 `robot-china-news`（HTTP 200，30 抓）留存由 `9 -> 8`，精准剔除该条软文并完整保留川崎重工社长访谈、大和房屋建筑测试等 8 条有效产业动态。
+3. **信源健康与缺日期条目核查记录**：
+   - **YouTube Atom Feed 瞬时 503**：`audit` 报告中 11 个 `yt-*` 频道显示 `HTTP 503: Service Unavailable`（均为 `consecutive_failures=1`，`超 72h 未成功 = 0`，历史已抓取视频均完好保留在库）。经单源复测，`youtube.com/feeds/videos.xml` 存在按频道分片的Google源站瞬时 503 限流（同期 `yt-no-priors`、`yt-latent-space` 返回 HTTP 200），属上游临时抖动，保持启用由后续定时同步自动恢复。
+   - **打包盲区与日期完整性**：无保护打包公告盲区 `0`、同名未归并组 `0`；仅存 5 条核心缺发布日记录均源于上游页面本身未提供具体日（4 条为 `samr-gb-suggestion-publicity` 国标拟立项公示接口仅返回截止日 `2027-01-01` 无起始日，1 条为 `skild-ai-blog` 置顶文 `Steel` 仅标 `Nov 2026`），排序层已由 `first_seen` 安全兜底。
+
+---
+
+## 九、2026-12-28 v2.5 增量：四维透视「透过 AI / AGI 看上限」前沿外溢信源补强（+2 个启用源，总启用 97 个）
+
+配合四维现象→本质透视框架上线，针对第一维（`agi_to_ceiling`：前沿通用多模态推理、世界模型与机器人战略外溢）补强 2 个全球 CI 可达的一手 RSS 哨兵源，单源内存实测通过后写入 `config/sources.json`：
+
+| ID | 名称 | 轨道 | Adapter | 实测 HTTP / 耗时 | 抓 / 留 | 过滤契约与技术核验 |
+|---|---|---|---|---|---:|---|
+| `openai-news` | OpenAI · 官方研究与前沿模型发布 | `tech` | `atom_rss` | HTTP 200 / 701ms | 30 / 0（守望态） | 官方公开 XML 订阅（最新 `2026-12-23`），设 `require_domain_match: true` + `min_relevance: "core"`：日常泛软件/消费级产品更新 0 噪声混入；一旦发布物理 AI、世界模型、多模态空间推理或机器人合作即自动以 `core` 捕获 |
+| `import-ai-web` | Import AI (Jack Clark) · 前沿 AGI 与物理世界周报（独立站） | `tech` | `atom_rss` | HTTP 200 / 492ms | 10 / 0（守望态） | 正式替代此前因 `*.substack.com` Cloudflare WAF 在 GitHub Actions 海外 Runner 返回 403 而停用的 `import-ai`；直连作者自建 `nginx` 独立站 `https://jack-clark.net/feed/`（最新 `#484, 2026-12-07`），无 WAF 质询，以 `core` 阈值守望 AGI 能力外溢、世界模型与具身评测专题 |

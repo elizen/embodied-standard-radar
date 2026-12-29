@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="zh-CN">
+  <title>具身智能与标准动态雷达 · Embodied AI &amp; Standard Radar</title>
+  <subtitle>标委会 · 国家与国际标准 · 部委政策 · 头部本体企业 · 前沿具身研究与深度专题</subtitle>
+  <id>https://robotics.elizen.me/</id>
+  <link href="https://robotics.elizen.me/" rel="alternate" type="text/html" />
+  <link href="https://robotics.elizen.me/feed.xml" rel="self" type="application/atom+xml" />
+  <updated>2026-12-29T16:55:17+08:00</updated>
+  <author>
+    <name>具身智能与标准动态雷达</name>
+    <uri>https://robotics.elizen.me/</uri>
+  </author>
+  <entry>
+    <id>urn:robotics-elizen-me:report:special:2027-01-four-dimensional-essence</id>
+    <title>2027 具身智能行业判断：大模型能力边界、量产卡点、实际出货与政策标准</title>
+    <link href="https://robotics.elizen.me/?view=reports&amp;tab=special&amp;key=2027-01-four-dimensional-essence" rel="alternate" type="text/html" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="report:special" />
+    <summary type="text">标准只是行业拼图的一部分。面对刷榜论文、发布会翻跟头视频、动辄上万台的合作意向和一年近两百项新标准，做研发、投资和采购真正需要算清四笔实账：通用大模型能替代哪些软件模块、还差在哪；延迟功耗与零部件寿命允许哪种形态先进厂；17 家主要厂商实际交付了多少、钱投向了哪；以及密集出台的标准背后支持什么、淘汰什么。</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:report:special:2026-12-embodied-inflection</id>
+    <title>跨过演示期：当通用大模型、端侧算账与 50 个标准子门类正面相撞</title>
+    <link href="https://robotics.elizen.me/?view=reports&amp;tab=special&amp;key=2026-12-embodied-inflection" rel="alternate" type="text/html" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="report:special" />
+    <summary type="text">精读 Sergey Levine 与黄仁勋最新长访谈、三篇 12 月末核心 arXiv 论文实验表，结合国内 189 项核心标准与九部门《指南（2026版）》，拆解 2027 年具身智能真正决定胜负的模型分水岭、系统硬账本与制度节点。</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:report:weekly:2026-W52</id>
+    <title>50 个子门类施工图落袋，66 家共研数据采集行标进入报批公示</title>
+    <link href="https://robotics.elizen.me/?view=reports&amp;tab=weekly&amp;key=2026-W52" rel="alternate" type="text/html" />
+    <updated>2026-12-27T08:00:00+08:00</updated>
+    <category term="report:weekly" />
+    <summary type="text">九部门《指南（2026版）》全文披露 2028 年百项标准目标，MIIT TC1 WG6 连推 6 项标准草案与送审；技术端 W-WAM 证实视频监督是胜负手，宇树 G1-D 与中联重科直插工业实测。</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:6a8cf2d36328c732</id>
+    <title>人形机器人量产前夜，关节模组正在迎来一场变化</title>
+    <link href="https://www.tmtpost.com/8256328.html" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="industry" />
+    <summary type="text">具身商业前哨 · 产业动态 — 人形机器人这场竞争，哪家整机企业能笑到最后还不好说，做关节的倒是先成了赢家。</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:875e2acb6bfbb0b3</id>
+    <title>智元发布超拟人高阶智能机器人NORA：全球首个具身偶像正式亮相</title>
+    <link href="https://www.robot-china.com/news/202612/29/97892.html" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="industry" />
+    <summary type="text">中国机器人网 · 产业动态</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:d463e26ab33d7abb</id>
+    <title>AGIBOT Unveils NORA, an Advanced AI-Powered Hyper-Humanoid Robot Built to Perform and Interact with Audiences</title>
+    <link href="https://www.agibot.com/news/newsroom/agibot-unveils-nora-an-advanced-ai-powered-hyper-vb4epx" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="industry" />
+    <summary type="text">智元机器人 AgiBot · 产业动态</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:afc4e25121d895b8</id>
+    <title>Humanoid or Purpose-Built? A Task-By-Task Test for Factory Managers</title>
+    <link href="https://roboticsandautomationnews.com/2026/12/29/humanoid-or-purpose-built-a-task-by-task-test-for-factory-managers/109456/" rel="alternate" />
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <category term="industry" />
+    <summary type="text">David Edwards · 产业动态 — A humanoid robot walking across a factory floor is a persuasive sight. It has two arms, two legs and roughly the proportions of the people it works beside, so it is easy to imagine it taking on whatever they do. That image can lead a purchasing discussion in the wrong direction. A factory manage…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:2ee4ed068942d5fd</id>
+    <title>CAPO: Real-World Reinforcement Learning for VLA via Corrective Adjoint Policy Optimization</title>
+    <link href="https://arxiv.org/abs/2612.44465v1" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Guojin Zhong, Weiyao Zhang, Xingyao Lin et al. · 预印本 — Human-in-the-Loop Reinforcement Learning (HiL-RL) offers a practical route for adapting Vision-Language-Action (VLA) models through real-world interaction guided by human interventions. Yet effectively leveraging these interventions remains challenging, their corr…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:431e70d2df87e632</id>
+    <title>SimFoundry: Closed-Loop Simulation Generation with Embodied Program Validation</title>
+    <link href="https://arxiv.org/abs/2612.44077v1" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Wei Liu, Jiaqi Cheng, Zhaoren Zhou et al. · 预印本 — Scaling bimanual robotic manipulation requires large-scale action trajectories, yet collecting such data is costly. Existing simulation pipelines rely on labor-intensive asset annotation lacking manipulation semantics, while LLM-generated task programs frequently fail…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:632805ac66c38da5</id>
+    <title>Learning Decision-Aware Forward Dynamics with Path-Conditioned Risk for Humanoid Navigation</title>
+    <link href="https://arxiv.org/abs/2612.44446v1" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Hanjun Kim, Dong-Guw Lee, Ayoung Kim · 预印本 — Safe humanoid navigation on stairs and cluttered terrain requires anticipating how a walking policy responds to commands. Learned forward dynamics models (FDMs) predict motion and failure risk, but accuracy on recorded trajectories (rollouts) does not ensure reliable risk r…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:bb8dcaaac288f5f6</id>
+    <title>EgoTUI: Egocentric Tactile Universal Interface from Human to Humanoid</title>
+    <link href="https://arxiv.org/abs/2612.44148v1" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Junhang Wei, Wenjia Li, Chaofan Zhang et al. · 预印本 — Egocentric human video scales dexterous manipulation data collection yet lacks the high-dimensional tactile sensing needed for contact-rich tasks. Parallel-jaw grippers and bulky visuotactile sensors make data collection with bare hands unfeasible, whereas tactile g…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:ef97f548e38e3bcd</id>
+    <title>BEHAVIOR Humanoid: A Large-scale Loco-manipulation Simulation Benchmark for Whole-body Intelligence</title>
+    <link href="https://arxiv.org/abs/2612.44088v1" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Pengyu Mo, Po-Yun Cheng, Chao-Chin Cheng et al. · 预印本 — Many everyday tasks in human environments require coordinated whole-body motion of legs and hands. Humanoid robots are well suited to these tasks because their embodiment fits spaces and objects designed for humans. Humanoid policies are evolving rapidly, but pro…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:bf13449db1230506</id>
+    <title>Weekly Robotics #391</title>
+    <link href="https://weeklyrobotics.com/weekly-robotics-391" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Weekly Robotics · 前沿动态 — Today in Weekly Robotics: Accelerated training for humanoids, two web simulators for interesting research, wheeled humanoids taking over, Nav2 vs. a VLA-based navigation, and more.</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:54e74ca47be2cacb</id>
+    <title>NEO Salt Flats</title>
+    <link href="https://www.youtube.com/watch?v=nDaCgEdCCyw" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="industry" />
+    <summary type="text">1X Technologies · 真机与系统 — 2026 Is Almost Over About 1X: 1X is an AI robotics company that develops safe, intelligent humanoid robots designed to work alongside humans. Founded in 2014, 1X is headquartered in both San Francisco Bay and Norway.</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:ec953891f7b07423</id>
+    <title>谁在卖造人形机器人的机器？</title>
+    <link href="https://www.tmtpost.com/8255029.html" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="industry" />
+    <summary type="text">具身志 · 产业动态 — 从汽车零部件到人形机器人关节，制造装备企业迎来了新订单。但这一次，它们设计的生产线，还要跟上人形机器人产品不断迭代的速度。</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:4b4a46c7433f635b</id>
+    <title>川崎重工CEO公开质疑人形机器人量产价值，“样样都会” 可能变成 “样样不精”</title>
+    <link href="https://www.robot-china.com/news/202612/28/97886.html" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="industry" />
+    <summary type="text">中国机器人网 · 产业动态</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:2c6a41a1a1211101</id>
+    <title>Steel: Scaling Simulation Across Robots, Tasks, and Worlds</title>
+    <link href="https://www.skild.ai/blogs/steel" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Skild AI · 前沿动态 — Together with NVIDIA, we're introducing Steel, a GPU-accelerated rigid-body dynamics solver for the open-source Newton physics engine, delivering 3.8× PhysX's simulation…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:a07258c3bbf28425</id>
+    <title>CES 2027前瞻：物理AI走到台前，机器人迎来商业化落地大考</title>
+    <link href="https://www.tmtpost.com/8254671.html" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="industry" />
+    <summary type="text">机器最前线 · 产业动态 — 拼的不只是产品力</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:7323b2b650e34be9</id>
+    <title>人形机器人“坐进”挖掘机：西松建设与Donut Robotics探索既有工程机械自主作业</title>
+    <link href="https://www.robot-china.com/news/202612/25/97874.html" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="industry" />
+    <summary type="text">中国机器人网 · 产业动态</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:b9d5291e217e54bf</id>
+    <title>软银与大和房屋联手测试人形机器人：从铺设地板做起，缓解日本建筑业用工荒</title>
+    <link href="https://www.robot-china.com/news/202612/25/97872.html" rel="alternate" />
+    <updated>2026-12-28T08:00:00+08:00</updated>
+    <category term="industry" />
+    <summary type="text">中国机器人网 · 产业动态</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:1f6a8730334ee15d</id>
+    <title>Sizing Humanoid Actuators from Constraint Activity in Torque-Conditioned Whole-Body Policies</title>
+    <link href="https://arxiv.org/abs/2612.43538v1" rel="alternate" />
+    <updated>2026-12-27T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Filippo Luca Ferretti, Fabio Bergonti, Melissa Taliani et al. · 预印本 — Actuator requirements depend on motions produced by controllers that are often developed after hardware selection. We present a simulation-based sizing workflow using whole-body motion-tracking policies conditioned on per-joint peak-torque ratings.…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:2a212936751066f0</id>
+    <title>TurnMimic: Preserving Hand Trajectories During Humanoid Turns</title>
+    <link href="https://arxiv.org/abs/2612.43292v1" rel="alternate" />
+    <updated>2026-12-27T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Mingyu Ma, Zejian Kang, Rui Qian et al. · 预印本 — On a humanoid with a fixed neck, looking sideways turns the shoulders and can pull both hands off course. TurnMimic edits the turn to preserve the original hand trajectories. It delays rotation when an arm approaches full extension and adjusts earlier motor commands to c…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:74dccbbb8386a684</id>
+    <title>DexTacMimic: Toward Long-Horizon Dexterous Manipulation via Touch World Modeling</title>
+    <link href="https://arxiv.org/abs/2612.43260v1" rel="alternate" />
+    <updated>2026-12-27T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Yibiao Hu, Haoyu Zhao, Xudong Wang et al. · 预印本 — Visuomotor imitation policies learn complex manipulation skills from demonstrations, yet they must infer grasp stability from images and proprioception. When the fingers obscure the object, a policy may miss the onset of slip and continue to the next stage after losing…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:788c3430a8441642</id>
+    <title>FARVLA: A Force-Aligned Real2Sim2Real Pipeline with Residual Reinforcement Learning for Force-Aware VLA Models</title>
+    <link href="https://arxiv.org/abs/2612.43532v1" rel="alternate" />
+    <updated>2026-12-27T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Jiawei Gu, Yao Li, Shikun Lyu et al. · 预印本 — Force-aware vision-language-action (VLA) models learn contact-rich manipulation from demonstrations, but collecting additional real-world interactions for reinforcement learning (RL) is costly. Training in simulation offers a way to refine these policies, yet discrepancies…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:79eca8bf11eac547</id>
+    <title>Feedback-Aware Task Grounding for Embodied Robots under Incomplete Human Guidance</title>
+    <link href="https://arxiv.org/abs/2612.43354v1" rel="alternate" />
+    <updated>2026-12-27T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Yiwei Liu, Luwei Yang, Dongliang Zheng · 预印本 — Interactive disambiguation enables assistive robots to resolve ambiguous user instructions by querying the human before acting. Existing policies, however, rely on an ideal-answerer assumption: any attribute separating visual candidates can be resolved by the user on dema…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:b01d0f3d625821e5</id>
+    <title>The Same Action in Every Country: Measuring Cultural Etiquette in Language Model Planners for Humanoid Robots</title>
+    <link href="https://arxiv.org/abs/2612.43528v1" rel="alternate" />
+    <updated>2026-12-27T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Huichan Seo · 预印本 — Language models increasingly plan the actions of robots, including humanoids that work in homes. There, the polite action depends on the country: a gift is usually opened in front of the giver in Germany and put aside in China. We test whether the country changes the action that a model selects for…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:c92f648b348e7094</id>
+    <title>Giving LLM Agents a Body: Zero-Shot Whole-Body Operation of Humanoid Robots</title>
+    <link href="https://arxiv.org/abs/2612.43096v1" rel="alternate" />
+    <updated>2026-12-27T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Yan Gong, Zheng Chu, Hari Mohan Pandey et al. · 预印本 — LLM agents such as Codex and OpenCode live in the world of software. We extend them into the physical world by giving them a body. An off-the-shelf command-line (CLI) agent can then operate a full humanoid robot: it walks, squats, and uses both hands to finish hous…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:5b60d286acb97e00</id>
+    <title>MidRobo: Verifiable Data Synthesis and Mid-Training for Embodied Coding Agents</title>
+    <link href="https://arxiv.org/abs/2612.43021v1" rel="alternate" />
+    <updated>2026-12-26T08:00:00+08:00</updated>
+    <category term="tech" />
+    <summary type="text">Hengyu Shi, Cuijie Xu, Yaqing Sheng et al. · 预印本 — Pre-trained multimodal foundation models excel at visual reasoning and coding, making executable code a natural hardware-agnostic interface for robot control. Yet general pre-training involves no physical robot interaction. Models are rarely trained to map visual obse…</summary>
+  </entry>
+</feed>

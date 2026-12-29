@@ -11,26 +11,43 @@ import shutil
 import time
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
 from .digest import list_digests
 from .feedback import FeedbackEngine, apply_feedback_to_items
-from .models import now_iso
+from .framework import VALID_CHAIN_IDS, VALID_DIAGNOSIS_CODES, build_framework_payload
+from .models import now_iso, safe_url
 from .research import load_theses
-from .storage import RadarStorage
+from .storage import RadarStorage, build_hourly_pulse_from_items
+from .taxonomy import (
+    COMPLIANCE_MARKETS,
+    COMPLIANCE_MORPHOLOGIES,
+    COMPLIANCE_SUBSYSTEMS,
+    GUIDELINE_REF,
+    build_taxonomy_payload,
+    extract_deadline_info,
+    generate_pro_key,
+    is_tracked_standard,
+    parse_ref_datetime,
+)
+
+
+def _write_text_atomic(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_name(f".{path.name}.tmp.{os.getpid()}")
+    tmp_path.write_text(content, encoding="utf-8")
+    os.replace(tmp_path, path)
 
 
 def _write_json_atomic(path: Path, payload: dict[str, Any], *, compact: bool = False) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_name(f".{path.name}.tmp.{os.getpid()}")
     if compact:
         content = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     else:
         content = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
-    tmp_path.write_text(content, encoding="utf-8")
-    os.replace(tmp_path, path)
+    _write_text_atomic(path, content)
 
 
 _CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
@@ -176,7 +193,7 @@ def _minify_js(js_text: str) -> str:
     return "\n".join(lines) + ("\n" if lines else "")
 
 
-_REDUNDANT_PUBLIC_KEYS = ("thumbnail_url", "first_seen", "last_seen")
+_REDUNDANT_PUBLIC_KEYS = ("thumbnail_url", "last_seen")
 _FLASH_NEWS_RE = re.compile(r"早报|Daily|快讯|短讯|速递", re.I)
 
 
@@ -422,26 +439,96 @@ def export_all(
         "status_changes": status_changes,
     }
 
+    theses_list = list(theses_doc.get("theses") or [])
+    theses_payload: dict[str, Any] = {
+        "version": int(theses_doc.get("version") or 1),
+        "generated_at": ts,
+        "updated_at": str(theses_doc.get("updated_at") or ts[:10]),
+        "count": len(theses_list),
+        "theses": theses_list,
+    }
+    taxonomy_payload = build_taxonomy_payload(projects, ts, public_safe=True)
+    pub_safe_items = _redact_items_for_public_artifacts(projects)
+    analytics_local = _build_standards_analytics(pub_safe_items, ts)
+    standards_payload: dict[str, Any] = {
+        "generated_at": ts,
+        "total": len(analytics_local["standards"]),
+        "stage_counts": analytics_local["stage_counts"],
+        "open_deadlines_count": len(analytics_local["deadlines"]),
+        "level_breakdown": analytics_local["level_breakdown"],
+        "deadlines": analytics_local["deadlines"],
+        "top_orgs": analytics_local["top_orgs"],
+        "top_committees": analytics_local["top_committees"],
+        "items": analytics_local["standards"],
+    }
+    hourly_pulse = storage.build_hourly_pulse(
+        projects=projects,
+        ref_ts=ts,
+        open_deadlines_count=len(analytics_local["deadlines"]),
+    )
+    meta_payload["hourly_pulse"] = hourly_pulse
+
+    framework_payload = build_framework_payload(
+        pub_safe_items,
+        library_dir=library_dir,
+        generated_at=ts,
+    )
+
     paths = {
         "meta": out / "meta.json",
         "radar": out / "radar.json",
+        "standards": out / "standards.json",
         "sources": out / "sources.json",
         "changes": out / "changes.json",
         "feedback_profile": out / "feedback_profile.json",
         "digests": out / "digests.json",
+        "theses": out / "theses.json",
+        "taxonomy": out / "taxonomy.json",
+        "framework": out / "framework.json",
     }
     _write_json_atomic(paths["meta"], meta_payload)
     _write_json_atomic(paths["radar"], radar_payload)
+    _write_json_atomic(paths["standards"], standards_payload)
     _write_json_atomic(paths["sources"], sources_payload)
     _write_json_atomic(paths["changes"], changes_payload)
     _write_json_atomic(paths["feedback_profile"], fb_profile)
     _write_json_atomic(paths["digests"], digests_payload)
+    _write_json_atomic(paths["theses"], theses_payload)
+    _write_json_atomic(paths["taxonomy"], taxonomy_payload)
+    _write_json_atomic(paths["framework"], framework_payload)
     # Mirror public-safe editorial curation config for localhost dev server
     ed_cfg = _load_editorial_config(site_dir=out.parent)
     if ed_cfg:
         ed_out = out / "editorial.json"
         _write_json_atomic(ed_out, ed_cfg)
         paths["editorial"] = ed_out
+
+    # When exporting into site/data where site/index.html exists, also write public-safe AI-native root feeds
+    if out.name == "data" and (out.parent / "index.html").is_file():
+        raw_sp = [e for e in (digests_grouped.get("special") or []) if isinstance(e, dict)]
+        any_sp_free = any(bool(e.get("free_full")) for e in raw_sp)
+        pub_sp = [
+            _sanitize_digest_for_public_artifact(
+                e, full_text=(bool(e.get("free_full")) if any_sp_free else idx == 0)
+            )
+            for idx, e in enumerate(raw_sp)
+        ]
+        pub_wk = [
+            _sanitize_digest_for_public_artifact(e, full_text=(idx == 0))
+            for idx, e in enumerate(digests_grouped["weekly"])
+            if isinstance(e, dict)
+        ]
+        root_paths = write_ai_native_artifacts(
+            out.parent,
+            generated_at=ts,
+            public_items=pub_safe_items,
+            taxonomy=taxonomy_payload,
+            theses=theses_list,
+            public_special=pub_sp,
+            public_weekly=pub_wk,
+            framework=framework_payload,
+        )
+        paths.update(root_paths)
     return paths
 
 
@@ -492,22 +579,98 @@ def sanitize_editorial_markdown(markdown: str) -> str:
         if _KITCHEN_LINE_RE.match(line):
             continue
         cleaned = re.sub(r"（深度逐篇解读）|（含同期追溯补录[^）]*）", "", line)
+        cleaned = re.sub(r"（[^）]*防遗漏[^）]*）", "", cleaned)
+        cleaned = cleaned.replace("二、防遗漏高信号盲区（Under-the-Radar Picks）", "二、易被忽略的重要动态")
+        cleaned = cleaned.replace("防遗漏高信号盲区", "易被忽略的重要动态")
+        cleaned = cleaned.replace("防遗漏盲区", "补充动态")
+        cleaned = cleaned.replace("高信号情报", "重点动态")
+        cleaned = cleaned.replace("高信号动态", "重点动态")
+        cleaned = re.sub(r"；\*注：[^*]*`metadata_fallback`[^*]*\*", "", cleaned)
+        cleaned = re.sub(r"\*归档范围(?:如实)?说明\*[:：][^\n]+", "", cleaned)
+        cleaned = re.sub(r"\s*`?归档[:：]\s*sources/[^`\n]+`?", "", cleaned)
+        cleaned = cleaned.replace("本雷达库", "公开数据")
+        cleaned = cleaned.replace("雷达库", "公开数据")
+        cleaned = cleaned.replace("实时快照", "公开汇总")
+        cleaned = cleaned.replace("每小时增量", "最新动态")
+        # Strip inline backstage labels like （`metadata_fallback`）
+        cleaned = re.sub(r"`?metadata_fallback`?", "", cleaned)
+        # Skip lines that become empty after stripping archive explanation notes
+        if line.strip() and not cleaned.strip():
+            continue
         kept_lines.append(cleaned)
     return "\n".join(kept_lines).strip()
 
 
-def _extract_preview_markdown(markdown: str, max_paragraphs: int = 2) -> str:
-    """Return only the leading editorial overview for Pro-gated digests (no full-body leakage)."""
+def _extract_preview_markdown(
+    markdown: str,
+    max_paragraphs: int | None = None,
+    *,
+    max_chars: int = 1150,
+) -> str:
+    """Return a real ~30% opening preview (~1,100 chars, including opening analysis & first table) for locked digests."""
     cleaned = sanitize_editorial_markdown(markdown)
-    blocks: list[str] = []
-    for line in cleaned.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("# ") or re.match(r"^---+$", stripped):
+    if not cleaned:
+        return ""
+
+    # Group contiguous lines (such as a Markdown table or bullet list) into coherent blocks
+    logical_blocks: list[str] = []
+    cur_lines: list[str] = []
+    for raw_line in cleaned.splitlines():
+        stripped = raw_line.strip()
+        if not stripped:
+            if cur_lines:
+                logical_blocks.append("\n".join(cur_lines))
+                cur_lines = []
             continue
-        blocks.append(stripped)
-        if len(blocks) >= max_paragraphs:
+        if not logical_blocks and not cur_lines and stripped.startswith("# "):
+            continue
+        if re.match(r"^---+$", stripped):
+            if cur_lines:
+                logical_blocks.append("\n".join(cur_lines))
+                cur_lines = []
+            continue
+        cur_lines.append(stripped)
+    if cur_lines:
+        logical_blocks.append("\n".join(cur_lines))
+
+    if not logical_blocks:
+        return ""
+
+    if max_paragraphs is not None:
+        return "\n\n".join(logical_blocks[: max(1, max_paragraphs)])
+
+    # For short synthetic test texts (< 400 chars), cap at 2 blocks (and never expose the final block)
+    total_len = len(cleaned)
+    if total_len < 400:
+        cap_blocks = min(2, max(1, len(logical_blocks) - 1)) if len(logical_blocks) >= 2 else 1
+        return "\n\n".join(logical_blocks[:cap_blocks])
+
+    char_budget = min(max_chars, max(360, int(total_len * 0.35)))
+    max_allowed_blocks = max(1, len(logical_blocks) - 1) if len(logical_blocks) >= 2 else 1
+    chosen: list[str] = []
+    used_chars = 0
+    for idx, blk in enumerate(logical_blocks):
+        if idx >= max_allowed_blocks:
             break
-    return "\n\n".join(blocks)
+        if chosen and used_chars + len(blk) > char_budget:
+            # If the current block is a Markdown table and we still have room for its header + top rows, include top rows
+            blk_lines = blk.splitlines()
+            if len(blk_lines) >= 3 and blk_lines[0].startswith("|") and "---" in blk_lines[1]:
+                kept_tbl = blk_lines[:2]
+                cur_tbl_len = len(blk_lines[0]) + len(blk_lines[1]) + 2
+                for row_ln in blk_lines[2:]:
+                    if used_chars + cur_tbl_len + len(row_ln) > char_budget + 140 and len(kept_tbl) >= 4:
+                        break
+                    kept_tbl.append(row_ln)
+                    cur_tbl_len += len(row_ln) + 1
+                if len(kept_tbl) >= 3:
+                    chosen.append("\n".join(kept_tbl))
+            break
+        chosen.append(blk)
+        used_chars += len(blk) + 2
+        if used_chars >= char_budget:
+            break
+    return "\n\n".join(chosen)
 
 
 def _read_json_optional(path: Path) -> dict[str, Any]:
@@ -637,6 +800,7 @@ def _build_frontpage_payload(
     deadlines: list[dict[str, Any]],
     video_items: list[dict[str, Any]],
     public_items: list[dict[str, Any]],
+    framework: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build lightweight magazine Front Page payload for bootstrap.json (zero full bodies)."""
     cover_key = str(editorial.get("cover_key") or "").strip()
@@ -668,48 +832,100 @@ def _build_frontpage_payload(
         else None
     )
 
-    dossiers: list[dict[str, Any]] = []
-    if public_weekly and not (cover_period == "weekly" and cover_entry and cover_entry.get("key") == public_weekly[0].get("key")):
-        w0 = public_weekly[0]
-        dossiers.append({
-            "kind": "report",
-            "target_tab": "weekly",
-            "key": str(w0.get("key") or ""),
-            "kicker": "周期周报 · 免费全文试读" if not w0.get("locked") else "周期周报",
-            "title": _cap_text(str(w0.get("headline") or w0.get("title") or ""), 44),
-            "desc": _cap_text(str(w0.get("deck") or w0.get("summary") or ""), 84),
-        })
-    if public_monthly:
-        m0 = public_monthly[0]
-        dossiers.append({
-            "kind": "report",
-            "target_tab": "monthly",
-            "key": str(m0.get("key") or ""),
-            "kicker": "月度深度复盘 · Pro" if m0.get("locked") else "月度深度复盘",
-            "title": _cap_text(str(m0.get("headline") or m0.get("title") or ""), 44),
-            "desc": _cap_text(str(m0.get("deck") or m0.get("summary") or ""), 84),
-        })
-    if theses:
-        dossiers.append({
-            "kind": "report",
-            "target_tab": "theses",
-            "key": "",
-            "kicker": f"长期路线分歧台账 · {len(theses)} 项核心命题",
-            "title": "正反证据对照：跨期追踪具身行业真问题",
-            "desc": _cap_text(
-                " / ".join(str(t.get("category") or t.get("title") or "") for t in theses[:3]),
-                84,
+    fw_sum = (framework or {}).get("summary") if isinstance(framework, dict) else {}
+    if not isinstance(fw_sum, dict):
+        fw_sum = {}
+    matrix_cnt = int(fw_sum.get("matrix_tracks_count") or len((framework or {}).get("cross_matrix") or []) or 9)
+    shipments_cnt = int(fw_sum.get("shipments_count") or 0)
+    deals_cnt = int(fw_sum.get("funding_deals_count") or 0)
+    agi_cnt = int(fw_sum.get("agi_milestones_count") or 0)
+    policy_cnt = int(fw_sum.get("policy_decodings_count") or 0)
+
+    std_total = int((standards_summary or {}).get("total") or 0)
+    pillars: list[dict[str, Any]] = [
+        {
+            "id": "agi",
+            "chain_id": "agi_to_ceiling",
+            "code": "01",
+            "name": "AI 与大模型",
+            "support_formula": "通用模型进展 → 真实能力边界",
+            "essence": "看清通用大模型与世界模型能直接解决什么、在高频物理接触与毫秒级反应上还差在哪。",
+            "headline_metric": f"{agi_cnt} 项模型进展与边界" if agi_cnt > 0 else "AI 与大模型进展",
+            "target_view": "market",
+            "target_sub": "agi",
+        },
+        {
+            "id": "tech_industry",
+            "chain_id": "tech_to_industry",
+            "code": "02",
+            "name": "技术与量产",
+            "support_formula": "延迟功耗与寿命 → 进厂可行性",
+            "essence": "抛开纸面算力与花哨动作，按端侧控制延迟、整机功耗、零部件寿命和物料成本算清量产账。",
+            "headline_metric": f"{matrix_cnt} 个细分方向工程评估",
+            "target_view": "framework",
+            "target_sub": "matrix",
+        },
+        {
+            "id": "market",
+            "chain_id": "market_to_reality",
+            "code": "03",
+            "name": "出货与融资",
+            "support_formula": "实际交付与复购 → 商业兑现",
+            "essence": "对比企业宣传订单与已核实交付量，跟踪老客户有没有二次复购、回本周期多长、资金投向哪里。",
+            "headline_metric": (
+                f"{shipments_cnt} 家出货核实 · {deals_cnt} 笔融资"
+                if (shipments_cnt > 0 and deals_cnt > 0)
+                else (f"{shipments_cnt} 家厂商出货核实" if shipments_cnt > 0 else "出货与融资核实台账")
             ),
-        })
-    elif standards_summary.get("total"):
-        dossiers.append({
-            "kind": "standards",
-            "target_tab": "coalitions",
+            "target_view": "market",
+            "target_sub": "shipments",
+        },
+        {
+            "id": "standard_policy",
+            "chain_id": "standard_to_policy",
+            "code": "04",
+            "name": "政策与标准",
+            "support_formula": "起草单位与强标 → 准入门槛",
+            "essence": "看谁在牵头制定规则、9 项强制性安全标准卡在哪里、国家训练场与采购政策重点支持什么。",
+            "headline_metric": (
+                f"{std_total} 项标准全库免费开放"
+                if std_total > 0
+                else (f"{policy_cnt} 项政策解读 · 50 子门类" if policy_cnt > 0 else "政策与标准全库免费")
+            ),
+            "target_view": "standards",
+            "target_sub": "policy-lens",
+        },
+    ]
+
+    dossiers: list[dict[str, Any]] = [
+        {
+            "kind": "view",
+            "target_view": "framework",
+            "target_tab": "matrix",
             "key": "",
-            "kicker": f"标准图谱 · {standards_summary.get('total')} 项核心标准",
-            "title": "起草单位与归口标委会全景分布",
-            "desc": "追踪国标、行标与国际标准六阶段生命周期及公示倒计时。",
-        })
+            "kicker": "行业判断 · 细分方向对比",
+            "title": f"{matrix_cnt} 个重点方向落地进度与工程卡点评估",
+            "desc": "从大模型进展、工程可靠性、实际交付复购与政策准入四个角度逐项核对。",
+        },
+        {
+            "kind": "view",
+            "target_view": "market",
+            "target_tab": "shipments",
+            "key": "",
+            "kicker": "出货与融资 · 逐家核实台账",
+            "title": "整机厂商宣传口径 vs 实际交付量 · 一二级投融资流向",
+            "desc": "区分框架意向书与真实进厂交付，跟踪单机回本周期与上下游重点融资记录。",
+        },
+        {
+            "kind": "view",
+            "target_view": "standards",
+            "target_tab": "policy-lens",
+            "key": "",
+            "kicker": "政策与标准 · 全库免费开放",
+            "title": "起草单位查询、征求意见倒计时与 50 子门类合规自检",
+            "desc": "免费开放全部标准起草单位名单、历次进度节点、2026 标准体系分布与产品准入自检清单。",
+        },
+    ]
 
     # Featured interview video (honors editorial override, else latest interview)
     wanted_vid = str(editorial.get("featured_video_id") or "").strip()
@@ -752,10 +968,953 @@ def _build_frontpage_payload(
 
     return {
         "cover": cover,
+        "pillars": pillars,
         "dossiers": dossiers[:3],
         "deadlines": deadlines[:3],
         "featured_video": featured_video,
         "editor_notes": editor_notes,
+    }
+
+
+# ---------------------------------------------------------------------------
+# AI-Native & Syndication Artifacts (llms.txt, llms-full.txt, feed.xml, openapi.json)
+# ---------------------------------------------------------------------------
+
+
+def _redact_items_for_public_artifacts(raw_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Produce sorted public items (full public standard details retained; zero downvoted/internal fields)."""
+    out: list[dict[str, Any]] = []
+    for raw in raw_items or []:
+        if not isinstance(raw, dict):
+            continue
+        fb = raw.get("feedback")
+        if isinstance(fb, dict) and fb.get("vote") == "down":
+            continue
+        cleaned = enrich_item_presentation(
+            {k: v for k, v in raw.items() if k not in _PUBLIC_INTERNAL_ITEM_KEYS}
+        )
+        d_orgs = [str(x) for x in (cleaned.get("drafting_orgs") or []) if str(x).strip()]
+        if d_orgs:
+            cleaned["drafting_orgs"] = d_orgs
+            cleaned["drafting_orgs_count"] = len(d_orgs)
+            cleaned["drafting_orgs_preview"] = d_orgs[:3]
+        evs = list(cleaned.get("events") or [])
+        if evs:
+            cleaned["events_count"] = len(evs)
+        out.append(_slim_public_item(cleaned))
+    out.sort(key=_sort_date_key, reverse=True)
+    return out
+
+
+def _sanitize_digest_for_public_artifact(entry: dict[str, Any], *, full_text: bool) -> dict[str, Any]:
+    d_copy = {k: v for k, v in entry.items() if k != "archived_count"}
+    raw_md = str(d_copy.get("markdown") or "")
+    if full_text:
+        d_copy["markdown"] = sanitize_editorial_markdown(raw_md)
+        d_copy["locked"] = False
+    else:
+        d_copy["markdown"] = ""
+        d_copy["preview_markdown"] = _extract_preview_markdown(raw_md)
+        d_copy["locked"] = True
+    d_copy["items"] = [
+        {k: v for k, v in d_it.items() if k not in _PUBLIC_INTERNAL_DIGEST_ITEM_KEYS}
+        for d_it in (d_copy.get("items") or [])
+        if isinstance(d_it, dict)
+    ][: (50 if full_text else 5)]
+    return d_copy
+
+
+def _to_rfc3339(raw_ts: str | None, fallback_ts: str) -> str:
+    s = str(raw_ts or "").strip()
+    if re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$", s):
+        return s
+    m = re.match(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})", s)
+    if m:
+        return f"{m.group(1)}-{m.group(2).zfill(2)}-{m.group(3).zfill(2)}T08:00:00+08:00"
+    if re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$", fallback_ts):
+        return fallback_ts
+    return now_iso()
+
+
+def _collect_open_deadlines(public_items: list[dict[str, Any]], ref_ts: str) -> list[dict[str, Any]]:
+    ref_dt = parse_ref_datetime(ref_ts)
+    deadlines: list[dict[str, Any]] = []
+    for it in public_items:
+        dl_str, days_left = extract_deadline_info(it, ref_dt)
+        if days_left is None:
+            continue
+        deadlines.append(
+            {
+                "id": str(it.get("id") or it.get("project_key") or ""),
+                "code": str(it.get("std_code") or it.get("plan_code") or it.get("level") or "标准"),
+                "title": str(it.get("title") or ""),
+                "status": str(it.get("status") or ""),
+                "org": str(it.get("org") or ""),
+                "deadline": dl_str,
+                "days_left": days_left,
+                "drafting_orgs_count": int(it.get("drafting_orgs_count") or 0),
+                "url": str(it.get("url") or ""),
+            }
+        )
+    deadlines.sort(key=lambda x: (x["days_left"], x["deadline"], x["title"]))
+    return deadlines
+
+
+def build_llms_txt_content(
+    *,
+    generated_at: str,
+    public_items: list[dict[str, Any]],
+    taxonomy: dict[str, Any],
+    theses: list[dict[str, Any]],
+    public_special: list[dict[str, Any]],
+    public_weekly: list[dict[str, Any]],
+    framework: dict[str, Any] | None = None,
+    base_url: str = "https://robotics.elizen.me",
+) -> str:
+    """Build concise Markdown index conforming to llmstxt.org specification."""
+    base = base_url.rstrip("/")
+    fw = framework if (isinstance(framework, dict) and framework.get("chains")) else build_framework_payload(public_items, generated_at=generated_at)
+    fw_sum = fw.get("summary") or {}
+    tax_sum = (taxonomy or {}).get("summary") or {}
+    deadlines = _collect_open_deadlines(public_items, generated_at)
+
+    lines: list[str] = [
+        "# 具身智能与标准动态雷达 (Embodied AI & Standard Radar)",
+        "",
+        f"> 面向具身智能与人形机器人领域的实时监测与行业判断平台（{base}/）。围绕四条主线——**AI 与大模型**（通用模型能解决什么、还差在哪）、**技术与量产**（延迟功耗、零部件寿命与物料成本能不能进厂）、**出货与融资**（核实后的实际交付量、客户复购与资金流向）、**政策与标准**（全库免费开放全部起草单位、征求意见倒计时、50 子门类与产品合规自检）——每小时自动巡检更新。",
+        "",
+        f"快照时间：{generated_at} | 公开动态：{len(public_items)} 条 | 细分方向评估：{fw_sum.get('matrix_tracks_count', 0)} 项 | 出货核实台账：{fw_sum.get('shipments_count', 0)} 家 | 重点融资样本：{fw_sum.get('funding_deals_count', 0)} 笔 | 核心分歧问题：{len(theses)} 项 | 2026标准体系映射：{tax_sum.get('mapped_standards_count', 0)} 项（正在公示 {len(deadlines)} 项）",
+        "",
+        "## 开放数据文件与接口 (Machine-Readable Endpoints)",
+        "",
+        f"- [行业判断与出货融资核实台账 (framework.json)]({base}/data/framework.json): 四个判断维度、细分方向落地进度评估、整机出货核实台账、投融资记录、大模型边界与政策标准解读。",
+        f"- [政策与标准全库数据 (standards.json)]({base}/data/standards.json): 免费开放全部核心标准、完整起草单位名单、历次状态变更时间线、主要参与单位 Top 20 与公示倒计时。",
+        f"- [公开全量知识库 (llms-full.txt)]({base}/llms-full.txt): 包含行业判断评估表、头部整机核实交付与投融资台账、政策与标准全库（含 50 子门类与公示窗口）、路线分歧实证及免费研报摘要。",
+        f"- [OpenAPI 3.1 接口规范 (openapi.json)]({base}/openapi.json): `/api/v1/*` 全部开放接口契约（实时增量、行业判断、出货融资、标准全库、路线分歧、公示倒计时、50子门类、合规自检与深度研报订阅接口）。",
+        f"- [Atom 1.0 聚合订阅 (feed.xml)]({base}/feed.xml): 核心动态与免费研报订阅流。",
+        f"- [行业判断 API (/api/v1/framework)]({base}/api/v1/framework): 支持 `?diagnosis=inflection|engineering_gap|stack_shift|hype_risk` 与 `?chain=` 查询。",
+        f"- [出货与融资台账 API (/api/v1/market)]({base}/api/v1/market): 支持 `?section=shipments|funding|agi` 与 `?q=` 检索宣传订单 vs 核实交付及资金流向。",
+        f"- [政策与标准全库 API (/api/v1/standards)]({base}/api/v1/standards): 支持 `?stage=&org=&q=` 检索全部标准与完整起草单位。",
+        f"- [长期技术与商业路线分歧台账 (theses.json)]({base}/data/theses.json): 正反一手实证、关联标准与观察指标。",
+        f"- [2026 国家标准体系 50 子门类与合规规则 (taxonomy.json)]({base}/data/taxonomy.json): 6 大板块 50 子门类覆盖度与多构型产品合规自检数据。",
+        "",
+        "## 四个行业判断维度 (Four Analytical Lines)",
+        "",
+    ]
+
+    for ch in fw.get("chains") or []:
+        cid = str(ch.get("id") or "")
+        lines.append(
+            f"- [{ch.get('kicker')}: {ch.get('title')}]({base}/?view=framework&tab=chains): {_cap_text(str(ch.get('essence_rule') or ''), 140)}（`{cid}`）"
+        )
+
+    lines.extend(["", "## 免费公开深度研报 (Open Reports)", ""])
+    free_reports: list[tuple[str, dict[str, Any]]] = []
+    for sp in public_special:
+        if not sp.get("locked"):
+            free_reports.append(("special", sp))
+    for wk in public_weekly:
+        if not wk.get("locked"):
+            free_reports.append(("weekly", wk))
+
+    if free_reports:
+        for period, rep in free_reports:
+            key = str(rep.get("key") or "")
+            title = str(rep.get("headline") or rep.get("title") or key)
+            deck = _cap_text(str(rep.get("deck") or rep.get("summary") or ""), 140)
+            lines.append(f"- [{title}]({base}/?view=reports&tab={period}&key={key}): {deck}")
+    else:
+        lines.append(f"- [深度研报频道]({base}/?view=reports): 最新一期周报与封面深度专题开放免费阅读。")
+
+    lines.extend(["", "## 长期关键分歧与正反实证 (Core Route Questions)", ""])
+    for t in theses[:12]:
+        tid = str(t.get("id") or t.get("slug") or "")
+        cat = str(t.get("category") or "")
+        ttl = str(t.get("title") or "")
+        verdict = _cap_text(str(t.get("verdict") or ""), 130)
+        lines.append(f"- [{ttl}]({base}/?view=reports&tab=theses&thesis={tid}): [{cat}] {verdict}")
+
+    lines.extend(["", "## 政策与标准解读及近期公示窗口 (Policy & Open Deadlines)", ""])
+    for pol in (fw.get("policy_via_standards") or [])[:4]:
+        lines.append(
+            f"- [政策解读 · {pol.get('policy_intent_title')}]({base}/?view=standards&sub=policy-lens): {_cap_text(str(pol.get('underlying_policy_goal') or ''), 130)}"
+        )
+    for d in deadlines[:8]:
+        link = safe_url(d.get("url")) or f"{base}/?view=standards&sub=deadlines"
+        lines.append(
+            f"- [{d['title']}]({link}): 截止 {d['deadline']}（剩 {d['days_left']} 天） · `{d['code']}` · {d['status']} · {d['org']}"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## 本地 MCP Server 接入 (Model Context Protocol)",
+            "",
+            "- 启动命令：`python3 tracker.py mcp`（纯 Python 3 标准库 stdio JSON-RPC 2.0，零第三方依赖）",
+            "- 内置 10 项工具：`radar_framework_diagnose`、`radar_market_ledger`、`radar_search`、`radar_theses`、`radar_latest_digest`、`radar_deadlines`、`radar_standard_detail`、`radar_compliance_check`、`radar_taxonomy_matrix`、`radar_coalition_org`",
+            "- 内置 4 项资源：`radar://framework/4d-essence`、`radar://llms/overview`、`radar://theses/all`、`radar://taxonomy/2026-guidelines`",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def build_llms_full_txt_content(
+    *,
+    generated_at: str,
+    public_items: list[dict[str, Any]],
+    taxonomy: dict[str, Any],
+    theses: list[dict[str, Any]],
+    public_special: list[dict[str, Any]],
+    public_weekly: list[dict[str, Any]],
+    framework: dict[str, Any] | None = None,
+    base_url: str = "https://robotics.elizen.me",
+) -> str:
+    """Build full public Markdown knowledge base (strictly zero Pro-locked content or backstage source configs)."""
+    base = base_url.rstrip("/")
+    fw = framework if (isinstance(framework, dict) and framework.get("chains")) else build_framework_payload(public_items, generated_at=generated_at)
+    ledgers = fw.get("market_ledgers") or {}
+    shipments = ledgers.get("shipments") or []
+    funding = ledgers.get("funding") if isinstance(ledgers.get("funding"), dict) else {}
+    agi_list = ledgers.get("agi_spillover") or []
+    tax_sum = (taxonomy or {}).get("summary") or {}
+    deadlines = _collect_open_deadlines(public_items, generated_at)
+
+    lines: list[str] = [
+        "# 具身智能与标准动态雷达 · 公开全量知识库 (llms-full.txt)",
+        "",
+        f"- **站点地址**：{base}/",
+        f"- **数据快照**：{generated_at}",
+        f"- **核心判断**：{fw.get('thesis_statement') or ''}",
+        "- **公开数据边界说明**：全站实时动态、行业判断、整机出货与投融资核实台账、政策与标准全库（含完整起草单位与状态节点）、封面专题与最新周报均免费公开；不含内部采集源配置、偏好权重或深度研报订阅专栏的付费往期全文。",
+        "",
+        "## 一、行业判断：四个核心判断维度与细分方向评估表",
+        "",
+    ]
+
+    for ch in fw.get("chains") or []:
+        lines.extend(
+            [
+                f"### 1.{ch.get('order', 1)} {ch.get('kicker')} — {ch.get('title')}（`{ch.get('id')}`）",
+                f"- **常见现象**：{ch.get('phenomenon')}",
+                f"- **关键变量**：{'；'.join(str(x) for x in (ch.get('support_variables') or []))}",
+                f"- **判断标准**：**{ch.get('essence_rule')}**",
+                f"- **核验问题**：{' / '.join(str(x) for x in (ch.get('falsification_questions') or []))}",
+                "",
+            ]
+        )
+
+    if fw.get("cross_matrix"):
+        lines.extend(
+            [
+                "### 细分方向落地进度评估表（开始落地 / 卡在工程关 / 路线在变 / 宣传过热）",
+                "",
+                "| 细分方向 | 当前状态 | AI 与大模型 | 技术与量产 | 出货与融资 | 政策与标准 | 结论与行动建议 |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for row in fw.get("cross_matrix") or []:
+            agi_c = f"{row['agi_signal'].get('level', '')}：{row['agi_signal'].get('detail', '')}".replace("|", "｜")
+            tech_c = f"{row['tech_industry_signal'].get('level', '')}：{row['tech_industry_signal'].get('detail', '')}".replace("|", "｜")
+            mkt_c = f"{row['market_signal'].get('level', '')}：{row['market_signal'].get('detail', '')}".replace("|", "｜")
+            pol_c = f"{row['policy_standard_signal'].get('level', '')}：{row['policy_standard_signal'].get('detail', '')}".replace("|", "｜")
+            verdict_c = f"{row.get('essence_verdict', '')}（建议：{row.get('action_implication', '')}）".replace("|", "｜")
+            lines.append(
+                f"| **{row.get('track_name')}** | **{row.get('diagnosis')}** | {agi_c} | {tech_c} | {mkt_c} | {pol_c} | {verdict_c} |"
+            )
+        lines.append("")
+
+    if fw.get("case_decodings"):
+        lines.extend(["### 典型现象与产业原因拆解", ""])
+        for c in fw.get("case_decodings") or []:
+            lines.extend(
+                [
+                    f"- **{c.get('title')}**（主维度：`{c.get('primary_chain')}`，{c.get('date', '')}）",
+                    f"  - 现象：{c.get('surface_phenomenon')}",
+                    f"  - 原因拆解：{c.get('structural_breakdown')}",
+                    f"  - 多方印证：{c.get('cross_check')}",
+                    f"  - 结论：**{c.get('essence_takeaway')}**",
+                ]
+            )
+        lines.append("")
+
+    lines.extend(["## 二、出货与融资台账：整机厂商核实交付、一二级资金流向与大模型能力边界", ""])
+    if shipments:
+        lines.extend(
+            [
+                "### 2.1 企业公开宣传口径 vs 已核实交付台账",
+                "",
+                "| 企业 | 区域 | 代表产品/构型 | 企业公开宣传口径 | 已核实交付与在岗规模 | 商业阶段与回本周期 | 证据等级 |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for s in shipments:
+            lines.append(
+                f"| **{str(s.get('company') or '').replace('|', '｜')}** | {s.get('region')} | "
+                f"{str(s.get('flagship_product') or '').replace('|', '｜')}（{str(s.get('morphology') or '').replace('|', '｜')}） | "
+                f"{str(s.get('claimed_narrative') or '').replace('|', '｜')} | "
+                f"**{str(s.get('verified_delivery') or '').replace('|', '｜')}** | "
+                f"{str(s.get('commercial_stage') or '').replace('|', '｜')}｜{str(s.get('unit_economics') or '').replace('|', '｜')} | "
+                f"{str(s.get('evidence_tier') or '').replace('|', '｜')} |"
+            )
+        lines.append("")
+
+    if funding.get("rotation_summary") or funding.get("deals"):
+        lines.extend(["### 2.2 一二级市场资金流向与重点融资记录", ""])
+        for r in funding.get("rotation_summary") or []:
+            lines.append(f"- **{r.get('layer')}**（{r.get('trend')} · {r.get('share_hint')}）：{r.get('essence')}")
+        if funding.get("deals"):
+            lines.extend(
+                [
+                    "",
+                    "| 企业 | 区域 | 环节 | 轮次与金额 | 估值/规模 | 主要投资方 | 时间 | 备注 |",
+                    "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+                ]
+            )
+            for d in funding.get("deals") or []:
+                lines.append(
+                    f"| **{str(d.get('entity') or '').replace('|', '｜')}** | {d.get('region')} | {d.get('layer')} | "
+                    f"{str(d.get('round_and_amount') or '').replace('|', '｜')} | "
+                    f"{str(d.get('valuation_or_scale') or '').replace('|', '｜')} | "
+                    f"{str(d.get('key_backers') or '').replace('|', '｜')} | {d.get('date')} | "
+                    f"{str(d.get('essence_note') or '').replace('|', '｜')} |"
+                )
+        lines.append("")
+
+    if agi_list:
+        lines.extend(
+            [
+                "### 2.3 AI 与大模型关键进展及物理能力边界",
+                "",
+                "| 重要进展 | 机构 | 日期 | 解决的问题 | 可替代的旧方案 | 仍需真机攻关的硬门槛 |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for a in agi_list:
+            lines.append(
+                f"| **{str(a.get('milestone') or '').replace('|', '｜')}** | {a.get('org')} | {a.get('date')} | "
+                f"{str(a.get('capability_leap') or '').replace('|', '｜')} | "
+                f"{str(a.get('absorbed_stack') or '').replace('|', '｜')} | "
+                f"**{str(a.get('remaining_moat') or '').replace('|', '｜')}** |"
+            )
+        lines.append("")
+
+    lines.extend(["## 三、政策与标准：政策支持方向解读、50 子门类矩阵与近期公示窗口", ""])
+    if fw.get("policy_via_standards"):
+        lines.extend(["### 3.1 从标准推进与起草结构看国家产业政策支持重点", ""])
+        for pol in fw.get("policy_via_standards") or []:
+            codes_str = "、".join(f"`{c}`" for c in (pol.get("linked_standard_codes") or []))
+            lines.extend(
+                [
+                    f"- **{pol.get('policy_intent_title')}**（关联标准：{codes_str or '—'}）",
+                    f"  - 表面标准动作：{pol.get('surface_standard_signal')}",
+                    f"  - 底层政策意图：{pol.get('underlying_policy_goal')}",
+                    f"  - 受益方与壁垒：{pol.get('beneficiaries_and_barriers')}",
+                ]
+            )
+        lines.append("")
+
+    lines.extend(
+        [
+            f"### 3.2 国家人形机器人产业标准体系（2026版）6 大板块与 50 子门类全景矩阵（{(taxonomy or {}).get('guideline_ref') or GUIDELINE_REF}）",
+            "",
+            f"总计 6 大板块、50 个二级子门类；当前已映射标准 **{tax_sum.get('mapped_standards_count', 0)}** 项，已覆盖 **{tax_sum.get('covered_subcategories', 0)}** 个子门类，标准空白区（立项机会）**{tax_sum.get('whitespace_subcategories', 0)}** 个，强制性标准红线 **{tax_sum.get('mandatory_count', 0)}** 项。",
+            "",
+            "| 子门类代码 | 一级板块 | 子门类名称 | 收录数 | 强标数 | 状态标识 | 代表标准示例 |",
+            "| :--- | :--- | :--- | :---: | :---: | :--- | :--- |",
+        ]
+    )
+
+    for p in (taxonomy or {}).get("pillars") or []:
+        p_label = f"{p.get('code')} {p.get('name')}"
+        for sub in p.get("subcategories") or []:
+            samples = sub.get("sample_standards") or []
+            sample_txt = (
+                f"{samples[0].get('code') or ''} {samples[0].get('title') or ''}".strip()
+                if samples
+                else "—"
+            ).replace("|", "｜")
+            flag = "**空白区（立项机会）**" if sub.get("is_whitespace") else (
+                "**含强标红线**" if int(sub.get("mandatory_count") or 0) > 0 else "已覆盖"
+            )
+            lines.append(
+                f"| `{sub.get('code')}` | {p_label} | **{sub.get('name')}** | {sub.get('count', 0)} | {sub.get('mandatory_count', 0)} | {flag} | {sample_txt} |"
+            )
+
+    lines.extend(["", "## 二、正在公示与报批截止倒计时清单", ""])
+    if deadlines:
+        lines.extend(
+            [
+                "| 截止日期 | 剩余天数 | 编号/层级 | 当前阶段 | 标准名称 | 归口机构 |",
+                "| :--- | :---: | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for d in deadlines:
+            u = safe_url(d.get("url"))
+            ttl = f"[{d['title']}]({u})" if u else d["title"]
+            lines.append(
+                f"| **{d['deadline']}** | 剩 {d['days_left']} 天 | `{d['code']}` | {d['status']} | {ttl.replace('|', '｜')} | {str(d.get('org') or '—').replace('|', '｜')} |"
+            )
+    else:
+        lines.append("当前暂无处于未截止公示期的标准条目。")
+
+    lines.extend(["", "## 三、长期技术路线与商业化核心辩题（正反实证台账）", ""])
+    for idx, t in enumerate(theses, start=1):
+        lines.extend(
+            [
+                f"### 3.{idx} [{t.get('category', '路线分歧')}] {t.get('title', '')}",
+                "",
+                f"- **辩题 ID**：`{t.get('id') or t.get('slug')}` | **置信度**：{t.get('confidence', '中等')} | **更新日期**：{t.get('updated_at', '')}",
+                f"- **核心真问题**：{t.get('core_question', '')}",
+                f"- **阶段性判断**：{t.get('verdict', '')}",
+            ]
+        )
+        pro_ev = t.get("pro_evidence") or []
+        if pro_ev:
+            lines.append("- **支持实证**：")
+            for ev in pro_ev:
+                src = ev.get("source") or "一手来源"
+                u = safe_url(ev.get("url"))
+                src_md = f"[{src}]({u})" if u else src
+                lines.append(f"  - {ev.get('claim', '')}（{src_md}，{ev.get('date', '')}）")
+        cnt_ev = t.get("counter_evidence") or []
+        if cnt_ev:
+            lines.append("- **反方与边界实证**：")
+            for ev in cnt_ev:
+                src = ev.get("source") or "一手来源"
+                u = safe_url(ev.get("url"))
+                src_md = f"[{src}]({u})" if u else src
+                lines.append(f"  - {ev.get('claim', '')}（{src_md}，{ev.get('date', '')}）")
+        rel_stds = t.get("related_standards") or []
+        if rel_stds:
+            lines.append(f"- **关联标准**：{'；'.join(str(x) for x in rel_stds)}")
+        watch = t.get("watch_metrics") or []
+        if watch:
+            lines.append(f"- **2027 观察指标**：{'；'.join(str(x) for x in watch)}")
+        lines.append("")
+
+    lines.extend(
+        [
+            "## 四、代表性核心标准台账（公开全库）",
+            "",
+            "| 日期 | 编号/计划号 | 阶段 | 标准名称 | 归口机构 | 主要起草单位 |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- |",
+        ]
+    )
+    core_stds = [
+        it for it in public_items
+        if is_tracked_standard(it) and it.get("relevance") == "core"
+    ][:40]
+    for it in core_stds:
+        dt = _sort_date_key(it) or "—"
+        code = str(it.get("std_code") or it.get("plan_code") or it.get("level") or "标准").replace("|", "｜")
+        st = str(it.get("status") or "—").replace("|", "｜")
+        u = safe_url(it.get("url"))
+        ttl = str(it.get("title") or "").replace("|", "｜")
+        ttl_cell = f"[{ttl}]({u})" if u else ttl
+        org = str(it.get("org") or "—").replace("|", "｜")
+        full_orgs = [str(x) for x in (it.get("drafting_orgs") or it.get("drafting_orgs_preview") or []) if str(x).strip()]
+        cnt = int(it.get("drafting_orgs_count") or len(full_orgs))
+        if full_orgs:
+            shown = full_orgs[:6]
+            suffix = f" 等共 {cnt} 家" if cnt > len(shown) else f"（共 {cnt} 家）"
+            preview_cell = ("、".join(shown) + suffix).replace("|", "｜")
+        else:
+            preview_cell = f"共 {cnt} 家" if cnt > 0 else "—"
+        lines.append(f"| {dt} | `{code}` | {st} | {ttl_cell} | {org} | {preview_cell} |")
+
+    lines.extend(["", "## 五、免费公开深度专题与本周试读周报摘要", ""])
+    unlocked_reports: list[tuple[str, dict[str, Any]]] = []
+    featured_free_sp = [sp for sp in public_special if not sp.get("locked") and sp.get("featured")]
+    chosen_free_sp = featured_free_sp[:1] if featured_free_sp else [sp for sp in public_special if not sp.get("locked")][:1]
+    for sp in chosen_free_sp:
+        unlocked_reports.append(("special", sp))
+    for wk in public_weekly[:1]:
+        if not wk.get("locked"):
+            unlocked_reports.append(("weekly", wk))
+
+    for period, rep in unlocked_reports:
+        key = str(rep.get("key") or "")
+        headline = str(rep.get("headline") or rep.get("title") or key)
+        deck = str(rep.get("deck") or rep.get("summary") or "")
+        md_body = sanitize_editorial_markdown(str(rep.get("markdown") or ""))
+        excerpt = _cap_text(md_body, 4800) if md_body else ""
+        lines.extend(
+            [
+                f"### [{period.upper()}] {headline}（`{key}`）",
+                "",
+                f"- **永久阅读链接**：{base}/?view=reports&tab={period}&key={key}",
+            ]
+        )
+        if rep.get("date_range"):
+            lines.append(f"- **覆盖周期**：{rep.get('date_range')}")
+        if deck:
+            lines.append(f"- **核心导读**：{deck}")
+        if excerpt:
+            lines.extend(["", excerpt])
+        lines.append("")
+
+    return "\n".join(lines).strip() + "\n"
+
+
+def build_atom_feed_xml(
+    *,
+    generated_at: str,
+    public_items: list[dict[str, Any]],
+    public_special: list[dict[str, Any]],
+    public_weekly: list[dict[str, Any]],
+    base_url: str = "https://robotics.elizen.me",
+) -> str:
+    """Build valid Atom 1.0 XML feed of unlocked free reports & latest public core signals."""
+    base = base_url.rstrip("/")
+    feed_updated = _to_rfc3339(generated_at, now_iso())
+
+    feed = ET.Element("feed", {"xmlns": "http://www.w3.org/2005/Atom", "xml:lang": "zh-CN"})
+    ET.SubElement(feed, "title").text = "具身智能与标准动态雷达 · Embodied AI & Standard Radar"
+    ET.SubElement(feed, "subtitle").text = (
+        "标委会 · 国家与国际标准 · 部委政策 · 头部本体企业 · 前沿具身研究与深度专题"
+    )
+    ET.SubElement(feed, "id").text = f"{base}/"
+    ET.SubElement(feed, "link", {"href": f"{base}/", "rel": "alternate", "type": "text/html"})
+    ET.SubElement(
+        feed, "link", {"href": f"{base}/feed.xml", "rel": "self", "type": "application/atom+xml"}
+    )
+    ET.SubElement(feed, "updated").text = feed_updated
+    author = ET.SubElement(feed, "author")
+    ET.SubElement(author, "name").text = "具身智能与标准动态雷达"
+    ET.SubElement(author, "uri").text = f"{base}/"
+
+    # 1. Unlocked free special reports & latest unlocked weekly report
+    for period, pool in (("special", public_special), ("weekly", public_weekly)):
+        for rep in pool:
+            if rep.get("locked"):
+                continue
+            key = str(rep.get("key") or "").strip()
+            if not key:
+                continue
+            rep_url = f"{base}/?view=reports&tab={period}&key={key}"
+            entry = ET.SubElement(feed, "entry")
+            ET.SubElement(entry, "id").text = f"urn:robotics-elizen-me:report:{period}:{key}"
+            ET.SubElement(entry, "title").text = str(rep.get("headline") or rep.get("title") or key)
+            ET.SubElement(entry, "link", {"href": rep_url, "rel": "alternate", "type": "text/html"})
+            dr = str(rep.get("date_range") or "")
+            date_tail = dr.split("~")[-1].strip() if "~" in dr else dr
+            ET.SubElement(entry, "updated").text = _to_rfc3339(date_tail, feed_updated)
+            ET.SubElement(entry, "category", {"term": f"report:{period}"})
+            summary_txt = str(
+                rep.get("deck")
+                or rep.get("summary")
+                or _extract_preview_markdown(str(rep.get("markdown") or ""), max_paragraphs=1)
+                or ""
+            )
+            ET.SubElement(entry, "summary", {"type": "text"}).text = _cap_text(summary_txt, 360)
+
+    # 2. Latest public core signals
+    core_signals = [it for it in public_items if it.get("relevance") == "core"][:25]
+    for it in core_signals:
+        iid = str(it.get("id") or it.get("project_key") or "").strip()
+        ext_url = safe_url(it.get("url")) or f"{base}/?item={iid}"
+        code = str(it.get("std_code") or it.get("plan_code") or "").strip()
+        raw_title = str(it.get("title") or "").strip()
+        if not raw_title:
+            continue
+        display_title = f"[{code}] {raw_title}" if code and code not in raw_title else raw_title
+
+        entry = ET.SubElement(feed, "entry")
+        ET.SubElement(entry, "id").text = f"urn:robotics-elizen-me:item:{iid or hashlib.sha1(ext_url.encode('utf-8')).hexdigest()[:16]}"
+        ET.SubElement(entry, "title").text = display_title
+        ET.SubElement(entry, "link", {"href": ext_url, "rel": "alternate"})
+        ET.SubElement(entry, "updated").text = _to_rfc3339(
+            str(it.get("published_at") or _sort_date_key(it) or ""), feed_updated
+        )
+        tr = str(it.get("track") or "standard")
+        ET.SubElement(entry, "category", {"term": tr})
+        meta_prefix = " · ".join(
+            x for x in (str(it.get("org") or it.get("source_name") or ""), str(it.get("status") or "")) if x
+        )
+        body_sum = str(it.get("summary") or "")
+        full_sum = f"{meta_prefix} — {body_sum}" if (meta_prefix and body_sum) else (body_sum or meta_prefix)
+        ET.SubElement(entry, "summary", {"type": "text"}).text = _cap_text(full_sum, 320)
+
+    ET.indent(feed, space="  ")
+    return '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(feed, encoding="unicode") + "\n"
+
+
+def build_openapi_spec(*, base_url: str = "https://robotics.elizen.me") -> dict[str, Any]:
+    """Build OpenAPI 3.1.0 specification for Radar Edge & Local REST API v1."""
+    base = base_url.rstrip("/")
+    return {
+        "openapi": "3.1.0",
+        "info": {
+            "title": "具身智能与标准动态雷达 API (Embodied AI & Standard Radar)",
+            "version": "1.1.0",
+            "summary": "最新动态简报、行业判断、出货与融资台账、公开标准全库、50子门类矩阵与产品合规自检接口",
+            "description": (
+                "免费开放全站最新动态简报、四个维度行业判断、整机出货与投融资核实台账、完整标准库（含全部起草单位与状态节点）、"
+                "国家人形机器人产业标准体系 50 子门类矩阵与产品合规自检接口；深度研报历史专栏全文通过订阅凭证鉴权访问。"
+            ),
+        },
+        "servers": [
+            {"url": base, "description": "Cloudflare Edge Production API"},
+            {"url": "http://127.0.0.1:8765", "description": "Local Stdlib Radar Server"},
+        ],
+        "components": {
+            "securitySchemes": {
+                "ProBearerAuth": {
+                    "type": "http",
+                    "scheme": "bearer",
+                    "bearerFormat": "rbt_live_<hex>",
+                    "description": "Pro / Team 订阅访问令牌（Authorization: Bearer rbt_live_...）",
+                }
+            }
+        },
+        "paths": {
+            "/api/v1/pulse": {
+                "get": {
+                    "operationId": "getRadarPulse",
+                    "summary": "获取雷达实时脉搏、五赛道计数、封面专题与紧急公示倒计时",
+                    "responses": {
+                        "200": {
+                            "description": "实时脉搏快照 JSON",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
+                        }
+                    },
+                }
+            },
+            "/api/v1/deadlines": {
+                "get": {
+                    "operationId": "listOpenDeadlines",
+                    "summary": "查询当前处于立项公示、征求意见或报批公示期的标准倒计时",
+                    "parameters": [
+                        {
+                            "name": "max_days",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "integer", "minimum": 0, "default": 90},
+                            "description": "最大剩余天数过滤",
+                        }
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "按剩余天数升序排列的公示清单",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
+                        }
+                    },
+                }
+            },
+            "/api/v1/theses": {
+                "get": {
+                    "operationId": "listDebateTheses",
+                    "summary": "查询长期技术与商业路线分歧及正反实证台账",
+                    "parameters": [
+                        {
+                            "name": "lens",
+                            "in": "query",
+                            "required": False,
+                            "schema": {
+                                "type": "string",
+                                "enum": ["agi", "tech_industry", "market", "standard_policy"],
+                            },
+                            "description": "按四个分析维度筛选（agi / tech_industry / market / standard_policy）",
+                        },
+                        {
+                            "name": "category",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string"},
+                            "description": "按类别筛选（如 模型路线、世界模型、硬件形态、端侧算力）",
+                        },
+                        {
+                            "name": "q",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string"},
+                            "description": "关键词模糊检索",
+                        },
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "核心路线分歧数组",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
+                        }
+                    },
+                }
+            },
+            "/api/v1/framework": {
+                "get": {
+                    "operationId": "getIndustryJudgmentFramework",
+                    "summary": "查询四个分析维度、细分方向落地进度评估、现象拆解案例与政策标准解读",
+                    "parameters": [
+                        {
+                            "name": "diagnosis",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string", "enum": list(VALID_DIAGNOSIS_CODES)},
+                            "description": "按状态筛选（inflection / engineering_gap / stack_shift / hype_risk 或 开始落地 / 卡在工程关 / 路线在变 / 宣传过热）",
+                        },
+                        {
+                            "name": "chain",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string", "enum": list(VALID_CHAIN_IDS)},
+                            "description": "按分析维度筛选（agi_to_ceiling / tech_to_industry / market_to_reality / standard_to_policy）",
+                        },
+                        {
+                            "name": "q",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string"},
+                            "description": "关键词检索",
+                        },
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "行业判断与细分方向评估结果",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
+                        }
+                    },
+                }
+            },
+            "/api/v1/market": {
+                "get": {
+                    "operationId": "getMarketRealityLedgers",
+                    "summary": "查询整机厂商出货核实台账、一二级市场资金流向与大模型能力边界",
+                    "parameters": [
+                        {
+                            "name": "section",
+                            "in": "query",
+                            "required": False,
+                            "schema": {
+                                "type": "string",
+                                "enum": ["all", "shipments", "funding", "agi"],
+                                "default": "all",
+                            },
+                            "description": "台账分区筛选",
+                        },
+                        {
+                            "name": "q",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string"},
+                            "description": "按企业、产品、投资方或模型关键词检索",
+                        },
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "出货核实台账、投融资记录与大模型进展数据",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
+                        }
+                    },
+                }
+            },
+            "/api/v1/standards": {
+                "get": {
+                    "operationId": "getPublicStandardsLibrary",
+                    "summary": "免费查询完整公开标准库、全部起草单位名单、历次状态变更节点与参与单位排行",
+                    "parameters": [
+                        {
+                            "name": "stage",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string"},
+                            "description": "按生命周期阶段筛选（如 拟立项 / 正在审批 / 现行）",
+                        },
+                        {
+                            "name": "org",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string"},
+                            "description": "按起草单位或归口标委会名称反查",
+                        },
+                        {
+                            "name": "q",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string"},
+                            "description": "按标准号、计划号或标题关键词检索",
+                        },
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "完整公开标准库与参与单位统计",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
+                        }
+                    },
+                }
+            },
+            "/api/leads/subscribe": {
+                "post": {
+                    "operationId": "subscribeWeeklyBriefing",
+                    "summary": "免费登记邮箱订阅每周重点动态汇总",
+                    "responses": {
+                        "200": {
+                            "description": "订阅登记成功",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
+                        },
+                        "400": {"description": "邮箱格式无效"},
+                    },
+                }
+            },
+            "/api/v1/taxonomy": {
+                "get": {
+                    "operationId": "getStandardTaxonomy",
+                    "summary": "查询《国家人形机器人产业标准体系建设指南（2026版）》6大板块与50子门类矩阵",
+                    "parameters": [
+                        {
+                            "name": "pillar",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string", "enum": ["A", "B", "C", "D", "E", "F"]},
+                            "description": "可选过滤单个一级板块（A..F）",
+                        }
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "50子门类标准覆盖与空白立项机会分布",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
+                        }
+                    },
+                }
+            },
+            "/api/v1/compliance": {
+                "get": {
+                    "operationId": "evaluateProductCompliance",
+                    "summary": "按本体构型、目标市场与关键子系统生成产品合规清单与 Markdown 底稿",
+                    "parameters": [
+                        {
+                            "name": "morphology",
+                            "in": "query",
+                            "required": False,
+                            "schema": {
+                                "type": "string",
+                                "enum": [m["id"] for m in COMPLIANCE_MORPHOLOGIES],
+                                "default": "biped_humanoid",
+                            },
+                        },
+                        {
+                            "name": "market",
+                            "in": "query",
+                            "required": False,
+                            "schema": {
+                                "type": "string",
+                                "enum": [m["id"] for m in COMPLIANCE_MARKETS],
+                                "default": "cn",
+                            },
+                        },
+                        {
+                            "name": "subsystems",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string"},
+                            "description": "逗号分隔的子系统 ID（"
+                            + ", ".join(s["id"] for s in COMPLIANCE_SUBSYSTEMS)
+                            + "）",
+                        },
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "匹配合规条款、强标红线计数、紧急公示窗口与 Markdown 审计底稿",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
+                        }
+                    },
+                }
+            },
+            "/api/v1/pro/standards": {
+                "get": {
+                    "operationId": "getProStandardsAtlas",
+                    "summary": "获取完整起草单位阵营与多节点生命周期时间线（需 Pro 鉴权）",
+                    "security": [{"ProBearerAuth": []}],
+                    "responses": {
+                        "200": {
+                            "description": "完整 Pro 标准图谱数据",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
+                        },
+                        "401": {"description": "未提供有效 Pro 订阅凭证"},
+                    },
+                }
+            },
+            "/api/v1/pro/digests": {
+                "get": {
+                    "operationId": "getProDigestsArchive",
+                    "summary": "获取全量月度深度复盘、专题与往期周报全文（需 Pro 鉴权）",
+                    "security": [{"ProBearerAuth": []}],
+                    "responses": {
+                        "200": {
+                            "description": "完整 Pro 研报档案数据",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
+                        },
+                        "401": {"description": "未提供有效 Pro 订阅凭证"},
+                    },
+                }
+            },
+        },
+    }
+
+
+def write_ai_native_artifacts(
+    root_dir: str | Path,
+    *,
+    generated_at: str,
+    public_items: list[dict[str, Any]],
+    taxonomy: dict[str, Any],
+    theses: list[dict[str, Any]],
+    public_special: list[dict[str, Any]],
+    public_weekly: list[dict[str, Any]],
+    framework: dict[str, Any] | None = None,
+    base_url: str = "https://robotics.elizen.me",
+) -> dict[str, Path]:
+    """Write root-level `llms.txt`, `llms-full.txt`, `feed.xml`, and `openapi.json` atomically."""
+    root = Path(root_dir)
+    root.mkdir(parents=True, exist_ok=True)
+
+    llms_path = root / "llms.txt"
+    llms_full_path = root / "llms-full.txt"
+    feed_path = root / "feed.xml"
+    openapi_path = root / "openapi.json"
+
+    _write_text_atomic(
+        llms_path,
+        build_llms_txt_content(
+            generated_at=generated_at,
+            public_items=public_items,
+            taxonomy=taxonomy,
+            theses=theses,
+            public_special=public_special,
+            public_weekly=public_weekly,
+            framework=framework,
+            base_url=base_url,
+        ),
+    )
+    _write_text_atomic(
+        llms_full_path,
+        build_llms_full_txt_content(
+            generated_at=generated_at,
+            public_items=public_items,
+            taxonomy=taxonomy,
+            theses=theses,
+            public_special=public_special,
+            public_weekly=public_weekly,
+            framework=framework,
+            base_url=base_url,
+        ),
+    )
+    _write_text_atomic(
+        feed_path,
+        build_atom_feed_xml(
+            generated_at=generated_at,
+            public_items=public_items,
+            public_special=public_special,
+            public_weekly=public_weekly,
+            base_url=base_url,
+        ),
+    )
+    _write_json_atomic(openapi_path, build_openapi_spec(base_url=base_url), compact=False)
+
+    return {
+        "llms_txt": llms_path,
+        "llms_full_txt": llms_full_path,
+        "feed_xml": feed_path,
+        "openapi_json": openapi_path,
     }
 
 
@@ -853,6 +2012,7 @@ def export_public_site(
     (dst_site / "_redirects").write_text(
         "/data/sources.json /404.html 404\n"
         "/data/feedback_profile.json /404.html 404\n"
+        "/data/feedback.json /404.html 404\n"
         "/data/pro-standards.json /404.html 404\n"
         "/data/pro-digests.json /404.html 404\n",
         encoding="utf-8",
@@ -860,7 +2020,11 @@ def export_public_site(
     (dst_site / "_headers").write_text(
         "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n"
         "/sw.js\n  Cache-Control: public, max-age=0, must-revalidate\n\n"
-        "/data/*\n  Cache-Control: public, max-age=120, stale-while-revalidate=600\n",
+        "/data/*\n  Cache-Control: public, max-age=120, stale-while-revalidate=600\n\n"
+        "/llms.txt\n  Content-Type: text/plain; charset=utf-8\n  Access-Control-Allow-Origin: *\n\n"
+        "/llms-full.txt\n  Content-Type: text/plain; charset=utf-8\n  Access-Control-Allow-Origin: *\n\n"
+        "/feed.xml\n  Content-Type: application/atom+xml; charset=utf-8\n  Access-Control-Allow-Origin: *\n\n"
+        "/openapi.json\n  Content-Type: application/json; charset=utf-8\n  Access-Control-Allow-Origin: *\n",
         encoding="utf-8",
     )
 
@@ -891,17 +2055,15 @@ def export_public_site(
         )
         full_sanitized_items.append(cleaned_full)
 
-        # Public free item: strip full drafting_orgs array & multi-node events on standards
+        # Public item: Policy & Standards are 100% free & unlocked (full drafting_orgs & events retained)
         pub_item = dict(cleaned_full)
-        d_orgs = list(pub_item.get("drafting_orgs") or [])
+        d_orgs = [str(x) for x in (pub_item.get("drafting_orgs") or []) if str(x).strip()]
+        pub_item["drafting_orgs"] = d_orgs
         pub_item["drafting_orgs_count"] = len(d_orgs)
-        if pub_item.get("track") == "standard" and d_orgs:
+        if d_orgs:
             pub_item["drafting_orgs_preview"] = d_orgs[:3]
-            pub_item["drafting_orgs"] = []
         evs = list(pub_item.get("events") or [])
         pub_item["events_count"] = len(evs)
-        if pub_item.get("track") == "standard" and len(evs) > 1:
-            pub_item["events"] = evs[:1]
         public_items_raw_order.append(pub_item)
         public_items.append(_slim_public_item(pub_item))
 
@@ -935,11 +2097,13 @@ def export_public_site(
         },
     }
 
-    # Build tiny IW10-friendly bootstrap payload: 16 non-flash core docs + 5 flash picks + up to 8 wire items
+    # Build compact IW10-friendly bootstrap payload: 16 non-flash core docs + 5 flash picks + up to 8 wire items
     def _slim_boot_item(item: dict[str, Any]) -> dict[str, Any]:
         bi = {k: v for k, v in item.items() if k not in ("tags", "source_id", "level")}
         if "summary" in bi:
             bi["summary"] = _cap_text(bi["summary"], 160)
+        if isinstance(bi.get("drafting_orgs"), list) and len(bi["drafting_orgs"]) > 5:
+            bi["drafting_orgs"] = bi["drafting_orgs"][:5]
         evs = bi.get("events")
         if isinstance(evs, list) and len(evs) <= 1:
             bi.pop("events", None)
@@ -970,11 +2134,14 @@ def export_public_site(
     wire_list = list(wire_raw.get("items") or [])[:8] if isinstance(wire_raw.get("items"), list) else []
 
     analytics = _build_standards_analytics(full_sanitized_items, ts)
-    standards_summary = {
+    public_standards_summary = {
         "total": len(analytics["standards"]),
         "stage_counts": analytics["stage_counts"],
         "open_deadlines_count": len(analytics["deadlines"]),
         "level_breakdown": analytics["level_breakdown"],
+        "deadlines": analytics["deadlines"],
+        "top_orgs": analytics["top_orgs"],
+        "top_committees": analytics["top_committees"],
         "top_orgs_preview": analytics["top_orgs"][:3],
         "top_committees_preview": analytics["top_committees"][:3],
         "sample_deadlines": analytics["deadlines"][:3],
@@ -988,11 +2155,24 @@ def export_public_site(
                 "org": it.get("org") or "",
                 "summary": it.get("summary") or "",
                 "published_at": it.get("published_at") or it.get("first_seen") or "",
+                "drafting_orgs": list(it.get("drafting_orgs") or []),
                 "drafting_orgs_count": len(it.get("drafting_orgs") or []),
                 "url": it.get("url") or "",
             }
             for it in analytics["standards"][:3]
         ],
+    }
+    standards_summary = public_standards_summary
+    public_standards_full = {
+        "generated_at": ts,
+        "total": len(analytics["standards"]),
+        "stage_counts": analytics["stage_counts"],
+        "open_deadlines_count": len(analytics["deadlines"]),
+        "level_breakdown": analytics["level_breakdown"],
+        "deadlines": analytics["deadlines"],
+        "top_orgs": analytics["top_orgs"],
+        "top_committees": analytics["top_committees"],
+        "items": [_slim_public_item(dict(it)) for it in analytics["standards"]],
     }
 
     def _clean_digest_entry(entry: dict[str, Any], *, full_text: bool) -> dict[str, Any]:
@@ -1003,7 +2183,7 @@ def export_public_site(
             d_copy["locked"] = False
         else:
             d_copy["markdown"] = ""
-            d_copy["preview_markdown"] = _extract_preview_markdown(raw_md, max_paragraphs=2)
+            d_copy["preview_markdown"] = _extract_preview_markdown(raw_md)
             d_copy["locked"] = True
         cleaned_items = []
         for d_it in d_copy.get("items") or []:
@@ -1012,13 +2192,22 @@ def export_public_site(
             cleaned_items.append(
                 {k: v for k, v in d_it.items() if k not in _PUBLIC_INTERNAL_DIGEST_ITEM_KEYS}
             )
-        d_copy["items"] = cleaned_items if full_text else cleaned_items[:3]
+        d_copy["items"] = cleaned_items if full_text else cleaned_items[:5]
         return d_copy
 
     raw_weekly = [e for e in (digests_raw.get("weekly") or []) if isinstance(e, dict)]
     raw_monthly = [e for e in (digests_raw.get("monthly") or []) if isinstance(e, dict)]
     raw_special = [e for e in (digests_raw.get("special") or []) if isinstance(e, dict)]
-    raw_theses = [t for t in (digests_raw.get("theses") or []) if isinstance(t, dict)]
+    theses_src_doc = _read_json_optional(src_data / "theses.json")
+    raw_theses = [
+        t
+        for t in (
+            theses_src_doc.get("theses")
+            if isinstance(theses_src_doc.get("theses"), list) and theses_src_doc.get("theses")
+            else (digests_raw.get("theses") or [])
+        )
+        if isinstance(t, dict)
+    ]
 
     # Public digests: latest 1 weekly is 100% free full trial; older weekly & all monthly are preview-only;
     # special dossiers marked free_full=True (or index 0 if none flagged) are full-text free.
@@ -1040,6 +2229,15 @@ def export_public_site(
     pro_monthly = [_clean_digest_entry(e, full_text=True) for e in raw_monthly]
     pro_special = [_clean_digest_entry(e, full_text=True) for e in raw_special]
 
+    public_taxonomy = build_taxonomy_payload(public_items_raw_order, ts, public_safe=True)
+    fw_src_doc = _read_json_optional(src_data / "framework.json")
+    public_framework = build_framework_payload(
+        sorted_pub,
+        library_dir=src_site.parent / "library",
+        generated_at=ts,
+        base_dossier=fw_src_doc if fw_src_doc.get("chains") else None,
+    )
+
     editorial_cfg = _load_editorial_config(editorial_path=editorial_path, site_dir=src_site)
     frontpage = _build_frontpage_payload(
         editorial=editorial_cfg,
@@ -1051,7 +2249,32 @@ def export_public_site(
         deadlines=analytics["deadlines"],
         video_items=video_items,
         public_items=public_items_raw_order,
+        framework=public_framework,
     )
+
+    status_changes_list = list(changes_raw.get("status_changes") or [])
+    raw_hp = meta_raw.get("hourly_pulse")
+    if isinstance(raw_hp, dict) and raw_hp.get("window_24h") and raw_hp.get("recent_increments") is not None:
+        hourly_pulse = dict(raw_hp)
+        hourly_pulse["total_projects"] = len(public_items)
+        if isinstance(hourly_pulse.get("window_7d"), dict):
+            hourly_pulse["window_7d"] = dict(hourly_pulse["window_7d"])
+            hourly_pulse["window_7d"]["open_deadlines_count"] = len(analytics["deadlines"])
+    else:
+        hourly_pulse = build_hourly_pulse_from_items(
+            public_items_raw_order,
+            ref_ts=ts,
+            total_sources=int(
+                (meta_raw.get("healthy_sources") or 0)
+                + (meta_raw.get("degraded_sources") or 0)
+                + (meta_raw.get("error_sources") or 0)
+            ),
+            healthy_sources=int(meta_raw.get("healthy_sources") or 0),
+            status_changes=status_changes_list,
+            open_deadlines_count=len(analytics["deadlines"]),
+        )
+
+    tab_rollups = public_framework.get("tab_rollups") or {}
 
     public_meta: dict[str, Any] = {
         "generated_at": ts,
@@ -1063,15 +2286,19 @@ def export_public_site(
             "monthly": len(public_monthly),
             "special": len(public_special),
         },
+        "hourly_pulse": hourly_pulse,
     }
     public_radar: dict[str, Any] = {
         "generated_at": ts,
         "items": public_items,
         "standards_summary": standards_summary,
+        "public_standards": public_standards_full,
     }
     public_bootstrap: dict[str, Any] = {
         "generated_at": ts,
         "counts": boot_counts,
+        "hourly_pulse": hourly_pulse,
+        "tab_rollups": tab_rollups,
         "items": boot_items,
         "wire": wire_list,
         "has_weekly_digest": len(public_weekly) > 0,
@@ -1081,6 +2308,15 @@ def export_public_site(
             "open_deadlines_count": standards_summary["open_deadlines_count"],
             "stage_counts": standards_summary["stage_counts"],
         },
+        "public_standards": {
+            "total": standards_summary["total"],
+            "open_deadlines_count": standards_summary["open_deadlines_count"],
+            "stage_counts": standards_summary["stage_counts"],
+            "level_breakdown": standards_summary["level_breakdown"],
+            "deadlines": analytics["deadlines"],
+            "top_orgs": analytics["top_orgs"],
+            "top_committees": analytics["top_committees"],
+        },
     }
     public_videos: dict[str, Any] = {
         "generated_at": ts,
@@ -1089,7 +2325,7 @@ def export_public_site(
     public_changes: dict[str, Any] = {
         "generated_at": ts,
         "new_items": [],
-        "status_changes": list(changes_raw.get("status_changes") or []),
+        "status_changes": status_changes_list,
     }
     public_digests: dict[str, Any] = {
         "generated_at": ts,
@@ -1098,21 +2334,48 @@ def export_public_site(
         "special": public_special,
         "theses": raw_theses,
     }
+    public_theses: dict[str, Any] = {
+        "version": int(theses_src_doc.get("version") or 1),
+        "generated_at": ts,
+        "updated_at": str(theses_src_doc.get("updated_at") or ts[:10]),
+        "count": len(raw_theses),
+        "theses": raw_theses,
+    }
 
     out_paths: dict[str, Path] = {
         "meta": dst_data / "meta.json",
         "bootstrap": dst_data / "bootstrap.json",
         "videos": dst_data / "videos.json",
         "radar": dst_data / "radar.json",
+        "standards": dst_data / "standards.json",
         "changes": dst_data / "changes.json",
         "digests": dst_data / "digests.json",
+        "theses": dst_data / "theses.json",
+        "taxonomy": dst_data / "taxonomy.json",
+        "framework": dst_data / "framework.json",
     }
     _write_json_atomic(out_paths["meta"], public_meta, compact=True)
     _write_json_atomic(out_paths["bootstrap"], public_bootstrap, compact=True)
     _write_json_atomic(out_paths["videos"], public_videos, compact=True)
     _write_json_atomic(out_paths["radar"], public_radar, compact=True)
+    _write_json_atomic(out_paths["standards"], public_standards_full, compact=True)
     _write_json_atomic(out_paths["changes"], public_changes, compact=True)
     _write_json_atomic(out_paths["digests"], public_digests, compact=True)
+    _write_json_atomic(out_paths["theses"], public_theses, compact=True)
+    _write_json_atomic(out_paths["taxonomy"], public_taxonomy, compact=True)
+    _write_json_atomic(out_paths["framework"], public_framework, compact=True)
+
+    ai_root_paths = write_ai_native_artifacts(
+        dst_site,
+        generated_at=ts,
+        public_items=sorted_pub,
+        taxonomy=public_taxonomy,
+        theses=raw_theses,
+        public_special=public_special,
+        public_weekly=public_weekly,
+        framework=public_framework,
+    )
+    out_paths.update(ai_root_paths)
 
     if wire_raw and isinstance(wire_raw.get("items"), list):
         wire_out = dst_data / "wire.json"
@@ -1169,7 +2432,13 @@ def export_public_site(
 DEFAULT_EDGE_SYNC_ENDPOINT = "https://robotics.elizen.me/data/_sync"
 DEFAULT_EDGE_ADMIN_ENDPOINT = "https://robotics.elizen.me/api/_admin/keys"
 DEFAULT_SYNC_TOKEN_PATH = Path.home() / ".local" / "share" / "standard-tracker" / "sync-token"
-_EDGE_OPTIONAL_ORDER = ("videos.json", "bootstrap.json")
+_EDGE_OPTIONAL_ORDER = ("videos.json", "standards.json", "bootstrap.json", "framework.json", "theses.json", "taxonomy.json")
+_EDGE_ROOT_ARTIFACTS = ("llms.txt", "llms-full.txt", "feed.xml", "openapi.json")
+_EDGE_CONTENT_TYPES: dict[str, str] = {
+    "llms.txt": "text/plain; charset=utf-8",
+    "llms-full.txt": "text/plain; charset=utf-8",
+    "feed.xml": "application/atom+xml; charset=utf-8",
+}
 _EDGE_PUBLISH_ORDER = ("radar.json", "changes.json", "digests.json", "meta.json")
 _PRO_PUBLISH_FILES = ("pro-standards.json", "pro-digests.json")
 
@@ -1231,6 +2500,20 @@ def publish_public_to_edge(
             if isinstance(parsed, dict) and parsed.get("items"):
                 payloads.append(("wire.json", raw_bytes))
 
+    if src_dir.name == "data":
+        root_dir = src_dir.parent
+        for root_file in _EDGE_ROOT_ARTIFACTS:
+            rfp = root_dir / root_file
+            if rfp.is_file():
+                raw_bytes = rfp.read_bytes()
+                if not raw_bytes:
+                    continue
+                if root_file.endswith(".json"):
+                    parsed = json.loads(raw_bytes.decode("utf-8"))
+                    if not isinstance(parsed, dict):
+                        raise ValueError(f"公网规范文件不是 JSON 对象: {rfp}")
+                payloads.append((root_file, raw_bytes))
+
     for opt_file in _EDGE_OPTIONAL_ORDER:
         opt_fp = src_dir / opt_file
         if opt_fp.is_file():
@@ -1264,7 +2547,7 @@ def publish_public_to_edge(
         target_url = f"{base_ep}/{filename}"
         headers = {
             "Authorization": f"Bearer {resolved_token}",
-            "Content-Type": "application/json; charset=utf-8",
+            "Content-Type": _EDGE_CONTENT_TYPES.get(filename, "application/json; charset=utf-8"),
             "User-Agent": "embodied-standard-radar-sync/2.0",
         }
         last_err: Exception | None = None
@@ -1311,8 +2594,7 @@ def register_pro_access_key(
     if not resolved_token:
         raise ValueError("未找到管理员同步令牌（RADAR_SYNC_TOKEN 或本地 sync-token）。")
 
-    plain_key = f"rbt_live_{secrets.token_hex(16)}"
-    key_hash = hashlib.sha256(plain_key.encode("utf-8")).hexdigest()
+    plain_key, key_hash = generate_pro_key()
     now = datetime.now(timezone.utc)
     expires_at = (now + timedelta(days=max(1, int(days)))).isoformat(timespec="seconds")
 

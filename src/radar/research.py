@@ -791,6 +791,36 @@ def load_theses(library_dir: str | Path | None = None) -> dict[str, Any]:
     if not isinstance(raw, dict):
         return {"version": 1, "updated_at": "", "theses": []}
 
+    _THESIS_LENS_CANONICAL: dict[str, tuple[str, str, str]] = {
+        "agi": ("agi", "agi_to_ceiling", "AI 与大模型"),
+        "agi_to_ceiling": ("agi", "agi_to_ceiling", "AI 与大模型"),
+        "tech_industry": ("tech_industry", "tech_to_industry", "技术与量产"),
+        "tech_to_industry": ("tech_industry", "tech_to_industry", "技术与量产"),
+        "market": ("market", "market_to_reality", "出货与融资"),
+        "market_to_reality": ("market", "market_to_reality", "出货与融资"),
+        "standard_policy": ("standard_policy", "standard_to_policy", "政策与标准"),
+        "standard_to_policy": ("standard_policy", "standard_to_policy", "政策与标准"),
+    }
+
+    def _resolve_thesis_lens(entry: dict[str, Any], category: str, title_txt: str) -> tuple[str, str, str]:
+        raw_lens = clean_text(entry.get("lens") or "").lower()
+        raw_chain = clean_text(entry.get("chain_id") or "").lower()
+        raw_label = clean_text(entry.get("lens_label") or "")
+        for key in (raw_lens, raw_chain):
+            if key in _THESIS_LENS_CANONICAL:
+                c_lens, c_chain, c_label = _THESIS_LENS_CANONICAL[key]
+                return c_lens, (clean_text(entry.get("chain_id") or "") or c_chain), (raw_label or c_label)
+        hay = f"{category} {title_txt}"
+        if any(k in hay for k in ("标准", "合规", "OTA", "审计", "政策", "法规", "准入")):
+            c_lens, c_chain, c_label = _THESIS_LENS_CANONICAL["standard_policy"]
+        elif any(k in hay for k in ("商业", "ROI", "出货", "订单", "资本", "融资", "账本", "交付", "RaaS")):
+            c_lens, c_chain, c_label = _THESIS_LENS_CANONICAL["market"]
+        elif any(k in hay for k in ("硬件", "形态", "算力", "触觉", "灵巧手", "部组件", "供应链", "电芯", "自由度")):
+            c_lens, c_chain, c_label = _THESIS_LENS_CANONICAL["tech_industry"]
+        else:
+            c_lens, c_chain, c_label = _THESIS_LENS_CANONICAL["agi"]
+        return c_lens, c_chain, (raw_label or c_label)
+
     theses_out: list[dict[str, Any]] = []
     for entry in raw.get("theses") or []:
         if not isinstance(entry, dict):
@@ -799,11 +829,16 @@ def load_theses(library_dir: str | Path | None = None) -> dict[str, Any]:
         title = clean_text(entry.get("title") or "")
         if not tid or not title:
             continue
+        category = clean_text(entry.get("category") or "行业分歧")
+        lens, chain_id, lens_label = _resolve_thesis_lens(entry, category, title)
         theses_out.append(
             {
                 "id": tid,
                 "slug": clean_text(entry.get("slug") or tid),
-                "category": clean_text(entry.get("category") or "行业分歧"),
+                "lens": lens,
+                "chain_id": chain_id,
+                "lens_label": lens_label,
+                "category": category,
                 "title": title,
                 "core_question": clean_text(entry.get("core_question") or ""),
                 "verdict": clean_text(entry.get("verdict") or ""),

@@ -299,16 +299,24 @@ class PublicSiteExportTests(unittest.TestCase):
             self.assertTrue((out_pro / "pro-digests.json").is_file())
             self.assertFalse((out_pub / "data" / "pro-standards.json").exists())
             self.assertFalse((out_pub / "data" / "pro-digests.json").exists())
+            self.assertFalse((out_pub / "data" / "sources.json").exists())
+            self.assertFalse((out_pub / "data" / "feedback_profile.json").exists())
 
-            # Public radar strips full drafting_orgs & multi-node events (omitted when empty by slimmer)
+            # Public Policy & Standards are 100% unlocked (full drafting_orgs, full events, & public standards.json)
+            self.assertTrue((out_pub / "data" / "standards.json").is_file())
+            pub_stds_file = json.loads((out_pub / "data" / "standards.json").read_text(encoding="utf-8"))
+            self.assertEqual(pub_stds_file["total"], 1)
+            self.assertEqual(len(pub_stds_file["items"][0]["drafting_orgs"]), 5)
+            self.assertEqual(len(pub_stds_file["items"][0]["events"]), 2)
+
             pub_radar = json.loads((out_pub / "data" / "radar.json").read_text(encoding="utf-8"))
             std_pub = pub_radar["items"][0]
-            self.assertNotIn("drafting_orgs", std_pub)
-            self.assertEqual(std_pub.get("drafting_orgs", []), [])
+            self.assertEqual(std_pub["drafting_orgs"], ["单位A", "单位B", "单位C", "单位D", "单位E"])
             self.assertEqual(std_pub["drafting_orgs_count"], 5)
             self.assertEqual(std_pub["drafting_orgs_preview"], ["单位A", "单位B", "单位C"])
-            self.assertEqual(len(std_pub["events"]), 1)
+            self.assertEqual(len(std_pub["events"]), 2)
             self.assertEqual(pub_radar["standards_summary"]["total"], 1)
+            self.assertEqual(pub_radar["public_standards"]["total"], 1)
 
             # Public digests: latest weekly unlocked; older weekly + monthly locked without full text
             pub_dig = json.loads((out_pub / "data" / "digests.json").read_text(encoding="utf-8"))
@@ -321,12 +329,17 @@ class PublicSiteExportTests(unittest.TestCase):
             self.assertEqual(pub_dig["monthly"][0]["markdown"], "")
             self.assertNotIn("月报机密第三段", pub_dig["monthly"][0]["preview_markdown"])
 
-            # Verify bootstrap.json exists, includes counts + standards_summary, and stays compact
+            # Verify bootstrap.json includes hourly_pulse, tab_rollups, public_standards, and stays compact
             pub_boot = json.loads((out_pub / "data" / "bootstrap.json").read_text(encoding="utf-8"))
             self.assertIn("counts", pub_boot)
+            self.assertIn("hourly_pulse", pub_boot)
+            self.assertIn("window_24h", pub_boot["hourly_pulse"])
+            self.assertIn("recent_increments", pub_boot["hourly_pulse"])
+            self.assertIn("tab_rollups", pub_boot)
+            self.assertEqual(set(pub_boot["tab_rollups"].keys()), {"framework", "market", "standards", "videos"})
+            self.assertIn("public_standards", pub_boot)
             self.assertTrue(pub_boot["has_weekly_digest"])
             self.assertEqual(pub_boot["items"][0]["drafting_orgs_count"], 5)
-            self.assertNotIn("drafting_orgs", pub_boot["items"][0])
 
             # Pro payloads keep full drafting_orgs, full events, and full monthly markdown
             pro_std = json.loads((out_pro / "pro-standards.json").read_text(encoding="utf-8"))
@@ -336,7 +349,7 @@ class PublicSiteExportTests(unittest.TestCase):
             self.assertFalse(pro_dig["monthly"][0]["locked"])
             self.assertIn("月报机密第三段", pro_dig["monthly"][0]["markdown"])
 
-            # Edge publish with pro_dir uploads Pro files first and meta.json last
+            # Edge publish with pro_dir uploads Pro files first, includes standards.json, and meta.json last
             uploaded: list[str] = []
 
             def fake_up(url: str, body: bytes, headers: dict[str, str], timeout: int) -> tuple[int, str]:
@@ -346,8 +359,60 @@ class PublicSiteExportTests(unittest.TestCase):
             publish_public_to_edge(out_pub / "data", pro_dir=out_pro, token="tok", uploader=fake_up)
             self.assertEqual(
                 uploaded,
-                ["pro-standards.json", "pro-digests.json", "videos.json", "bootstrap.json", "radar.json", "changes.json", "digests.json", "meta.json"],
+                [
+                    "pro-standards.json",
+                    "pro-digests.json",
+                    "llms.txt",
+                    "llms-full.txt",
+                    "feed.xml",
+                    "openapi.json",
+                    "videos.json",
+                    "standards.json",
+                    "bootstrap.json",
+                    "framework.json",
+                    "theses.json",
+                    "taxonomy.json",
+                    "radar.json",
+                    "changes.json",
+                    "digests.json",
+                    "meta.json",
+                ],
             )
+
+            # Verify AI-native root files & locked-digest redlines in dist-public
+            for root_file in ("llms.txt", "llms-full.txt", "feed.xml", "openapi.json"):
+                self.assertTrue((out_pub / root_file).is_file(), f"Missing {root_file}")
+            self.assertTrue((out_pub / "data" / "framework.json").is_file())
+            self.assertTrue((out_pub / "data" / "theses.json").is_file())
+            self.assertTrue((out_pub / "data" / "taxonomy.json").is_file())
+            self.assertFalse((out_pub / "data" / "feedback.json").exists())
+
+            llms_full = (out_pub / "llms-full.txt").read_text(encoding="utf-8")
+            self.assertIn("单位A、单位B、单位C、单位D、单位E（共 5 家）", llms_full)
+            self.assertNotIn("往期机密第三段", llms_full)
+            self.assertNotIn("月报机密第三段", llms_full)
+
+            import xml.etree.ElementTree as ET
+            atom_root = ET.fromstring((out_pub / "feed.xml").read_text(encoding="utf-8"))
+            self.assertTrue(atom_root.tag.endswith("feed"))
+            self.assertNotIn("月报机密第三段", (out_pub / "feed.xml").read_text(encoding="utf-8"))
+
+            openapi = json.loads((out_pub / "openapi.json").read_text(encoding="utf-8"))
+            self.assertEqual(openapi["openapi"], "3.1.0")
+            for ep in (
+                "/api/v1/pulse",
+                "/api/v1/framework",
+                "/api/v1/market",
+                "/api/v1/standards",
+                "/api/v1/deadlines",
+                "/api/v1/theses",
+                "/api/v1/taxonomy",
+                "/api/v1/compliance",
+                "/api/leads/subscribe",
+                "/api/v1/pro/standards",
+                "/api/v1/pro/digests",
+            ):
+                self.assertIn(ep, openapi["paths"])
 
     def test_frontpage_bootstrap_special_and_theses_export(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -462,7 +527,29 @@ class PublicSiteExportTests(unittest.TestCase):
             self.assertTrue(fp["cover"]["free_full"])
             self.assertEqual(fp["featured_video"]["video_id"], "ZEheHVY89Iw")
             self.assertEqual(fp["featured_video"]["takeaway"], "真实物理世界不存在干净抽象。")
+            self.assertEqual(len(fp["pillars"]), 4)
+            self.assertEqual([p["code"] for p in fp["pillars"]], ["01", "02", "03", "04"])
+            self.assertEqual([p["id"] for p in fp["pillars"]], ["agi", "tech_industry", "market", "standard_policy"])
+            self.assertEqual(fp["pillars"][0]["target_view"], "market")
+            self.assertEqual(fp["pillars"][0]["target_sub"], "agi")
+            self.assertEqual(fp["pillars"][1]["target_view"], "framework")
+            self.assertEqual(fp["pillars"][1]["target_sub"], "matrix")
+            self.assertEqual(fp["pillars"][2]["target_view"], "market")
+            self.assertEqual(fp["pillars"][2]["target_sub"], "shipments")
+            self.assertEqual(fp["pillars"][3]["target_view"], "standards")
+            self.assertEqual(fp["pillars"][3]["target_sub"], "policy-lens")
+            self.assertTrue(all(not str(p["headline_metric"]).endswith("→") for p in fp["pillars"]))
             self.assertEqual(len(fp["dossiers"]), 3)
+            self.assertEqual(fp["dossiers"][0]["kind"], "view")
+            self.assertEqual(fp["dossiers"][0]["target_view"], "framework")
+            self.assertEqual(fp["dossiers"][0]["target_tab"], "matrix")
+            self.assertIn("重点方向落地进度与工程卡点评估", fp["dossiers"][0]["title"])
+            self.assertEqual(fp["dossiers"][1]["kind"], "view")
+            self.assertEqual(fp["dossiers"][1]["target_view"], "market")
+            self.assertEqual(fp["dossiers"][1]["target_tab"], "shipments")
+            self.assertEqual(fp["dossiers"][2]["kind"], "view")
+            self.assertEqual(fp["dossiers"][2]["target_view"], "standards")
+            self.assertEqual(fp["dossiers"][2]["target_tab"], "policy-lens")
             self.assertEqual(len(fp["deadlines"]), 1)
             self.assertIn("std:GB/T 1000-2026", fp["editor_notes"])
             self.assertNotIn("secret:nonexistent", fp["editor_notes"])
@@ -477,6 +564,159 @@ class PublicSiteExportTests(unittest.TestCase):
             pro_dig = json.loads((out_pro / "pro-digests.json").read_text(encoding="utf-8"))
             self.assertFalse(pro_dig["special"][1]["locked"])
             self.assertIn("机密第三段", pro_dig["special"][1]["markdown"])
+
+            # Verify ~1,100-char 30% preview hook on realistic long locked report
+            from radar.exporter import _extract_preview_markdown
+            long_md = (
+                "# 2027 量产与合规实操手册\n\n"
+                "## 一、开篇摘要与五类构型总表\n\n"
+                + ("本报告基于一线整机厂与零部件供应商实测数据，逐项梳理端侧控制延迟、连续运行故障率、高倍率电池运输鉴定及欧盟机械法规强制时间表。" * 4)
+                + "\n\n| 构型 | 主要场景 | 关键门槛 |\n| :--- | :--- | :--- |\n"
+                "| 轮式双臂 | 汽配与3C上下料 | 腰臂包络与连续两班倒节拍 |\n"
+                "| 双足人形 | 仓储料箱搬运 | 动态平衡耗电与跌倒防护 |\n\n"
+                + "\n\n".join(
+                    f"## 第{idx}章 会员专享深度章节\n\n" + ("付费正文详细拆解内容与内部尽调核对清单。" * 18)
+                    for idx in range(2, 9)
+                )
+            )
+            hook_preview = _extract_preview_markdown(long_md)
+            self.assertGreaterEqual(len(hook_preview), 450)
+            self.assertLessEqual(len(hook_preview), 1400)
+            self.assertIn("| 轮式双臂 |", hook_preview)
+            self.assertNotIn("第7章 会员专享深度章节", hook_preview)
+
+    def test_export_all_writes_root_ai_artifacts_only_when_site_index_present(self) -> None:
+        from radar.exporter import export_all
+        from radar.models import NormalizedItem, SourceConfig
+        from radar.storage import RadarStorage
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            db_path = root / "test.db"
+            site = root / "site"
+            site_data = site / "data"
+            site.mkdir(parents=True)
+            (site / "index.html").write_text("<html></html>", encoding="utf-8")
+
+            with RadarStorage(db_path) as storage:
+                storage.sync_sources(
+                    [
+                        SourceConfig(
+                            id="samr",
+                            name="SAMR",
+                            track="standard",
+                            adapter="samr_gb_api",
+                            url="https://std.samr.gov.cn/",
+                        )
+                    ]
+                )
+                run_id = storage.start_run(1)
+                storage.upsert_item(
+                    NormalizedItem(
+                        project_key="std:GB/T 99999-2026",
+                        source_id="samr",
+                        source_name="SAMR",
+                        track="standard",
+                        relevance="core",
+                        level="国标",
+                        std_code="GB/T 99999-2026",
+                        plan_code="",
+                        status="正在审批",
+                        title="人形机器人 电气与熔断安全通用规范",
+                        title_norm="人形机器人电气与熔断安全通用规范",
+                        summary="公示截止 2027-01-20",
+                        org="SAC/TC591",
+                        drafting_orgs=["公开单位一", "公开单位二", "公开单位三", "未公开起草单位四"],
+                        published_at="2026-12-26",
+                        url="https://std.samr.gov.cn/99999",
+                        attachments=[],
+                        tags=["人形机器人"],
+                    ),
+                    run_id=run_id,
+                )
+                storage.finish_run(
+                    run_id,
+                    healthy_sources=1,
+                    degraded_sources=0,
+                    error_sources=0,
+                    new_items_count=1,
+                    status_changes_count=0,
+                )
+                paths = export_all(
+                    storage,
+                    site_data,
+                    generated_at="2026-12-28T10:00:00+08:00",
+                    feedback_path=root / "fb.json",
+                    library_dir=root / "empty_lib",
+                )
+
+            self.assertIn("theses", paths)
+            self.assertIn("taxonomy", paths)
+            self.assertIn("standards", paths)
+            self.assertIn("llms_txt", paths)
+            self.assertTrue((site_data / "standards.json").is_file())
+            self.assertTrue((site / "llms.txt").is_file())
+            self.assertTrue((site / "llms-full.txt").is_file())
+            self.assertTrue((site / "feed.xml").is_file())
+            self.assertTrue((site / "openapi.json").is_file())
+            self.assertIn("未公开起草单位四", (site / "llms-full.txt").read_text(encoding="utf-8"))
+            meta_saved = json.loads((site_data / "meta.json").read_text(encoding="utf-8"))
+            self.assertIn("hourly_pulse", meta_saved)
+            self.assertGreaterEqual(len(meta_saved["hourly_pulse"]["recent_increments"]), 1)
+
+    def test_public_reports_and_dossiers_have_zero_kitchen_leaks_or_ai_jargon(self) -> None:
+        from radar.exporter import sanitize_editorial_markdown
+
+        # Verify sanitizer strips backstage phrasing
+        dirty = (
+            "## 二、防遗漏高信号盲区（Under-the-Radar Picks）\n"
+            "根据本雷达库 2026-12-28 实时快照（含 4 条防遗漏盲区线索），每小时增量如下。\n"
+            "- 某条目（[查看原文](https://example.com)，归档：`sources/01_test.md`）\n"
+            "- *归档范围如实说明*：仅捕获导航壳 `metadata_fallback`\n"
+        )
+        cleaned = sanitize_editorial_markdown(dirty)
+        for bad in ("本雷达库", "雷达库", "实时快照", "每小时增量", "防遗漏盲区", "sources/01_", "metadata_fallback"):
+            self.assertNotIn(bad, cleaned)
+
+        # Verify real repo public-facing dossiers & special reports are spotless
+        repo_root = Path(__file__).resolve().parent.parent
+        kitchen_terms = (
+            "本雷达库",
+            "雷达库",
+            "实时快照",
+            "4 份长访谈",
+            "3 篇 arXiv PDF",
+            "每小时增量",
+            "防遗漏盲区",
+            "sources/01_",
+        )
+        banned_ai_terms = (
+            "透视", "外溢", "共振", "吞噬", "破壁", "底牌", "卖铲", "聪明钱",
+            "马太效应", "薄壳", "去水", "第一性原理", "争鸣", "权力图谱",
+            "开发者中枢", "协议矩阵", "情报流", "赋能", "抓手", "心智", "闭环矩阵", "叙事",
+        )
+        checked_paths = [
+            repo_root / "library" / "dossiers" / "theses.json",
+            repo_root / "library" / "dossiers" / "framework.json",
+            repo_root / "library" / "weekly" / "2026-W52" / "manifest.json",
+            repo_root / "library" / "monthly" / "2026-12" / "manifest.json",
+            repo_root / "library" / "specials" / "2026-12-embodied-inflection" / "manifest.json",
+            repo_root / "library" / "specials" / "2026-12-embodied-inflection" / "REPORT.md",
+            repo_root / "library" / "specials" / "2027-01-four-dimensional-essence" / "manifest.json",
+            repo_root / "library" / "specials" / "2027-01-four-dimensional-essence" / "REPORT.md",
+            repo_root / "library" / "specials" / "2027-01-commercial-compliance-playbook" / "manifest.json",
+            repo_root / "library" / "specials" / "2027-01-commercial-compliance-playbook" / "REPORT.md",
+        ]
+        for path in checked_paths:
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8")
+            for k in kitchen_terms:
+                if k == "sources/01_" and path.name == "manifest.json" and path.parent.parent.name in ("weekly", "monthly"):
+                    continue  # internal archive metadata stripped during export-public
+                self.assertNotIn(k, text, f"Kitchen leak '{k}' found in {path}")
+            for w in banned_ai_terms:
+                self.assertNotIn(w, text, f"Banned AI word '{w}' found in {path}")
 
 
 if __name__ == "__main__":

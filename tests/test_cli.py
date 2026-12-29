@@ -219,8 +219,79 @@ class TestCLIAndServer(unittest.TestCase):
                     ),
                     0,
                 )
-            for fname in ("meta.json", "radar.json", "sources.json", "changes.json", "feedback_profile.json", "digests.json"):
+            for fname in ("meta.json", "radar.json", "standards.json", "sources.json", "changes.json", "feedback_profile.json", "digests.json", "theses.json", "taxonomy.json", "framework.json"):
                 self.assertTrue((out_dir2 / fname).is_file())
+            # Exporting to non-site folder must not litter parent with root AI artifacts
+            self.assertFalse((root / "llms.txt").exists())
+
+            # framework CLI (markdown & json)
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(
+                    main(["framework", "--data-dir", str(out_dir2), "--section", "matrix", "--diagnosis", "inflection"]),
+                    0,
+                )
+            self.assertIn("# 具身智能行业判断与出货融资核实台账", buf.getvalue())
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(
+                    main(["framework", "--data-dir", str(out_dir2), "--section", "shipments", "--format", "json"]),
+                    0,
+                )
+            fw_mkt = json.loads(buf.getvalue())
+            self.assertTrue(fw_mkt["ok"])
+            self.assertGreaterEqual(fw_mkt["counts"]["shipments"], 1)
+
+            # compliance CLI (markdown & json)
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(
+                    main(["compliance", "--data-dir", str(out_dir2), "--morphology", "biped_humanoid", "--market", "cn"]),
+                    0,
+                )
+            self.assertIn("# 具身智能产品合规与标准对标底稿", buf.getvalue())
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(
+                    main(
+                        [
+                            "compliance",
+                            "--data-dir",
+                            str(out_dir2),
+                            "--morphology",
+                            "wheeled_dual_arm",
+                            "--market",
+                            "eu",
+                            "--subsystems",
+                            "safety_electrical,model_ota",
+                            "--format",
+                            "json",
+                        ]
+                    ),
+                    0,
+                )
+            cmp_json = json.loads(buf.getvalue())
+            self.assertTrue(cmp_json["ok"])
+            self.assertEqual(cmp_json["query"]["market"], "eu")
+
+            # pro-key issue & hash CLI
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(
+                    main(["pro-key", "issue", "--label", "QA-Team", "--expires", "2027-12-31", "--json"]),
+                    0,
+                )
+            issued = json.loads(buf.getvalue())
+            self.assertTrue(issued["key"].startswith("rbt_live_"))
+            self.assertEqual(issued["label"], "QA-Team")
+            self.assertEqual(issued["expires_at"], "2027-12-31T23:59:59+00:00")
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(main(["pro-key", "hash", issued["key"]]), 0)
+            self.assertEqual(buf.getvalue().strip(), issued["hash"])
 
             # feedback vote / summary / import / clear
             buf = io.StringIO()
@@ -444,7 +515,170 @@ class TestCLIAndServer(unittest.TestCase):
                     fb_clr = json.loads(resp.read().decode("utf-8"))
                     self.assertEqual(fb_clr["votes"], {})
 
-                # 5. Unknown POST path returns 404
+                # 5. Live AI-native endpoints, REST API v1, and Billing endpoints on localhost
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/llms.txt", timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    self.assertIn("text/plain", resp.headers.get("Content-Type") or "")
+                    self.assertIn("具身智能与标准动态雷达", resp.read().decode("utf-8"))
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/llms-full.txt", timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    self.assertIn("50 子门类", resp.read().decode("utf-8"))
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/feed.xml", timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    self.assertIn("application/atom+xml", resp.headers.get("Content-Type") or "")
+                    self.assertIn("<feed", resp.read().decode("utf-8"))
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/openapi.json", timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    oa = json.loads(resp.read().decode("utf-8"))
+                    self.assertEqual(oa["openapi"], "3.1.0")
+
+                for v1_ep in (
+                    "/api/v1/pulse",
+                    "/api/v1/framework?diagnosis=inflection",
+                    "/api/v1/market?section=shipments",
+                    "/api/v1/ledgers?section=shipments",
+                    "/api/v1/standards",
+                    "/api/v1/deadlines?max_days=60",
+                    "/api/v1/theses",
+                    "/api/v1/theses?lens=agi",
+                    "/api/v1/taxonomy?pillar=A",
+                    "/api/v1/compliance?morphology=biped_humanoid&market=cn",
+                    "/api/billing/plans",
+                ):
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}{v1_ep}", timeout=5) as resp:
+                        self.assertEqual(resp.status, 200)
+                        payload = json.loads(resp.read().decode("utf-8"))
+                        self.assertTrue(payload["ok"])
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/billing/plans", timeout=5) as resp:
+                    plans_doc = json.loads(resp.read().decode("utf-8"))
+                    pro_tier = [t for t in plans_doc["tiers"] if t["id"] == "pro_annual"][0]
+                    team_tier = [t for t in plans_doc["tiers"] if t["id"] == "team_enterprise"][0]
+                    self.assertEqual(pro_tier["price_cny"], 299)
+                    self.assertEqual(team_tier["price_cny"], 2999)
+
+                # POST /api/leads/subscribe stores subscriber in SQLite and rejects malformed email
+                sub_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/leads/subscribe",
+                    data=json.dumps({"email": "reader@example.com", "source": "homepage"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(sub_req, timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    sub_body = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(sub_body["ok"])
+                    self.assertFalse(sub_body["already_subscribed"])
+
+                with urllib.request.urlopen(sub_req, timeout=5) as resp2:
+                    sub_body2 = json.loads(resp2.read().decode("utf-8"))
+                    self.assertTrue(sub_body2["already_subscribed"])
+
+                bad_sub_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/leads/subscribe",
+                    data=json.dumps({"email": "invalid-email"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as bad_sub_ctx:
+                    urllib.request.urlopen(bad_sub_req, timeout=5)
+                self.assertEqual(bad_sub_ctx.exception.code, 400)
+                bad_sub_ctx.exception.close()
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v1/ledgers", timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    ldg = json.loads(resp.read().decode("utf-8"))
+                    self.assertEqual(ldg["canonical_source"], "framework.json")
+                    self.assertEqual(len(ldg["chains"]), 4)
+
+                with self.assertRaises(urllib.error.HTTPError) as bad_ldg_ctx:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v1/ledgers?section=invalid_sec", timeout=5)
+                self.assertEqual(bad_ldg_ctx.exception.code, 400)
+                bad_ldg_ctx.exception.close()
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/data/framework.json", timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    fw_live = json.loads(resp.read().decode("utf-8"))
+                    self.assertEqual(len(fw_live["chains"]), 4)
+
+                # Unauthenticated Pro v1 endpoint returns 401
+                with self.assertRaises(urllib.error.HTTPError) as pro_ctx:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v1/pro/standards", timeout=5)
+                self.assertEqual(pro_ctx.exception.code, 401)
+                pro_ctx.exception.close()
+
+                # POST /api/billing/checkout returns concierge order_ref
+                co_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/billing/checkout",
+                    data=json.dumps({"plan": "pro_annual", "email": "qa@example.com"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(co_req, timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    co_body = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(co_body["ok"])
+                    self.assertEqual(co_body["mode"], "concierge")
+                    self.assertTrue(co_body["order_ref"].startswith("ord_"))
+
+                # 6. GET /thumb/<11-char-yt-id>.jpg proxy, cache hit, offline 404, and strict ID whitelist
+                orig_urlopen = urllib.request.urlopen
+                upstream_calls: list[str] = []
+
+                class _FakeImgResp:
+                    status = 200
+
+                    def __init__(self, payload: bytes) -> None:
+                        self._payload = payload
+
+                    def read(self) -> bytes:
+                        return self._payload
+
+                    def __enter__(self) -> "_FakeImgResp":
+                        return self
+
+                    def __exit__(self, *exc: Any) -> None:
+                        return None
+
+                def _selective_urlopen(req_or_url: Any, *a: Any, **kw: Any) -> Any:
+                    target = req_or_url.full_url if hasattr(req_or_url, "full_url") else str(req_or_url)
+                    if "127.0.0.1" in target:
+                        return orig_urlopen(req_or_url, *a, **kw)
+                    upstream_calls.append(target)
+                    if "ZEheHVY89Iw" in target:
+                        return _FakeImgResp(b"\xff\xd8\xff\xe0FAKEJPEG")
+                    raise urllib.error.URLError("offline")
+
+                with mock.patch("urllib.request.urlopen", side_effect=_selective_urlopen):
+                    with orig_urlopen(f"http://127.0.0.1:{port}/thumb/ZEheHVY89Iw.jpg?q=max", timeout=5) as resp:
+                        self.assertEqual(resp.status, 200)
+                        self.assertEqual(resp.headers.get("Content-Type"), "image/jpeg")
+                        self.assertEqual(resp.read(), b"\xff\xd8\xff\xe0FAKEJPEG")
+                    self.assertEqual(len(upstream_calls), 1)
+                    self.assertEqual(upstream_calls[0], "https://robotics.elizen.me/thumb/ZEheHVY89Iw.jpg?q=max")
+
+                    # Second fetch hits memory/disk cache without upstream network call
+                    with orig_urlopen(f"http://127.0.0.1:{port}/thumb/ZEheHVY89Iw.jpg?q=max", timeout=5) as resp2:
+                        self.assertEqual(resp2.status, 200)
+                        self.assertEqual(resp2.read(), b"\xff\xd8\xff\xe0FAKEJPEG")
+                    self.assertEqual(len(upstream_calls), 1)
+
+                    # Offline fallback across all 3 candidates returns clean 404
+                    with self.assertRaises(urllib.error.HTTPError) as off_ctx:
+                        orig_urlopen(f"http://127.0.0.1:{port}/thumb/OFFLINE1234.jpg", timeout=5)
+                    self.assertEqual(off_ctx.exception.code, 404)
+                    off_ctx.exception.close()
+
+                    # Non-11-char ID is strictly rejected with 404 (zero SSRF)
+                    with self.assertRaises(urllib.error.HTTPError) as bad_thumb_ctx:
+                        orig_urlopen(f"http://127.0.0.1:{port}/thumb/not-valid-id.jpg", timeout=5)
+                    self.assertEqual(bad_thumb_ctx.exception.code, 404)
+                    bad_thumb_ctx.exception.close()
+
+                # 7. Unknown POST path returns 404
                 bad_req = urllib.request.Request(
                     f"http://127.0.0.1:{port}/api/nope", data=b"", method="POST"
                 )

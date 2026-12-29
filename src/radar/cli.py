@@ -7,12 +7,15 @@ import http.server
 import json
 import os
 import re
+import secrets
 import sys
 import threading
+import time
 import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -21,13 +24,31 @@ from .digest import DEFAULT_LIBRARY_DIR, build_digest, build_special_digest, lis
 from .exporter import (
     DEFAULT_EDGE_ADMIN_ENDPOINT,
     DEFAULT_EDGE_SYNC_ENDPOINT,
+    _build_standards_analytics,
+    _collect_open_deadlines,
+    _read_json_optional,
+    _redact_items_for_public_artifacts,
+    _sanitize_digest_for_public_artifact,
+    build_atom_feed_xml,
+    build_llms_full_txt_content,
+    build_llms_txt_content,
+    build_openapi_spec,
+    enrich_item_presentation,
     export_all,
     export_public_site,
     publish_public_to_edge,
     register_pro_access_key,
 )
 from .feedback import DEFAULT_FEEDBACK_PATH, FeedbackEngine
-from .models import TRACKS, UpdateReport
+from .framework import (
+    VALID_CHAIN_IDS,
+    build_framework_payload,
+    format_framework_markdown,
+    query_framework_matrix,
+    query_market_ledgers,
+)
+from .mcp_server import run_stdio_mcp_server
+from .models import TRACKS, UpdateReport, now_iso
 from .pipeline import DEFAULT_CONFIG_PATH, DEFAULT_OUTPUT_DIR, PROJECT_ROOT, run_update
 from .research import (
     extract_arxiv_pdf_sections,
@@ -35,6 +56,15 @@ from .research import (
     load_theses,
 )
 from .storage import RadarStorage, resolve_db_path
+from .taxonomy import (
+    COMPLIANCE_MARKETS,
+    COMPLIANCE_MORPHOLOGIES,
+    COMPLIANCE_SUBSYSTEMS,
+    build_taxonomy_payload,
+    evaluate_compliance,
+    generate_pro_key,
+    hash_pro_key,
+)
 from .x_sync import DEFAULT_X_ACCOUNTS_PATH, sync_x_wire
 
 DEFAULT_SITE_DIR = PROJECT_ROOT / "site"
@@ -294,6 +324,151 @@ def create_server(
     feedback_lock = threading.Lock()
     font_cache_dir = resolved_db.parent / "font-cache"
     font_re = re.compile(r"^/fonts/s/(notoserifsc|inter|newsreader|ibmplexmono)/(v[0-9]+)/([A-Za-z0-9._-]+\.woff2)$")
+    thumb_cache_dir = resolved_db.parent / "thumb-cache"
+    thumb_re = re.compile(r"^/thumb/([A-Za-z0-9_-]{11})\.jpg$")
+    thumb_mem_cache: dict[str, bytes] = {}
+
+    billing_tiers: list[dict[str, Any]] = [
+        {
+            "id": "free",
+            "name": "免费开放版",
+            "price_cny": 0,
+            "price_usd": 0,
+            "billing_period": "forever",
+            "price_label": "¥0 / 永久",
+            "seats": 1,
+            "features": [
+                "全站实时动态、每小时增量简报、我的盯防与截止日历提醒 (.ics)",
+                "行业判断、整机出货核实台账与一二级市场投融资记录",
+                "政策与标准全库免费开放（全部起草单位、历次节点、50子门类与合规自检）",
+                "封面公开专题、最新一期周报与开放数据接口（JSON / Atom / OpenAPI）",
+            ],
+        },
+        {
+            "id": "pro_annual",
+            "name": "深度研报个人订阅",
+            "price_cny": 299,
+            "price_usd": 45,
+            "billing_period": "year",
+            "price_label": "¥299 / 年",
+            "seats": 1,
+            "features": [
+                "解锁全部月度深度复盘与付费专题研报完整正文",
+                "解锁全部往期历史周报归档与长周期对比表格",
+                "全站动态、出货融资台账与政策标准全库均已免费开放，本订阅仅针对深度研报专栏",
+                "个人订阅码支持多端浏览器同时激活阅读",
+            ],
+        },
+        {
+            "id": "team_enterprise",
+            "name": "深度研报团队版",
+            "price_cny": 2999,
+            "price_usd": 429,
+            "billing_period": "year",
+            "price_label": "¥2,999 / 年",
+            "seats": 10,
+            "features": [
+                "包含深度研报个人订阅全部月度复盘、付费专题与历史周报全文",
+                "10 个团队共享阅读席位与企业增值税发票支持",
+                "Bearer API / 本地 10-Tool MCP Server 团队调用授权（含 /api/v1/pro/digests）",
+                "每周重点汇总与重点标准征求意见截止提醒",
+            ],
+        },
+    ]
+
+    def _load_local_bundle() -> dict[str, Any]:
+        meta_doc = _read_json_optional(output_dir / "meta.json")
+        radar_doc = _read_json_optional(output_dir / "radar.json")
+        dig_doc = _read_json_optional(output_dir / "digests.json")
+        boot_doc = _read_json_optional(output_dir / "bootstrap.json")
+        theses_doc = _read_json_optional(output_dir / "theses.json")
+        tax_doc = _read_json_optional(output_dir / "taxonomy.json")
+        fw_doc = _read_json_optional(output_dir / "framework.json")
+
+        raw_items = [it for it in (radar_doc.get("items") or []) if isinstance(it, dict)]
+        if not raw_items and resolved_db.is_file():
+            with RadarStorage(resolved_db) as storage:
+                raw_items = [enrich_item_presentation(it) for it in storage.list_projects()]
+
+        ts = str(meta_doc.get("generated_at") or radar_doc.get("generated_at") or now_iso())
+        pub_items = _redact_items_for_public_artifacts(raw_items)
+
+        raw_theses: list[dict[str, Any]] = []
+        updated_at = ts[:10]
+        if isinstance(theses_doc.get("theses"), list) and theses_doc["theses"]:
+            raw_theses = [t for t in theses_doc["theses"] if isinstance(t, dict)]
+            updated_at = str(theses_doc.get("updated_at") or updated_at)
+        elif isinstance(dig_doc.get("theses"), list) and dig_doc["theses"]:
+            raw_theses = [t for t in dig_doc["theses"] if isinstance(t, dict)]
+        else:
+            lib_theses = load_theses(library_dir=lib_dir)
+            raw_theses = [t for t in (lib_theses.get("theses") or []) if isinstance(t, dict)]
+            updated_at = str(lib_theses.get("updated_at") or updated_at)
+
+        if tax_doc.get("pillars") and tax_doc.get("compliance_profiles"):
+            taxonomy = tax_doc
+        else:
+            taxonomy = build_taxonomy_payload(pub_items, ts, public_safe=True)
+
+        if fw_doc.get("chains") and fw_doc.get("market_ledgers"):
+            framework = fw_doc
+        else:
+            framework = build_framework_payload(pub_items, library_dir=lib_dir, generated_at=ts)
+
+        if dig_doc:
+            raw_sp = [e for e in (dig_doc.get("special") or []) if isinstance(e, dict)]
+            raw_wk = [e for e in (dig_doc.get("weekly") or []) if isinstance(e, dict)]
+            raw_mo = [e for e in (dig_doc.get("monthly") or []) if isinstance(e, dict)]
+        else:
+            grouped = list_digests(library_dir=lib_dir)
+            raw_sp = [e for e in (grouped.get("special") or []) if isinstance(e, dict)]
+            raw_wk = [e for e in (grouped.get("weekly") or []) if isinstance(e, dict)]
+            raw_mo = [e for e in (grouped.get("monthly") or []) if isinstance(e, dict)]
+
+        any_sp_free = any(bool(e.get("free_full")) for e in raw_sp)
+        pub_sp = [
+            _sanitize_digest_for_public_artifact(
+                e, full_text=(bool(e.get("free_full")) if any_sp_free else idx == 0)
+            )
+            for idx, e in enumerate(raw_sp)
+        ]
+        pub_wk = [
+            _sanitize_digest_for_public_artifact(e, full_text=(idx == 0))
+            for idx, e in enumerate(raw_wk)
+        ]
+        pub_mo = [_sanitize_digest_for_public_artifact(e, full_text=False) for e in raw_mo]
+
+        return {
+            "ts": ts,
+            "raw_items": raw_items,
+            "pub_items": pub_items,
+            "theses": raw_theses,
+            "theses_updated_at": updated_at,
+            "taxonomy": taxonomy,
+            "framework": framework,
+            "boot": boot_doc,
+            "pub_special": pub_sp,
+            "pub_weekly": pub_wk,
+            "pub_monthly": pub_mo,
+            "raw_special": raw_sp,
+            "raw_weekly": raw_wk,
+            "raw_monthly": raw_mo,
+        }
+
+    def _is_local_pro_authorized(auth_header: str) -> bool:
+        if not auth_header or not auth_header.startswith("Bearer "):
+            return False
+        provided = auth_header[7:].strip()
+        if not provided:
+            return False
+        allowed_env = os.environ.get("RADAR_LOCAL_PRO_KEYS", "").strip()
+        if not allowed_env:
+            return False
+        provided_hash = hash_pro_key(provided)
+        for cand in (x.strip() for x in allowed_env.split(",") if x.strip()):
+            if cand == provided or cand.lower() == provided_hash:
+                return True
+        return False
 
     class RadarRequestHandler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -310,13 +485,26 @@ def create_server(
                 self.send_header("Cache-Control", "no-store")
             super().end_headers()
 
-        def _send_json(self, status_code: int, payload: dict[str, Any]) -> None:
-            encoded = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
+        def _send_bytes(
+            self,
+            status_code: int,
+            encoded: bytes,
+            content_type: str,
+            *,
+            cors: bool = True,
+        ) -> None:
             self.send_response(status_code)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(encoded)))
+            if cors:
+                self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
-            self.wfile.write(encoded)
+            if self.command != "HEAD":
+                self.wfile.write(encoded)
+
+        def _send_json(self, status_code: int, payload: dict[str, Any], *, cors: bool = True) -> None:
+            encoded = (json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8")
+            self._send_bytes(status_code, encoded, "application/json; charset=utf-8", cors=cors)
 
         def _read_json_body(self, max_bytes: int = 200_000) -> dict[str, Any]:
             content_len = int(self.headers.get("Content-Length") or 0)
@@ -330,8 +518,100 @@ def create_server(
                 raise ValueError("JSON body must be an object")
             return data
 
+        def do_OPTIONS(self) -> None:
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+            self.send_header("Access-Control-Max-Age", "86400")
+            self.end_headers()
+
+        def do_HEAD(self) -> None:
+            parsed = urllib.parse.urlsplit(self.path)
+            if (
+                parsed.path.startswith("/api/")
+                or parsed.path.startswith("/thumb/")
+                or parsed.path in ("/llms.txt", "/llms-full.txt", "/feed.xml", "/openapi.json")
+                or (parsed.path == "/data/theses.json" and not (output_dir / "theses.json").is_file())
+                or (parsed.path == "/data/taxonomy.json" and not (output_dir / "taxonomy.json").is_file())
+                or (parsed.path == "/data/framework.json" and not (output_dir / "framework.json").is_file())
+                or (parsed.path == "/data/standards.json" and not (output_dir / "standards.json").is_file())
+            ):
+                self.do_GET()
+                return
+            super().do_HEAD()
+
         def do_GET(self) -> None:
             parsed = urllib.parse.urlsplit(self.path)
+            query_params = urllib.parse.parse_qs(parsed.query, keep_blank_values=False)
+            thumb_match = thumb_re.match(parsed.path)
+            if thumb_match:
+                vid = thumb_match.group(1)
+                want_max = (query_params.get("q") or [""])[0] == "max"
+                cache_key = f"{vid}_{'max' if want_max else 'mq'}.jpg"
+                cache_file = thumb_cache_dir / cache_key
+                img_bytes: bytes | None = thumb_mem_cache.get(cache_key)
+                if img_bytes is None and cache_file.is_file():
+                    try:
+                        img_bytes = cache_file.read_bytes()
+                        if img_bytes and len(thumb_mem_cache) < 256:
+                            thumb_mem_cache[cache_key] = img_bytes
+                    except OSError:
+                        img_bytes = None
+                if img_bytes is None:
+                    candidates = (
+                        [
+                            f"https://robotics.elizen.me/thumb/{vid}.jpg?q=max",
+                            f"https://i.ytimg.com/vi/{vid}/maxresdefault.jpg",
+                            f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                        ]
+                        if want_max
+                        else [
+                            f"https://robotics.elizen.me/thumb/{vid}.jpg",
+                            f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+                            f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                        ]
+                    )
+                    for target_url in candidates:
+                        req = urllib.request.Request(target_url, headers={"User-Agent": "Mozilla/5.0"})
+                        try:
+                            with urllib.request.urlopen(req, timeout=4) as resp:
+                                if resp.status == 200:
+                                    raw = resp.read()
+                                    if raw:
+                                        img_bytes = raw
+                                        if len(thumb_mem_cache) >= 256:
+                                            thumb_mem_cache.clear()
+                                        thumb_mem_cache[cache_key] = raw
+                                        try:
+                                            thumb_cache_dir.mkdir(parents=True, exist_ok=True)
+                                            tmp_f = cache_file.with_suffix(".tmp")
+                                            tmp_f.write_bytes(raw)
+                                            tmp_f.replace(cache_file)
+                                        except OSError:
+                                            pass
+                                        break
+                        except (urllib.error.URLError, OSError, TimeoutError):
+                            continue
+                if not img_bytes:
+                    self.send_response(404)
+                    self.send_header("Cache-Control", "public, max-age=300")
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(img_bytes)))
+                self.send_header("Cache-Control", "public, max-age=2592000, immutable")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(img_bytes)
+                return
+            if parsed.path.startswith("/thumb/"):
+                self.send_response(404)
+                self.end_headers()
+                return
+
             font_match = font_re.match(parsed.path)
             if font_match:
                 family, ver, fname = font_match.groups()
@@ -364,12 +644,489 @@ def create_server(
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", "public, max-age=31536000, immutable")
                 self.end_headers()
-                self.wfile.write(data)
+                if self.command != "HEAD":
+                    self.wfile.write(data)
                 return
             if parsed.path.startswith("/fonts/"):
                 self.send_response(404)
                 self.end_headers()
                 return
+
+            # AI-Native & Syndication root files (serve static file if pre-built, else generate live)
+            if parsed.path == "/llms.txt":
+                f_path = site_root / "llms.txt"
+                if f_path.is_file():
+                    raw = f_path.read_bytes()
+                else:
+                    b = _load_local_bundle()
+                    raw = build_llms_txt_content(
+                        generated_at=b["ts"],
+                        public_items=b["pub_items"],
+                        taxonomy=b["taxonomy"],
+                        theses=b["theses"],
+                        public_special=b["pub_special"],
+                        public_weekly=b["pub_weekly"],
+                        framework=b["framework"],
+                    ).encode("utf-8")
+                self._send_bytes(200, raw, "text/plain; charset=utf-8")
+                return
+
+            if parsed.path == "/llms-full.txt":
+                f_path = site_root / "llms-full.txt"
+                if f_path.is_file():
+                    raw = f_path.read_bytes()
+                else:
+                    b = _load_local_bundle()
+                    raw = build_llms_full_txt_content(
+                        generated_at=b["ts"],
+                        public_items=b["pub_items"],
+                        taxonomy=b["taxonomy"],
+                        theses=b["theses"],
+                        public_special=b["pub_special"],
+                        public_weekly=b["pub_weekly"],
+                        framework=b["framework"],
+                    ).encode("utf-8")
+                self._send_bytes(200, raw, "text/plain; charset=utf-8")
+                return
+
+            if parsed.path == "/feed.xml":
+                f_path = site_root / "feed.xml"
+                if f_path.is_file():
+                    raw = f_path.read_bytes()
+                else:
+                    b = _load_local_bundle()
+                    raw = build_atom_feed_xml(
+                        generated_at=b["ts"],
+                        public_items=b["pub_items"],
+                        public_special=b["pub_special"],
+                        public_weekly=b["pub_weekly"],
+                    ).encode("utf-8")
+                self._send_bytes(200, raw, "application/atom+xml; charset=utf-8")
+                return
+
+            if parsed.path == "/openapi.json":
+                f_path = site_root / "openapi.json"
+                if f_path.is_file():
+                    raw = f_path.read_bytes()
+                    self._send_bytes(200, raw, "application/json; charset=utf-8")
+                else:
+                    self._send_json(200, build_openapi_spec())
+                return
+
+            # Dynamic fallback for /data/theses.json and /data/taxonomy.json if not yet exported
+            if parsed.path == "/data/theses.json" and not (output_dir / "theses.json").is_file():
+                b = _load_local_bundle()
+                self._send_json(
+                    200,
+                    {
+                        "version": 1,
+                        "generated_at": b["ts"],
+                        "updated_at": b["theses_updated_at"],
+                        "count": len(b["theses"]),
+                        "theses": b["theses"],
+                    },
+                )
+                return
+
+            if parsed.path == "/data/taxonomy.json" and not (output_dir / "taxonomy.json").is_file():
+                b = _load_local_bundle()
+                self._send_json(200, b["taxonomy"])
+                return
+
+            if parsed.path == "/data/framework.json" and not (output_dir / "framework.json").is_file():
+                b = _load_local_bundle()
+                self._send_json(200, b["framework"])
+                return
+
+            if parsed.path == "/data/standards.json" and not (output_dir / "standards.json").is_file():
+                b = _load_local_bundle()
+                analytics = _build_standards_analytics(b["pub_items"], b["ts"])
+                self._send_json(
+                    200,
+                    {
+                        "generated_at": b["ts"],
+                        "total": len(analytics["standards"]),
+                        "stage_counts": analytics["stage_counts"],
+                        "open_deadlines_count": len(analytics["deadlines"]),
+                        "level_breakdown": analytics["level_breakdown"],
+                        "deadlines": analytics["deadlines"],
+                        "top_orgs": analytics["top_orgs"],
+                        "top_committees": analytics["top_committees"],
+                        "items": analytics["standards"],
+                    },
+                )
+                return
+
+            if parsed.path == "/api/v1/standards":
+                b = _load_local_bundle()
+                analytics = _build_standards_analytics(b["pub_items"], b["ts"])
+                stage_q = (query_params.get("stage") or query_params.get("status") or [""])[0].strip()
+                org_q = (query_params.get("org") or [""])[0].strip().lower()
+                kw_q = (query_params.get("q") or query_params.get("query") or [""])[0].strip().lower()
+                filtered_stds = []
+                for it in analytics["standards"]:
+                    if stage_q and stage_q.lower() != "all" and stage_q != "全部":
+                        if stage_q not in str(it.get("status") or ""):
+                            continue
+                    if org_q:
+                        org_hay = f"{it.get('org') or ''} {' '.join(str(x) for x in (it.get('drafting_orgs') or []))}".lower()
+                        if org_q not in org_hay:
+                            continue
+                    if kw_q:
+                        kw_hay = (
+                            f"{it.get('title') or ''} {it.get('std_code') or ''} "
+                            f"{it.get('plan_code') or ''} {it.get('org') or ''} {it.get('summary') or ''}"
+                        ).lower()
+                        if kw_q not in kw_hay:
+                            continue
+                    filtered_stds.append(it)
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "generated_at": b["ts"],
+                        "total": len(analytics["standards"]),
+                        "count": len(filtered_stds),
+                        "stage_counts": analytics["stage_counts"],
+                        "open_deadlines_count": len(analytics["deadlines"]),
+                        "level_breakdown": analytics["level_breakdown"],
+                        "deadlines": analytics["deadlines"],
+                        "top_orgs": analytics["top_orgs"],
+                        "top_committees": analytics["top_committees"],
+                        "items": filtered_stds,
+                    },
+                )
+                return
+
+            # Live REST API v1 (parity with Cloudflare Worker edge routes)
+            if parsed.path == "/api/v1/framework":
+                b = _load_local_bundle()
+                diag_q = (query_params.get("diagnosis") or [""])[0].strip()
+                chain_q = (query_params.get("chain") or [""])[0].strip()
+                kw_q = (query_params.get("q") or query_params.get("query") or [""])[0].strip()
+                try:
+                    res = query_framework_matrix(b["framework"], diagnosis=diag_q, chain=chain_q, q=kw_q)
+                except ValueError as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                self._send_json(200, res)
+                return
+
+            if parsed.path == "/api/v1/market":
+                b = _load_local_bundle()
+                sec_q = (query_params.get("section") or ["all"])[0].strip().lower()
+                kw_q = (query_params.get("q") or query_params.get("query") or [""])[0].strip()
+                try:
+                    res = query_market_ledgers(b["framework"], section=sec_q, q=kw_q)
+                except ValueError as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                self._send_json(200, res)
+                return
+
+            if parsed.path == "/api/v1/ledgers":
+                alias_map = {
+                    "": "all",
+                    "all": "all",
+                    "pillars": "pillars",
+                    "chains": "pillars",
+                    "cross_verification": "cross_matrix",
+                    "cross": "cross_matrix",
+                    "cross_matrix": "cross_matrix",
+                    "agi_spillover": "agi_spillover",
+                    "agi": "agi_spillover",
+                    "shipments_ledger": "shipments",
+                    "shipments": "shipments",
+                    "funding_ledger": "funding",
+                    "funding": "funding",
+                    "policy_signals": "policy_via_standards",
+                    "policy": "policy_via_standards",
+                    "policy_via_standards": "policy_via_standards",
+                }
+                raw_sec = (query_params.get("section") or [""])[0].strip().lower()
+                norm_sec = alias_map.get(raw_sec)
+                if norm_sec is None:
+                    self._send_json(
+                        400,
+                        {
+                            "ok": False,
+                            "error": "Invalid section parameter (expected all, pillars, cross_matrix, agi_spillover, shipments, funding, or policy_via_standards)",
+                        },
+                    )
+                    return
+                raw_q = (query_params.get("q") or query_params.get("query") or [""])[0].strip()
+                tokens = [tok for tok in raw_q.lower().split() if tok]
+
+                def _match_obj(obj: Any) -> bool:
+                    if not isinstance(obj, dict):
+                        return False
+                    if not tokens:
+                        return True
+                    hay = json.dumps(obj, ensure_ascii=False).lower()
+                    return all(tok in hay for tok in tokens)
+
+                b = _load_local_bundle()
+                fw = b["framework"] or {}
+                ledgers = fw.get("market_ledgers") if isinstance(fw.get("market_ledgers"), dict) else {}
+                raw_funding = ledgers.get("funding") if isinstance(ledgers.get("funding"), dict) else {}
+
+                def _want(sec: str) -> bool:
+                    return norm_sec in ("all", sec)
+
+                chains = [x for x in (fw.get("chains") or []) if _match_obj(x)] if _want("pillars") else []
+                cross_matrix = [x for x in (fw.get("cross_matrix") or []) if _match_obj(x)] if _want("cross_matrix") else []
+                shipments = [x for x in (ledgers.get("shipments") or []) if _match_obj(x)] if _want("shipments") else []
+                rotation_summary = [x for x in (raw_funding.get("rotation_summary") or []) if _match_obj(x)] if _want("funding") else []
+                deals = [x for x in (raw_funding.get("deals") or []) if _match_obj(x)] if _want("funding") else []
+                agi_spillover = [x for x in (ledgers.get("agi_spillover") or []) if _match_obj(x)] if _want("agi_spillover") else []
+                policy_via_standards = [x for x in (fw.get("policy_via_standards") or []) if _match_obj(x)] if _want("policy_via_standards") else []
+
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "canonical_source": "framework.json",
+                        "version": int(fw.get("version") or 1),
+                        "generated_at": str(fw.get("generated_at") or b["ts"]),
+                        "updated_at": str(fw.get("updated_at") or fw.get("generated_at") or b["ts"]),
+                        "thesis_statement": str(fw.get("thesis_statement") or ""),
+                        "section": norm_sec,
+                        "query": {"section": norm_sec, "q": raw_q},
+                        "counts": {
+                            "chains": len(chains),
+                            "cross_matrix": len(cross_matrix),
+                            "shipments": len(shipments),
+                            "funding_deals": len(deals),
+                            "agi_spillover": len(agi_spillover),
+                            "policy_via_standards": len(policy_via_standards),
+                        },
+                        "chains": chains,
+                        "cross_matrix": cross_matrix,
+                        "shipments": shipments,
+                        "funding": {"rotation_summary": rotation_summary, "deals": deals},
+                        "agi_spillover": agi_spillover,
+                        "policy_via_standards": policy_via_standards,
+                    },
+                )
+                return
+            if parsed.path == "/api/v1/pulse":
+                b = _load_local_bundle()
+                pub_items = b["pub_items"]
+                doc_core = [it for it in pub_items if it.get("media_type") != "video" and it.get("relevance") == "core"]
+                doc_all = [it for it in pub_items if it.get("media_type") != "video"]
+                deadlines = _collect_open_deadlines(pub_items, b["ts"])
+                boot = b["boot"]
+                counts = boot.get("counts") or {
+                    "core_docs": len(doc_core),
+                    "all_docs": len(doc_all),
+                    "videos": sum(1 for it in pub_items if it.get("media_type") == "video"),
+                }
+                tax_sum = (b["taxonomy"] or {}).get("summary") or {}
+                std_summary = boot.get("standards_summary") or {
+                    "total": tax_sum.get("mapped_standards_count", 0),
+                    "open_deadlines_count": len(deadlines),
+                    "mandatory_count": tax_sum.get("mandatory_count", 0),
+                }
+                cover = (boot.get("frontpage") or {}).get("cover")
+                if cover is None and b["pub_special"]:
+                    sp0 = b["pub_special"][0]
+                    cover = {
+                        "period": "special",
+                        "key": sp0.get("key") or "",
+                        "headline": sp0.get("headline") or sp0.get("title") or "",
+                        "deck": sp0.get("deck") or sp0.get("summary") or "",
+                        "free_full": not bool(sp0.get("locked")),
+                    }
+                meta_local = _read_json_optional(output_dir / "meta.json")
+                hp = (
+                    boot.get("hourly_pulse")
+                    or meta_local.get("hourly_pulse")
+                    or (
+                        RadarStorage(resolved_db).build_hourly_pulse(
+                            projects=pub_items,
+                            ref_ts=b["ts"],
+                            open_deadlines_count=len(deadlines),
+                        )
+                        if resolved_db.is_file()
+                        else None
+                    )
+                )
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "generated_at": b["ts"],
+                        "counts": counts,
+                        "hourly_pulse": hp,
+                        "tab_rollups": (b["framework"] or {}).get("tab_rollups") or {},
+                        "standards_summary": std_summary,
+                        "cover": cover,
+                        "open_deadlines": deadlines[:5],
+                        "top_signals": doc_core[:10],
+                    },
+                )
+                return
+
+            if parsed.path == "/api/v1/deadlines":
+                b = _load_local_bundle()
+                deadlines = _collect_open_deadlines(b["pub_items"], b["ts"])
+                raw_max = (query_params.get("max_days") or [""])[0].strip()
+                if raw_max:
+                    try:
+                        max_d = int(raw_max)
+                        if max_d < 0:
+                            raise ValueError
+                    except ValueError:
+                        self._send_json(400, {"ok": False, "error": "max_days must be a non-negative integer"})
+                        return
+                    deadlines = [d for d in deadlines if int(d.get("days_left") or 0) <= max_d]
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "generated_at": b["ts"],
+                        "count": len(deadlines),
+                        "deadlines": deadlines,
+                    },
+                )
+                return
+
+            if parsed.path == "/api/v1/theses":
+                b = _load_local_bundle()
+                lens_q = (query_params.get("lens") or [""])[0].strip().lower()
+                cat_q = (query_params.get("category") or [""])[0].strip().lower()
+                kw_q = (query_params.get("q") or query_params.get("query") or [""])[0].strip().lower()
+                filtered_th = []
+                for t in b["theses"]:
+                    if lens_q and lens_q not in ("all", "全部"):
+                        tl = str(t.get("lens") or "").strip().lower()
+                        tc = str(t.get("chain_id") or "").strip().lower()
+                        tlbl = str(t.get("lens_label") or "").strip().lower()
+                        if lens_q != tl and lens_q != tc and not (tlbl and lens_q in tlbl):
+                            continue
+                    if cat_q and cat_q not in ("all", "全部") and cat_q not in str(t.get("category") or "").lower():
+                        continue
+                    if kw_q and kw_q not in json.dumps(t, ensure_ascii=False).lower():
+                        continue
+                    filtered_th.append(t)
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "updated_at": b["theses_updated_at"],
+                        "count": len(filtered_th),
+                        "theses": filtered_th,
+                    },
+                )
+                return
+
+            if parsed.path == "/api/v1/taxonomy":
+                b = _load_local_bundle()
+                tax = b["taxonomy"]
+                pillar_q = (query_params.get("pillar") or [""])[0].strip().upper()
+                if pillar_q and pillar_q not in ("A", "B", "C", "D", "E", "F"):
+                    self._send_json(400, {"ok": False, "error": "pillar must be one of A..F"})
+                    return
+                pillars = [
+                    p
+                    for p in (tax.get("pillars") or [])
+                    if not pillar_q or p.get("code") == pillar_q
+                ]
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "guideline_ref": tax.get("guideline_ref"),
+                        "generated_at": tax.get("generated_at"),
+                        "summary": tax.get("summary"),
+                        "pillars": pillars,
+                    },
+                )
+                return
+
+            if parsed.path == "/api/v1/compliance":
+                b = _load_local_bundle()
+                morph_q = (query_params.get("morphology") or ["biped_humanoid"])[0].strip()
+                market_q = (query_params.get("market") or ["cn"])[0].strip().lower()
+                subs_q = ",".join(query_params.get("subsystems") or [])
+                res = evaluate_compliance(
+                    b["taxonomy"],
+                    morphology=morph_q,
+                    market=market_q,
+                    subsystems=subs_q if subs_q else None,
+                )
+                self._send_json(200, res)
+                return
+
+            if parsed.path in ("/api/v1/pro/standards", "/api/v1/pro/digests"):
+                if not _is_local_pro_authorized(self.headers.get("Authorization") or ""):
+                    self._send_json(
+                        401,
+                        {
+                            "ok": False,
+                            "error": "Pro authentication required",
+                            "upgrade_url": "https://robotics.elizen.me/?subscribe=1",
+                        },
+                        cors=False,
+                    )
+                    return
+                b = _load_local_bundle()
+                if parsed.path == "/api/v1/pro/standards":
+                    analytics = _build_standards_analytics(b["raw_items"], b["ts"])
+                    self._send_json(
+                        200,
+                        {
+                            "ok": True,
+                            "generated_at": b["ts"],
+                            "total": len(analytics["standards"]),
+                            "stage_counts": analytics["stage_counts"],
+                            "level_breakdown": analytics["level_breakdown"],
+                            "deadlines": analytics["deadlines"],
+                            "top_orgs": analytics["top_orgs"],
+                            "top_committees": analytics["top_committees"],
+                            "items": analytics["standards"],
+                        },
+                        cors=False,
+                    )
+                else:
+                    self._send_json(
+                        200,
+                        {
+                            "ok": True,
+                            "generated_at": b["ts"],
+                            "special": [
+                                _sanitize_digest_for_public_artifact(e, full_text=True)
+                                for e in b["raw_special"]
+                            ],
+                            "weekly": [
+                                _sanitize_digest_for_public_artifact(e, full_text=True)
+                                for e in b["raw_weekly"]
+                            ],
+                            "monthly": [
+                                _sanitize_digest_for_public_artifact(e, full_text=True)
+                                for e in b["raw_monthly"]
+                            ],
+                            "theses": b["theses"],
+                        },
+                        cors=False,
+                    )
+                return
+
+            if parsed.path == "/api/billing/plans":
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "checkout_mode": "concierge",
+                        "tiers": billing_tiers,
+                    },
+                )
+                return
+
+            if parsed.path == "/api/auth/session":
+                self._send_json(200, {"pro": False}, cors=False)
+                return
+
             if parsed.path == "/api/health":
                 self._send_json(
                     200,
@@ -462,6 +1219,65 @@ def create_server(
                         self._send_json(400, {"ok": False, "error": str(exc)})
                     except Exception as exc:
                         self._send_json(500, {"ok": False, "error": str(exc)})
+                return
+
+            if parsed.path == "/api/leads/subscribe":
+                try:
+                    req_data = self._read_json_body(max_bytes=16_000)
+                except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    self._send_json(400, {"ok": False, "error": f"请求格式无效: {exc}"})
+                    return
+                raw_email = str(req_data.get("email") or "").strip()
+                raw_source = str(req_data.get("source") or "web").strip() or "web"
+                try:
+                    with RadarStorage(resolved_db) as storage:
+                        rec = storage.add_subscriber(raw_email, source=raw_source)
+                except ValueError as exc:
+                    self._send_json(400, {"ok": False, "error": str(exc)})
+                    return
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "email": rec["email"],
+                        "already_subscribed": rec["already_subscribed"],
+                        "message": (
+                            "该邮箱已在订阅列表中，每周日将继续为您发送重点动态汇总。"
+                            if rec["already_subscribed"]
+                            else "订阅登记成功，每周日将为您免费发送重点动态汇总。"
+                        ),
+                    },
+                )
+                return
+
+            if parsed.path == "/api/billing/checkout":
+                try:
+                    req_data = self._read_json_body()
+                except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    self._send_json(400, {"ok": False, "error": f"Invalid JSON: {exc}"})
+                    return
+                plan = str(req_data.get("plan") or "").strip()
+                if plan not in ("pro_annual", "team_enterprise"):
+                    self._send_json(
+                        400,
+                        {"ok": False, "error": "plan must be 'pro_annual' or 'team_enterprise'"},
+                    )
+                    return
+                order_ref = f"ord_{int(time.time())}_{secrets.token_hex(4)}"
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "mode": "concierge",
+                        "order_ref": order_ref,
+                        "plan": plan,
+                        "message": "订单意向已登记，可复制采购编号联系开通或直接输入订阅码激活。",
+                    },
+                )
+                return
+
+            if parsed.path == "/api/billing/claim":
+                self._send_json(404, {"ok": False, "error": "Claim session not found"}, cors=False)
                 return
 
             if parsed.path != "/api/refresh":
@@ -1020,6 +1836,151 @@ def _cmd_audit(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_mcp(args: argparse.Namespace) -> int:
+    return run_stdio_mcp_server(
+        data_dir=args.data_dir,
+        library_dir=getattr(args, "library_dir", None),
+    )
+
+
+def _cmd_framework(args: argparse.Namespace) -> int:
+    data_dir = Path(args.data_dir)
+    fw_path = data_dir / "framework.json"
+    framework: dict[str, Any] = {}
+    if fw_path.is_file():
+        loaded = _read_json_optional(fw_path)
+        if loaded.get("chains") and loaded.get("market_ledgers"):
+            framework = loaded
+    if not framework:
+        radar_doc = _read_json_optional(data_dir / "radar.json")
+        raw_items = [it for it in (radar_doc.get("items") or []) if isinstance(it, dict)]
+        pub_items = _redact_items_for_public_artifacts(raw_items)
+        ts = str(radar_doc.get("generated_at") or now_iso())
+        framework = build_framework_payload(
+            pub_items,
+            library_dir=args.library_dir,
+            generated_at=ts,
+        )
+
+    sec = str(args.section or "overview").strip().lower()
+    diag = str(args.diagnosis or "").strip()
+    chain = str(args.chain or "").strip()
+    q = str(args.query or "").strip()
+
+    if args.format == "json":
+        if sec in ("shipments", "funding", "agi"):
+            out_obj = query_market_ledgers(framework, section=sec, q=q)
+        else:
+            out_obj = query_framework_matrix(framework, diagnosis=diag, chain=chain, q=q)
+        text = json.dumps(out_obj, ensure_ascii=False, indent=2)
+    else:
+        text = format_framework_markdown(
+            framework,
+            section=sec,
+            diagnosis=diag,
+            chain=chain,
+            q=q,
+        ).rstrip("\n")
+
+    if args.output:
+        out_p = Path(args.output)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(text + "\n", encoding="utf-8")
+    print(text)
+    return 0
+
+
+def _cmd_compliance(args: argparse.Namespace) -> int:
+    data_dir = Path(args.data_dir)
+    tax_path = data_dir / "taxonomy.json"
+    taxonomy: dict[str, Any] = {}
+    if tax_path.is_file():
+        loaded = _read_json_optional(tax_path)
+        if loaded.get("pillars") and loaded.get("compliance_profiles"):
+            taxonomy = loaded
+    if not taxonomy:
+        radar_doc = _read_json_optional(data_dir / "radar.json")
+        items = [it for it in (radar_doc.get("items") or []) if isinstance(it, dict)]
+        if not items and args.db:
+            db_p = resolve_db_path(args.db)
+            if db_p.is_file():
+                with RadarStorage(db_p) as storage:
+                    items = [enrich_item_presentation(it) for it in storage.list_projects()]
+        ts = str(radar_doc.get("generated_at") or now_iso())
+        taxonomy = build_taxonomy_payload(items, ts, public_safe=True)
+
+    subs_list: list[str] = []
+    for raw_sub in args.subsystems or []:
+        for part in str(raw_sub).split(","):
+            p = part.strip()
+            if p and p not in subs_list:
+                subs_list.append(p)
+
+    res = evaluate_compliance(
+        taxonomy,
+        morphology=args.morphology,
+        market=args.market,
+        subsystems=subs_list or None,
+    )
+    if args.format == "json":
+        text = json.dumps(res, ensure_ascii=False, indent=2)
+    else:
+        text = res["markdown"].rstrip("\n")
+    if args.output:
+        out_p = Path(args.output)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(text + "\n", encoding="utf-8")
+    print(text)
+    return 0
+
+
+def _cmd_pro_key(args: argparse.Namespace) -> int:
+    action = getattr(args, "pro_key_action", None)
+    if action == "issue":
+        raw_key, key_hash = generate_pro_key(prefix=args.prefix)
+        now = datetime.now(timezone.utc)
+        if args.expires:
+            exp_raw = str(args.expires).strip()
+            if re.match(r"^\d{4}-\d{2}-\d{2}$", exp_raw):
+                expires_at = f"{exp_raw}T23:59:59+00:00"
+            else:
+                expires_at = exp_raw
+        else:
+            expires_at = (now + timedelta(days=max(1, int(args.days)))).isoformat(timespec="seconds")
+
+        payload = {
+            "key": raw_key,
+            "hash": key_hash,
+            "label": (args.label or "").strip(),
+            "active": True,
+            "created_at": now.isoformat(timespec="seconds"),
+            "expires_at": expires_at,
+        }
+        if getattr(args, "json", False):
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        else:
+            print("已签发新的本地/边缘 Pro 访问凭证（明文仅显示一次）:")
+            print(f"  订阅码:     {raw_key}")
+            print(f"  SHA-256:    {key_hash}")
+            if payload["label"]:
+                print(f"  标签备注:   {payload['label']}")
+            print(f"  有效期至:   {expires_at}")
+        return 0
+
+    if action == "hash":
+        target_key = (getattr(args, "key", "") or getattr(args, "key_opt", "") or "").strip()
+        if not target_key:
+            raise ValueError("请提供待计算 SHA-256 的订阅码（如: tracker.py pro-key hash rbt_live_...）")
+        digest = hash_pro_key(target_key)
+        if getattr(args, "json", False):
+            print(json.dumps({"hash": digest}, ensure_ascii=False, indent=2))
+        else:
+            print(digest)
+        return 0
+
+    raise ValueError("请指定子命令: `tracker.py pro-key issue` 或 `tracker.py pro-key hash <key>`")
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
     server = create_server(
         host=args.host,
@@ -1233,8 +2194,85 @@ def build_parser() -> argparse.ArgumentParser:
     p_aud.add_argument("--strict", action="store_true", help="严格模式：存在 HIGH 级别告警时返回非零退出码")
     p_aud.set_defaults(func=_cmd_audit)
 
+    # mcp
+    p_mcp = sub.add_parser("mcp", help="启动纯标准库 stdio MCP Server（10项工具 + 4项资源，兼容换行与 Content-Length 帧）")
+    p_mcp.add_argument("--data-dir", default=str(DEFAULT_OUTPUT_DIR), help="静态 JSON 数据目录（默认 site/data）")
+    p_mcp.add_argument("--library-dir", default=None, help="研报库根目录（默认 library/）")
+    p_mcp.set_defaults(func=_cmd_mcp)
+
+    # framework
+    p_fw = sub.add_parser("framework", help="行业判断、细分方向评估表与整机出货/投融资核实台账查询")
+    p_fw.add_argument(
+        "--section",
+        choices=["overview", "matrix", "chains", "cases", "shipments", "funding", "agi", "policy"],
+        default="overview",
+        help="查看分区（默认 overview 全景）",
+    )
+    p_fw.add_argument(
+        "--diagnosis",
+        default="",
+        help="按状态筛选（inflection / engineering_gap / stack_shift / hype_risk 或中文标签）",
+    )
+    p_fw.add_argument(
+        "--chain",
+        choices=["", *VALID_CHAIN_IDS],
+        default="",
+        help="按分析维度筛选",
+    )
+    p_fw.add_argument("--query", "-q", default="", help="关键词筛选（企业、赛道、投资方或标准代号）")
+    p_fw.add_argument("--data-dir", default=str(DEFAULT_OUTPUT_DIR), help="数据目录（默认 site/data）")
+    p_fw.add_argument("--library-dir", default=None, help="研报库目录（默认 library/）")
+    p_fw.add_argument("--format", choices=["markdown", "json"], default="markdown", help="输出格式（默认 markdown）")
+    p_fw.add_argument("--output", default=None, help="可选写入目标文件路径")
+    p_fw.set_defaults(func=_cmd_framework)
+
+    # compliance
+    p_cmp = sub.add_parser("compliance", help="按本体构型、目标市场与子系统生成具身智能产品合规对标底稿")
+    p_cmp.add_argument(
+        "--morphology",
+        choices=[m["id"] for m in COMPLIANCE_MORPHOLOGIES],
+        default="biped_humanoid",
+        help="机器人本体构型（默认 biped_humanoid）",
+    )
+    p_cmp.add_argument(
+        "--market",
+        choices=[m["id"] for m in COMPLIANCE_MARKETS],
+        default="cn",
+        help="目标市场（cn / eu / global，默认 cn）",
+    )
+    p_cmp.add_argument(
+        "--subsystems",
+        action="append",
+        default=None,
+        help="核查子系统 ID（逗号分隔或多次传入：" + ",".join(s["id"] for s in COMPLIANCE_SUBSYSTEMS) + "）",
+    )
+    p_cmp.add_argument("--data-dir", default=str(DEFAULT_OUTPUT_DIR), help="数据目录（默认 site/data）")
+    p_cmp.add_argument("--db", default=None, help="可选回退 SQLite 数据库路径")
+    p_cmp.add_argument("--format", choices=["markdown", "json"], default="markdown", help="输出格式（默认 markdown）")
+    p_cmp.add_argument("--output", default=None, help="可选写入目标文件路径")
+    p_cmp.set_defaults(func=_cmd_compliance)
+
+    # pro-key
+    p_pk = sub.add_parser("pro-key", help="离线签发或计算 Pro 订阅访问凭证 SHA-256 摘要")
+    pk_sub = p_pk.add_subparsers(dest="pro_key_action", metavar="<issue|hash>")
+
+    p_pk_issue = pk_sub.add_parser("issue", help="签发新的 rbt_live_ 订阅码及对应 KV SHA-256 记录")
+    p_pk_issue.add_argument("--label", default="", help="订阅席位或客户备注标签")
+    p_pk_issue.add_argument("--expires", default=None, help="指定到期时间（如 2027-12-31 或 ISO 8601 时间戳）")
+    p_pk_issue.add_argument("--days", type=int, default=365, help="未指定 --expires 时的有效天数（默认 365）")
+    p_pk_issue.add_argument("--prefix", default="rbt_live_", help="密钥前缀（默认 rbt_live_）")
+    p_pk_issue.add_argument("--json", action="store_true", help="以 JSON 格式输出签发结果")
+    p_pk_issue.set_defaults(func=_cmd_pro_key)
+
+    p_pk_hash = pk_sub.add_parser("hash", help="计算指定订阅码的 SHA-256 十六进制摘要")
+    p_pk_hash.add_argument("key", nargs="?", default="", help="待哈希的明文订阅码")
+    p_pk_hash.add_argument("--key", dest="key_opt", default="", help="待哈希的明文订阅码（可选参数形式）")
+    p_pk_hash.add_argument("--json", action="store_true", help="以 JSON 格式输出哈希值")
+    p_pk_hash.set_defaults(func=_cmd_pro_key)
+    p_pk.set_defaults(func=_cmd_pro_key)
+
     # serve
-    p_srv = sub.add_parser("serve", help="启动本地 Web 服务与 /api/health, /api/refresh, /api/feedback 接口")
+    p_srv = sub.add_parser("serve", help="启动本地 Web 服务与 /api/v1/*, /api/billing/*, /llms.txt, /feed.xml 接口")
     p_srv.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
     p_srv.add_argument("--port", type=int, default=8765, help="监听端口（默认 8765）")
     p_srv.add_argument("--site-dir", default=str(DEFAULT_SITE_DIR), help="前端静态目录（默认 site/）")

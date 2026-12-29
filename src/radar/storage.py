@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import json
 import os
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -158,7 +160,265 @@ CREATE INDEX IF NOT EXISTS idx_events_project_key ON events(project_key);
 CREATE INDEX IF NOT EXISTS idx_events_run_id ON events(run_id);
 CREATE INDEX IF NOT EXISTS idx_source_runs_run_id ON source_runs(run_id);
 CREATE INDEX IF NOT EXISTS idx_source_runs_source_id ON source_runs(source_id);
+
+CREATE TABLE IF NOT EXISTS subscribers (
+    email TEXT PRIMARY KEY,
+    source TEXT NOT NULL DEFAULT 'web',
+    created_at TEXT NOT NULL
+);
 """
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
+
+
+def validate_subscriber_email(raw_email: str) -> str:
+    """Normalize and validate subscriber email address."""
+    email = str(raw_email or "").strip().lower()
+    if not email or len(email) > 254 or not _EMAIL_RE.match(email):
+        raise ValueError("请输入有效的邮箱地址")
+    return email
+
+
+def parse_iso_utc(raw_ts: str | None) -> datetime | None:
+    """Parse ISO-8601 timestamp or YYYY-MM-DD date into timezone-aware UTC datetime."""
+    s = str(raw_ts or "").strip()
+    if not s:
+        return None
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone(timedelta(hours=8)))
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        m = re.match(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})", s)
+        if m:
+            try:
+                return datetime(
+                    int(m.group(1)),
+                    int(m.group(2)),
+                    int(m.group(3)),
+                    0,
+                    0,
+                    0,
+                    tzinfo=timezone(timedelta(hours=8)),
+                ).astimezone(timezone.utc)
+            except ValueError:
+                return None
+    return None
+
+
+def classify_item_tab_bucket(item: dict[str, Any]) -> str:
+    """Map a radar project/item into one of the 4 top-level incremental rollup buckets."""
+    url = str(item.get("url") or item.get("primary_url") or "")
+    if (
+        item.get("media_type") == "video"
+        or item.get("level") == "视频"
+        or bool(item.get("video_id"))
+        or "youtube.com/watch" in url
+        or "youtu.be/" in url
+    ):
+        return "video"
+    tr = str(item.get("track") or "").strip().lower()
+    if tr in ("standard", "policy", "committee"):
+        return "policy_standard"
+    if tr == "industry":
+        return "market"
+    return "agi_tech"
+
+
+def build_hourly_pulse_from_items(
+    items: list[dict[str, Any]],
+    *,
+    ref_ts: str | None = None,
+    total_sources: int = 0,
+    healthy_sources: int = 0,
+    last_run: dict[str, Any] | None = None,
+    status_changes: list[dict[str, Any]] | None = None,
+    open_deadlines_count: int = 0,
+) -> dict[str, Any]:
+    """Compute `hourly_pulse` incremental rollup from normalized items & status changes."""
+    synced_at = str(ref_ts or now_iso())
+    ref_dt = parse_iso_utc(synced_at) or datetime.now(timezone.utc)
+    cutoff_24h = ref_dt - timedelta(hours=24)
+    cutoff_7d = ref_dt - timedelta(days=7)
+
+    clean_items: list[dict[str, Any]] = []
+    by_key: dict[str, dict[str, Any]] = {}
+    for it in items or []:
+        if not isinstance(it, dict):
+            continue
+        fb = it.get("feedback")
+        if isinstance(fb, dict) and fb.get("vote") == "down":
+            continue
+        clean_items.append(it)
+        pk = str(it.get("project_key") or it.get("id") or "")
+        if pk:
+            by_key[pk] = it
+
+    by_tab_24 = {"agi_tech": 0, "market": 0, "policy_standard": 0, "video": 0}
+    by_tab_7d = {"agi_tech": 0, "market": 0, "policy_standard": 0, "video": 0}
+
+    new_candidates: list[tuple[datetime, dict[str, Any]]] = []
+    for it in clean_items:
+        ing_raw = str(it.get("first_seen") or it.get("published_at") or "")
+        ing_dt = parse_iso_utc(ing_raw)
+        bucket = classify_item_tab_bucket(it)
+        if ing_dt is not None:
+            if ing_dt >= cutoff_24h:
+                by_tab_24[bucket] += 1
+            if ing_dt >= cutoff_7d:
+                by_tab_7d[bucket] += 1
+            new_candidates.append((ing_dt, it))
+        else:
+            new_candidates.append(( datetime(1970, 1, 1, tzinfo=timezone.utc), it))
+
+    w24_new = sum(by_tab_24.values())
+    w7_new = sum(by_tab_7d.values())
+
+    sc_list = list(status_changes or [])
+    w24_sc = 0
+    w7_sc = 0
+    increment_rows: list[tuple[datetime, dict[str, Any]]] = []
+    seen_inc: set[tuple[str, str]] = set()
+
+    for sc in sc_list:
+        if not isinstance(sc, dict):
+            continue
+        pk = str(sc.get("project_key") or "")
+        if pk and pk not in by_key and by_key:
+            # Skip downvoted or missing projects when full project map is available
+            pass
+        proj = by_key.get(pk, {})
+        changed_raw = str(sc.get("changed_at") or sc.get("created_at") or synced_at)
+        ch_dt = parse_iso_utc(changed_raw) or ref_dt
+        if ch_dt >= cutoff_24h:
+            w24_sc += 1
+        if ch_dt >= cutoff_7d:
+            w7_sc += 1
+        old_st = str(sc.get("old_status") or "").strip()
+        new_st = str(sc.get("new_status") or proj.get("status") or "").strip()
+        if not old_st or not new_st or old_st == new_st:
+            continue
+        dedupe_k = (pk or str(sc.get("title") or ""), "status_change")
+        if dedupe_k in seen_inc:
+            continue
+        seen_inc.add(dedupe_k)
+        merged_src = proj if proj else {"track": "standard", "url": sc.get("url") or ""}
+        pub_str = str(proj.get("published_at") or proj.get("effective_date") or changed_raw[:10])[:10]
+        increment_rows.append(
+            (
+                ch_dt,
+                {
+                    "id": str(proj.get("id") or pk or sc.get("url") or ""),
+                    "project_key": pk,
+                    "title": str(sc.get("title") or proj.get("title") or ""),
+                    "delta_kind": "status_change",
+                    "delta_label": f"状态更新：{old_st}→{new_st}",
+                    "tab_bucket": classify_item_tab_bucket(merged_src),
+                    "track": str(proj.get("track") or "standard"),
+                    "org": str(proj.get("org") or proj.get("source_name") or ""),
+                    "ingested_at": changed_raw,
+                    "published_at": pub_str,
+                    "std_code": str(proj.get("std_code") or proj.get("plan_code") or ""),
+                    "status": new_st,
+                    "url": str(sc.get("url") or proj.get("url") or ""),
+                },
+            )
+        )
+
+    new_candidates.sort(
+        key=lambda pair: (
+            pair[0],
+            str(pair[1].get("published_at") or "")[:10],
+            1 if pair[1].get("relevance") == "core" else 0,
+        ),
+        reverse=True,
+    )
+    for ing_dt, it in new_candidates[:24]:
+        pk = str(it.get("project_key") or it.get("id") or "")
+        dedupe_k = (pk or str(it.get("title") or ""), "new")
+        if dedupe_k in seen_inc:
+            continue
+        seen_inc.add(dedupe_k)
+        ing_str = str(it.get("first_seen") or it.get("published_at") or synced_at)
+        pub_str = str(it.get("published_at") or it.get("effective_date") or ing_str[:10])[:10]
+        increment_rows.append(
+            (
+                ing_dt,
+                {
+                    "id": str(it.get("id") or pk or ""),
+                    "project_key": pk,
+                    "title": str(it.get("title") or ""),
+                    "delta_kind": "new",
+                    "delta_label": "新入库",
+                    "tab_bucket": classify_item_tab_bucket(it),
+                    "track": str(it.get("track") or "standard"),
+                    "org": str(it.get("org") or it.get("source_name") or ""),
+                    "ingested_at": ing_str,
+                    "published_at": pub_str,
+                    "std_code": str(it.get("std_code") or it.get("plan_code") or ""),
+                    "status": str(it.get("status") or ""),
+                    "url": str(it.get("url") or it.get("primary_url") or ""),
+                },
+            )
+        )
+
+    increment_rows.sort(key=lambda pair: pair[0], reverse=True)
+    recent_increments = [row for _, row in increment_rows[:16]]
+
+    if w24_new > 0 or w24_sc > 0:
+        window_label = "最近 24 小时"
+        parts = (
+            f"AI与技术 {by_tab_24['agi_tech']} · 出货与融资 {by_tab_24['market']} · "
+            f"政策与标准 {by_tab_24['policy_standard']} · 访谈视频 {by_tab_24['video']}"
+        )
+        sc_tail = f"，{w24_sc} 项标准进度更新。" if w24_sc > 0 else "。"
+        headline_summary = f"最近 24 小时新收录 {w24_new} 条动态（{parts}）{sc_tail}"
+    elif w7_new > 0:
+        window_label = "最近一批入库动态"
+        parts7 = (
+            f"AI与技术 {by_tab_7d['agi_tech']} · 出货与融资 {by_tab_7d['market']} · "
+            f"政策与标准 {by_tab_7d['policy_standard']} · 访谈视频 {by_tab_7d['video']}"
+        )
+        headline_summary = f"最近 24 小时暂无新增；近 7 天累计收录 {w7_new} 条动态（{parts7}）。"
+    else:
+        window_label = "最近一批入库动态"
+        src_part = f"每小时自动巡检 {total_sources} 个公开信源，" if total_sources > 0 else ""
+        headline_summary = f"{src_part}当前累计收录 {len(clean_items)} 条动态，以下为最近一批入库记录。"
+
+    lr = last_run or {
+        "new_count": w24_new,
+        "status_changes_count": w24_sc,
+        "started_at": synced_at,
+    }
+
+    return {
+        "synced_at": synced_at,
+        "total_sources": int(total_sources),
+        "healthy_sources": int(healthy_sources),
+        "total_projects": len(clean_items),
+        "window_label": window_label,
+        "last_run": {
+            "new_count": int(lr.get("new_count") or 0),
+            "status_changes_count": int(lr.get("status_changes_count") or 0),
+            "started_at": str(lr.get("started_at") or synced_at),
+        },
+        "window_24h": {
+            "new_count": w24_new,
+            "status_changes_count": w24_sc,
+            "by_tab": by_tab_24,
+            "headline_summary": headline_summary,
+        },
+        "window_7d": {
+            "new_count": w7_new,
+            "status_changes_count": w7_sc,
+            "by_tab": by_tab_7d,
+            "open_deadlines_count": int(open_deadlines_count),
+        },
+        "recent_increments": recent_increments,
+    }
 
 
 def resolve_db_path(cli_db: str | Path | None = None) -> Path:
@@ -1191,3 +1451,153 @@ class RadarStorage:
             "degraded_sources": degraded,
             "error_sources": error,
         }
+
+    # ------------------------------------------------------------------
+    # Email lead subscribers & SQLite hourly incremental rollup
+    # ------------------------------------------------------------------
+
+    def add_subscriber(
+        self,
+        raw_email: str,
+        *,
+        source: str = "web",
+        created_at: str | None = None,
+    ) -> dict[str, Any]:
+        """Validate and upsert a weekly digest email subscriber."""
+        email = validate_subscriber_email(raw_email)
+        src = str(source or "web").strip()[:64] or "web"
+        ts = str(created_at or now_iso())
+        existing = self.conn.execute(
+            "SELECT email, source, created_at FROM subscribers WHERE email = ?",
+            (email,),
+        ).fetchone()
+        already = existing is not None
+        if already:
+            self.conn.execute(
+                "UPDATE subscribers SET source = ? WHERE email = ?",
+                (src, email),
+            )
+            saved_ts = str(existing["created_at"])
+        else:
+            self.conn.execute(
+                "INSERT INTO subscribers (email, source, created_at) VALUES (?, ?, ?)",
+                (email, src, ts),
+            )
+            saved_ts = ts
+        self.conn.commit()
+        return {
+            "email": email,
+            "source": src,
+            "created_at": saved_ts,
+            "already_subscribed": already,
+        }
+
+    def list_subscribers(self, limit: int = 500) -> list[dict[str, Any]]:
+        rows = self.conn.execute(
+            "SELECT email, source, created_at FROM subscribers ORDER BY created_at DESC LIMIT ?",
+            (max(1, int(limit)),),
+        ).fetchall()
+        return [
+            {
+                "email": str(r["email"]),
+                "source": str(r["source"]),
+                "created_at": str(r["created_at"]),
+            }
+            for r in rows
+        ]
+
+    def count_subscribers(self) -> int:
+        return int(self.conn.execute("SELECT COUNT(*) FROM subscribers").fetchone()[0])
+
+    def get_recent_status_changes(self, limit: int = 30) -> list[dict[str, Any]]:
+        """Return recent status transition events across all runs, newest first."""
+        rows = self.conn.execute(
+            """
+            SELECT e.project_key, p.title, e.old_status, e.new_status, e.created_at, e.url
+            FROM events e
+            JOIN projects p ON p.project_key = e.project_key
+            WHERE e.old_status IS NOT NULL
+              AND e.new_status IS NOT NULL
+              AND e.old_status != e.new_status
+              AND e.old_status NOT GLOB '[0-9]*'
+            ORDER BY e.created_at DESC, e.id DESC
+            LIMIT ?
+            """,
+            (max(1, int(limit)),),
+        ).fetchall()
+        return [
+            {
+                "project_key": str(r["project_key"]),
+                "title": str(r["title"]),
+                "old_status": str(r["old_status"]),
+                "new_status": str(r["new_status"]),
+                "changed_at": str(r["created_at"]),
+                "url": str(r["url"]),
+            }
+            for r in rows
+        ]
+
+    def build_hourly_pulse(
+        self,
+        *,
+        projects: list[dict[str, Any]] | None = None,
+        ref_ts: str | None = None,
+        open_deadlines_count: int = 0,
+    ) -> dict[str, Any]:
+        """Build SQLite-backed `hourly_pulse` summary from `fetch_runs`, `sources`, `projects`, and `events`."""
+        total_sources = int(
+            self.conn.execute("SELECT COUNT(*) FROM sources WHERE enabled = 1").fetchone()[0]
+        )
+        if total_sources == 0:
+            total_sources = int(self.conn.execute("SELECT COUNT(*) FROM sources").fetchone()[0])
+        healthy_sources = int(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM sources WHERE enabled = 1 AND last_status = 'ok'"
+            ).fetchone()[0]
+        )
+        run_row = self.conn.execute(
+            """
+            SELECT id, started_at, finished_at, new_items_count, status_changes_count
+            FROM fetch_runs
+            WHERE finished_at IS NOT NULL
+            ORDER BY id DESC
+            LIMIT 1
+            """
+        ).fetchone()
+        if run_row is None:
+            run_row = self.conn.execute(
+                "SELECT id, started_at, finished_at, new_items_count, status_changes_count FROM fetch_runs ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+
+        synced_at = str(
+            ref_ts
+            or (run_row["finished_at"] if run_row and run_row["finished_at"] else None)
+            or (run_row["started_at"] if run_row else None)
+            or now_iso()
+        )
+        last_run = (
+            {
+                "run_id": int(run_row["id"]),
+                "new_count": int(run_row["new_items_count"] or 0),
+                "status_changes_count": int(run_row["status_changes_count"] or 0),
+                "started_at": str(run_row["started_at"] or synced_at),
+                "finished_at": str(run_row["finished_at"] or synced_at),
+            }
+            if run_row is not None
+            else {
+                "new_count": 0,
+                "status_changes_count": 0,
+                "started_at": synced_at,
+            }
+        )
+        proj_list = projects if projects is not None else self.list_projects()
+        recent_scs = self.get_recent_status_changes(limit=40)
+        return build_hourly_pulse_from_items(
+            proj_list,
+            ref_ts=synced_at,
+            total_sources=total_sources,
+            healthy_sources=healthy_sources,
+            last_run=last_run,
+            status_changes=recent_scs,
+            open_deadlines_count=open_deadlines_count,
+        )

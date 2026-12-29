@@ -1,36 +1,129 @@
 {
-  "generated_at": "2026-12-28T11:44:24+08:00",
+  "generated_at": "2026-12-29T16:55:17+08:00",
   "new_items": [
     {
-      "id": "title:2c6a41a1a1211101",
-      "project_key": "title:2c6a41a1a1211101",
-      "track": "tech",
+      "id": "title:6a8cf2d36328c732",
+      "project_key": "title:6a8cf2d36328c732",
+      "track": "industry",
       "relevance": "core",
-      "level": "实验室",
+      "level": "媒体",
       "std_code": "",
       "plan_code": "",
-      "status": "前沿动态",
-      "title": "Steel: Scaling Simulation Across Robots, Tasks, and Worlds",
-      "summary": "Together with NVIDIA, we're introducing Steel, a GPU-accelerated rigid-body dynamics solver for the open-source Newton physics engine, delivering 3.8× PhysX's simulation…",
-      "org": "Skild AI",
+      "status": "产业动态",
+      "title": "人形机器人量产前夜，关节模组正在迎来一场变化",
+      "summary": "人形机器人这场竞争，哪家整机企业能笑到最后还不好说，做关节的倒是先成了赢家。",
+      "org": "具身商业前哨",
       "drafting_orgs": [],
-      "published_at": null,
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/steel",
+      "published_at": "2026-12-29",
+      "first_seen": "2026-12-29T15:57:54+08:00",
+      "last_seen": "2026-12-29T15:57:54+08:00",
+      "source_id": "tmtpost-rss",
+      "source_name": "钛媒体 TMTPost（具身与产业资本精选）",
+      "url": "https://www.tmtpost.com/8256328.html",
       "attachments": [],
       "tags": [
+        "投稿",
+        "量产",
+        "供应链",
+        "人形机器人",
+        "机器人"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "产业动态",
+          "source_name": "钛媒体 TMTPost（具身与产业资本精选）",
+          "url": "https://www.tmtpost.com/8256328.html"
+        }
+      ],
+      "score": 92,
+      "weight_delta": 10,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "industry"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:875e2acb6bfbb0b3",
+      "project_key": "title:875e2acb6bfbb0b3",
+      "track": "industry",
+      "relevance": "core",
+      "level": "媒体",
+      "std_code": "",
+      "plan_code": "",
+      "status": "产业动态",
+      "title": "智元发布超拟人高阶智能机器人NORA：全球首个具身偶像正式亮相",
+      "summary": "",
+      "org": "中国机器人网",
+      "drafting_orgs": [],
+      "published_at": "2026-12-29",
+      "first_seen": "2026-12-29T15:57:54+08:00",
+      "last_seen": "2026-12-29T15:57:54+08:00",
+      "source_id": "robot-china-news",
+      "source_name": "中国机器人网 / 机器人大讲堂 · 行业资讯",
+      "url": "https://www.robot-china.com/news/202612/29/97892.html",
+      "attachments": [],
+      "tags": [
+        "新品发布",
+        "智元",
+        "机器人",
+        "具身"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "产业动态",
+          "source_name": "中国机器人网 / 机器人大讲堂 · 行业资讯",
+          "url": "https://www.robot-china.com/news/202612/29/97892.html"
+        }
+      ],
+      "score": 87,
+      "weight_delta": 5,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "industry"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:d463e26ab33d7abb",
+      "project_key": "title:d463e26ab33d7abb",
+      "track": "industry",
+      "relevance": "core",
+      "level": "本体企业",
+      "std_code": "",
+      "plan_code": "",
+      "status": "产业动态",
+      "title": "AGIBOT Unveils NORA, an Advanced AI-Powered Hyper-Humanoid Robot Built to Perform and Interact with Audiences",
+      "summary": "",
+      "org": "智元机器人 AgiBot",
+      "drafting_orgs": [],
+      "published_at": "2026-12-29",
+      "first_seen": "2026-12-29T15:57:54+08:00",
+      "last_seen": "2026-12-29T15:57:54+08:00",
+      "source_id": "oem-agibot",
+      "source_name": "智元机器人 AgiBot · 官方新闻室",
+      "url": "https://www.agibot.com/news/newsroom/agibot-unveils-nora-an-advanced-ai-powered-hyper-vb4epx",
+      "attachments": [],
+      "tags": [
+        "新品发布",
+        "humanoid",
+        "humanoid robot",
+        "AgiBot",
         "robot"
       ],
       "is_new": true,
       "events": [
         {
-          "date": "2026-12-28",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/steel"
+          "date": "2026-12-29",
+          "type": "产业动态",
+          "source_name": "智元机器人 AgiBot · 官方新闻室",
+          "url": "https://www.agibot.com/news/newsroom/agibot-unveils-nora-an-advanced-ai-powered-hyper-vb4epx"
         }
       ],
       "score": 82,
@@ -38,889 +131,204 @@
       "downweight_reasons": [],
       "feedback": null,
       "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:e84d11b9143e0194",
-      "project_key": "title:e84d11b9143e0194",
-      "track": "tech",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Atlas’ Evolution From Research Robot to Industrial Humanoid",
-      "summary": "",
-      "org": "Boston Dynamics",
-      "drafting_orgs": [],
-      "published_at": "2026-12-21",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/atlas-evolution-from-research-robot-to-industrial-humanoid/",
-      "attachments": [],
-      "tags": [
-        "humanoid",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-12-21",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/atlas-evolution-from-research-robot-to-industrial-humanoid/"
-        }
-      ],
-      "score": 79,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:349a8e68053f52a8",
-      "project_key": "title:349a8e68053f52a8",
-      "track": "tech",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "A Retrospective on Uses of Boston Dynamics’ Spot Robot",
-      "summary": "Our team reviews Boston Dynamics Spot capabilities over the years, reflecting on how Spot has been used to keep people safe and improve efficiency.",
-      "org": "Boston Dynamics",
-      "drafting_orgs": [],
-      "published_at": "2026-12-18",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/retrospective-on-boston-dynamics-spot-robot-uses/",
-      "attachments": [],
-      "tags": [
-        "Boston Dynamics",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-12-18",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/retrospective-on-boston-dynamics-spot-robot-uses/"
-        }
-      ],
-      "score": 76,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:9390e9021c548940",
-      "project_key": "title:9390e9021c548940",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Loops of Steel",
-      "summary": "How Steel represents and solves closed-loop linkages, from gripper fingers and parallel ankles to walking legs,…",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2026-12-17",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/loops-of-steel",
-      "attachments": [],
-      "tags": [],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-12-17",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/loops-of-steel"
-        }
-      ],
-      "score": 76,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:c562ec599e650c22",
-      "project_key": "title:c562ec599e650c22",
-      "track": "tech",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Actions and Agents for Long-Horizon Work",
-      "summary": "",
-      "org": "Boston Dynamics",
-      "drafting_orgs": [],
-      "published_at": "2026-12-16",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/",
-      "attachments": [],
-      "tags": [],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-12-16",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/actions-and-agents-for-long-horizon-work/"
-        }
-      ],
-      "score": 76,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:385769d54a282452",
-      "project_key": "title:385769d54a282452",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Self-Improvement in the Physical World",
-      "summary": "FlowDPG uses reinforcement learning to improve flow-matching robot policies from real-world experience.",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2026-12-09",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/self-improvement-physical-world",
-      "attachments": [],
-      "tags": [
-        "robot policies",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-12-09",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/self-improvement-physical-world"
-        }
-      ],
-      "score": 76,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:eb8381cff409b062",
-      "project_key": "title:eb8381cff409b062",
-      "track": "tech",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Introducing Visual Vibration Inspection",
-      "summary": "Boston Dynamics new visual vibration inspection helps maintenance teams identify subtle machinery movements that deserve a closer look.",
-      "org": "Boston Dynamics",
-      "drafting_orgs": [],
-      "published_at": "2026-12-08",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/introducing-visual-vibration-inspection/",
-      "attachments": [],
-      "tags": [
-        "Boston Dynamics"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-12-08",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/introducing-visual-vibration-inspection/"
-        }
-      ],
-      "score": 76,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:f02ffd9cf009e487",
-      "project_key": "title:f02ffd9cf009e487",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "GEN-1 .6 / Accelerating Pretraining",
-      "summary": "We’ve been improving our pretraining engine to produce more capable models faster. The result is GEN-1 .6: a new class of models that outperform GEN-1.5 with 1.4% of the compute in 1 day, instead of 8 months.",
-      "org": "Generalist AI",
-      "drafting_orgs": [],
-      "published_at": "2026-12-08",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "generalist-ai-blog",
-      "source_name": "Generalist AI · 官方工程与研究博客",
-      "url": "https://generalistai.com/blog/gen-1.6",
-      "attachments": [],
-      "tags": [],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-12-08",
-          "type": "前沿动态",
-          "source_name": "Generalist AI · 官方工程与研究博客",
-          "url": "https://generalistai.com/blog/gen-1.6"
-        }
-      ],
-      "score": 76,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:c1c38cab71e4592f",
-      "project_key": "title:c1c38cab71e4592f",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Bringing Intelligence Home",
-      "summary": "",
-      "org": "Sunday Robotics",
-      "drafting_orgs": [],
-      "published_at": "2026-12-03",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "sunday-robotics-blog",
-      "source_name": "Sunday Robotics · 官方工程与研究博客",
-      "url": "https://www.sunday.ai/blog/beta",
-      "attachments": [],
-      "tags": [],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-12-03",
-          "type": "前沿动态",
-          "source_name": "Sunday Robotics · 官方工程与研究博客",
-          "url": "https://www.sunday.ai/blog/beta"
-        }
-      ],
-      "score": 76,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:6257eb97f697ae52",
-      "project_key": "title:6257eb97f697ae52",
-      "track": "tech",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "50 Million Boxes Unloaded and Counting",
-      "summary": "Stretch was the first robot to unload trailers at commercial scale. Here’s what 100k+ hours on real docks and years of customer feedback taught us.",
-      "org": "Boston Dynamics",
-      "drafting_orgs": [],
-      "published_at": "2026-12-02",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/50-million-boxes-unloaded-and-counting/",
-      "attachments": [],
-      "tags": [
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-12-02",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/50-million-boxes-unloaded-and-counting/"
-        }
-      ],
-      "score": 76,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:62ac26cd9885aa9a",
-      "project_key": "title:62ac26cd9885aa9a",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Making Agentic Robotics Safer with OpenShell",
-      "summary": "Skild runs agent-written robot code inside an OpenShell sandbox, so a coding agent can adapt to new tasks while its…",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2026-12-01",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/openshell",
-      "attachments": [],
-      "tags": [
-        "robotics",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-12-01",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/openshell"
-        }
-      ],
-      "score": 76,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:513135ba19947a83",
-      "project_key": "title:513135ba19947a83",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "RoboDream: Compositional World Models for Scalable Robot Data Synthesis",
-      "summary": "RoboDream: Compositional World Models for Scalable Robot Data Synthesis robyn.cherinka… Mon, 11/23/2026 - 15:34 Scaling robot learning requires large-scale, diverse demonstrations, yet real-world data collection via teleoperation remains prohibitively expensive and time-consuming. While video diffusion models offer a promising avenue for data scaling, existing generative approaches are often limi…",
-      "org": "robyn.cherinka.ctr@tri.global",
-      "drafting_orgs": [],
-      "published_at": "2026-11-23",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "tri-research-rss",
-      "source_name": "Toyota Research Institute (TRI) · 机器人研究 RSS",
-      "url": "http://www.tri.global/research/robodream-compositional-world-models-scalable-robot-data-synthesis",
-      "attachments": [],
-      "tags": [
-        "teleoperation",
-        "world model",
-        "robot learning",
-        "robotics",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-11-23",
-          "type": "前沿动态",
-          "source_name": "Toyota Research Institute (TRI) · 机器人研究 RSS",
-          "url": "http://www.tri.global/research/robodream-compositional-world-models-scalable-robot-data-synthesis"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:71650cc888f62ec0",
-      "project_key": "title:71650cc888f62ec0",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "H2RBench: A Real-to-Sim Benchmark for Evaluating Human-to-Robot Transfer",
-      "summary": "H2RBench: A Real-to-Sim Benchmark for Evaluating Human-to-Robot Transfer robyn.cherinka… Mon, 11/23/2026 - 13:02 Learning robot manipulation policies from human video demonstrations constitutes a promising avenue for scalable robot learning. However, comparing different human-to-robot (H2R) transfer methods remains challenging, as existing approaches are evaluated under different settings, includ…",
-      "org": "robyn.cherinka.ctr@tri.global",
-      "drafting_orgs": [],
-      "published_at": "2026-11-23",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "tri-research-rss",
-      "source_name": "Toyota Research Institute (TRI) · 机器人研究 RSS",
-      "url": "http://www.tri.global/research/h2rbench-real-sim-benchmark-evaluating-human-robot-transfer",
-      "attachments": [],
-      "tags": [
-        "robot learning",
-        "robotics",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-11-23",
-          "type": "前沿动态",
-          "source_name": "Toyota Research Institute (TRI) · 机器人研究 RSS",
-          "url": "http://www.tri.global/research/h2rbench-real-sim-benchmark-evaluating-human-robot-transfer"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:bbd69121b6fbef8d",
-      "project_key": "title:bbd69121b6fbef8d",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "PolaRiS: Scalable Real-to-Sim Evaluations for Generalist Robot Policies",
-      "summary": "PolaRiS: Scalable Real-to-Sim Evaluations for Generalist Robot Policies robyn.cherinka… Mon, 11/23/2026 - 15:14 A significant challenge for robot learning research is our ability to accurately measure and compare the performance of robot policies. Benchmarking in robotics is historically challenging due to the stochasticity, reproducibility, and time-consuming nature of real-world rollouts. This…",
-      "org": "robyn.cherinka.ctr@tri.global",
-      "drafting_orgs": [],
-      "published_at": "2026-11-23",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "tri-research-rss",
-      "source_name": "Toyota Research Institute (TRI) · 机器人研究 RSS",
-      "url": "http://www.tri.global/research/polaris-scalable-real-sim-evaluations-generalist-robot-policies",
-      "attachments": [],
-      "tags": [
-        "robot policies",
-        "robot learning",
-        "robotics",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-11-23",
-          "type": "前沿动态",
-          "source_name": "Toyota Research Institute (TRI) · 机器人研究 RSS",
-          "url": "http://www.tri.global/research/polaris-scalable-real-sim-evaluations-generalist-robot-policies"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:d8a2c929708d5b6a",
-      "project_key": "title:d8a2c929708d5b6a",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Memory Anchors for Continual Robot Learning",
-      "summary": "Memory Anchors for Continual Robot Learning robyn.cherinka… Mon, 11/23/2026 - 15:50 Robot policies deployed in the wild should have the capability to continually learn new tasks without forgetting existing behaviors. A common approach to combat such catastrophic forgetting is to train on new task data with a replay buffer of previously learned task data. Although this buffer is commonly sampled r…",
-      "org": "robyn.cherinka.ctr@tri.global",
-      "drafting_orgs": [],
-      "published_at": "2026-11-23",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "tri-research-rss",
-      "source_name": "Toyota Research Institute (TRI) · 机器人研究 RSS",
-      "url": "http://www.tri.global/research/memory-anchors-continual-robot-learning",
-      "attachments": [],
-      "tags": [
-        "robot policies",
-        "robot learning",
-        "robotics",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-11-23",
-          "type": "前沿动态",
-          "source_name": "Toyota Research Institute (TRI) · 机器人研究 RSS",
-          "url": "http://www.tri.global/research/memory-anchors-continual-robot-learning"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:db986611dc956a4f",
-      "project_key": "title:db986611dc956a4f",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "GXO and Apptronik Expand Partnership to Scale Humanoid Deployment",
-      "summary": "Companies sign letter of intent to expand operational trials of Apollo humanoid robots; develop framework for commercial deployment through an innovative Robotics-as-a-Service model.",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2026-11-17",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/gxo-and-apptronik-expand-partnership-to-scale-humanoid-deployment",
-      "attachments": [],
-      "tags": [
-        "商业化",
-        "humanoid",
-        "humanoid robot",
-        "Apptronik",
-        "robotics",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-11-17",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/gxo-and-apptronik-expand-partnership-to-scale-humanoid-deployment"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
         "industry",
         "tech"
       ],
       "media_type": "doc"
     },
     {
-      "id": "title:92af885f18bd3973",
-      "project_key": "title:92af885f18bd3973",
+      "id": "title:2ee4ed068942d5fd",
+      "project_key": "title:2ee4ed068942d5fd",
       "track": "tech",
       "relevance": "core",
-      "level": "本体企业",
+      "level": "论文",
       "std_code": "",
       "plan_code": "",
-      "status": "前沿动态",
-      "title": "Breaking Down Data Silos in the Physical World",
-      "summary": "Industrial organizations don’t need to wait for perfect data to connect physical and digital operations. Many are already making progress with inspection data from robots.",
-      "org": "Boston Dynamics",
+      "status": "预印本",
+      "title": "CAPO: Real-World Reinforcement Learning for VLA via Corrective Adjoint Policy Optimization",
+      "summary": "Human-in-the-Loop Reinforcement Learning (HiL-RL) offers a practical route for adapting Vision-Language-Action (VLA) models through real-world interaction guided by human interventions. Yet effectively leveraging these interventions remains challenging, their corrective signals must first support informative value learning and then be translated into effective updates of the VLA's multi-step flow…",
+      "org": "Guojin Zhong, Weiyao Zhang, Xingyao Lin et al.",
       "drafting_orgs": [],
-      "published_at": "2026-11-16",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/breaking-down-data-silos-in-the-physical-world/",
-      "attachments": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T15:57:54+08:00",
+      "last_seen": "2026-12-29T15:57:54+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44465v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44465v1"
+        }
+      ],
       "tags": [
+        "cs.RO",
+        "arXiv:2612.44465v1",
+        "vision-language-action",
+        "vla"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44465v1"
+        }
+      ],
+      "score": 86,
+      "weight_delta": 0,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:431e70d2df87e632",
+      "project_key": "title:431e70d2df87e632",
+      "track": "tech",
+      "relevance": "core",
+      "level": "论文",
+      "std_code": "",
+      "plan_code": "",
+      "status": "预印本",
+      "title": "SimFoundry: Closed-Loop Simulation Generation with Embodied Program Validation",
+      "summary": "Scaling bimanual robotic manipulation requires large-scale action trajectories, yet collecting such data is costly. Existing simulation pipelines rely on labor-intensive asset annotation lacking manipulation semantics, while LLM-generated task programs frequently fail during physical execution, incurring substantial iterative simulation-debugging overhead. To address these issues, we present SimF…",
+      "org": "Wei Liu, Jiaqi Cheng, Zhaoren Zhou et al.",
+      "drafting_orgs": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T15:57:54+08:00",
+      "last_seen": "2026-12-29T15:57:54+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44077v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44077v1"
+        }
+      ],
+      "tags": [
+        "cs.RO",
+        "arXiv:2612.44077v1",
+        "robotic manipulation",
+        "bimanual",
+        "robot policy",
         "robot"
       ],
       "is_new": true,
       "events": [
         {
-          "date": "2026-11-16",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/breaking-down-data-silos-in-the-physical-world/"
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44077v1"
         }
       ],
-      "score": 74,
+      "score": 86,
       "weight_delta": 0,
       "downweight_reasons": [],
       "feedback": null,
       "tracks": [
-        "tech",
-        "industry"
+        "tech"
       ],
       "media_type": "doc"
     },
     {
-      "id": "title:162695f0ed5a5b04",
-      "project_key": "title:162695f0ed5a5b04",
+      "id": "title:632805ac66c38da5",
+      "project_key": "title:632805ac66c38da5",
       "track": "tech",
       "relevance": "core",
-      "level": "本体企业",
+      "level": "论文",
       "std_code": "",
       "plan_code": "",
-      "status": "前沿动态",
-      "title": "Atlas On a Roll",
-      "summary": "Adding wheels to Boston Dynamics Atlas robot tested how whole-body RL controller works with real actuation hardware.",
-      "org": "Boston Dynamics",
+      "status": "预印本",
+      "title": "Learning Decision-Aware Forward Dynamics with Path-Conditioned Risk for Humanoid Navigation",
+      "summary": "Safe humanoid navigation on stairs and cluttered terrain requires anticipating how a walking policy responds to commands. Learned forward dynamics models (FDMs) predict motion and failure risk, but accuracy on recorded trajectories (rollouts) does not ensure reliable risk ranking among candidate commands from the same state. Near humanoid locomotion limits, small state and contact variations can…",
+      "org": "Hanjun Kim, Dong-Guw Lee, Ayoung Kim",
       "drafting_orgs": [],
-      "published_at": "2026-11-09",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/atlas-on-a-roll/",
-      "attachments": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T15:57:54+08:00",
+      "last_seen": "2026-12-29T15:57:54+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44446v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44446v1"
+        }
+      ],
       "tags": [
-        "Boston Dynamics",
-        "robot"
+        "cs.RO",
+        "arXiv:2612.44446v1",
+        "humanoid",
+        "Unitree"
       ],
       "is_new": true,
       "events": [
         {
-          "date": "2026-11-09",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/atlas-on-a-roll/"
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44446v1"
         }
       ],
-      "score": 74,
+      "score": 86,
       "weight_delta": 0,
       "downweight_reasons": [],
       "feedback": null,
       "tracks": [
-        "tech",
-        "industry"
+        "tech"
       ],
       "media_type": "doc"
     },
     {
-      "id": "title:3b7f6ac4c88d03cb",
-      "project_key": "title:3b7f6ac4c88d03cb",
+      "id": "title:bb8dcaaac288f5f6",
+      "project_key": "title:bb8dcaaac288f5f6",
       "track": "tech",
       "relevance": "core",
-      "level": "本体企业",
+      "level": "论文",
       "std_code": "",
       "plan_code": "",
-      "status": "前沿动态",
-      "title": "Spot to the Rescue",
-      "summary": "Public safety organizations around the world are relying on Spot to do what it does best—keep people out of harm’s way.",
-      "org": "Boston Dynamics",
+      "status": "预印本",
+      "title": "EgoTUI: Egocentric Tactile Universal Interface from Human to Humanoid",
+      "summary": "Egocentric human video scales dexterous manipulation data collection yet lacks the high-dimensional tactile sensing needed for contact-rich tasks. Parallel-jaw grippers and bulky visuotactile sensors make data collection with bare hands unfeasible, whereas tactile gloves and exoskeletons provide only sparse or scalar tactile measurements while obscuring hand appearance. EgoTUI is an egocentric vi…",
+      "org": "Junhang Wei, Wenjia Li, Chaofan Zhang et al.",
       "drafting_orgs": [],
-      "published_at": "2026-10-05",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/spot-to-the-rescue/",
-      "attachments": [],
-      "tags": [],
-      "is_new": true,
-      "events": [
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T15:57:54+08:00",
+      "last_seen": "2026-12-29T15:57:54+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44148v1",
+      "attachments": [
         {
-          "date": "2026-10-05",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/spot-to-the-rescue/"
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44148v1"
         }
       ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:a0ba5ad1dbc7b3cf",
-      "project_key": "title:a0ba5ad1dbc7b3cf",
-      "track": "tech",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Robot Hands for Modern AI and Real Work",
-      "summary": "Boston Dynamics new robot hands have 13 degrees of freedom and direct actuation, built for high fidelity simulation and dexterous physical work.",
-      "org": "Boston Dynamics",
-      "drafting_orgs": [],
-      "published_at": "2026-10-01",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/robot-hands-for-modern-ai-and-real-work/",
-      "attachments": [],
       "tags": [
+        "cs.RO",
+        "cs.AI",
+        "arXiv:2612.44148v1",
+        "humanoid",
+        "dexterous manipulation",
         "dexterous",
-        "Boston Dynamics",
         "robot"
       ],
       "is_new": true,
       "events": [
         {
-          "date": "2026-10-01",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/robot-hands-for-modern-ai-and-real-work/"
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44148v1"
         }
       ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:362496c50abc1c57",
-      "project_key": "title:362496c50abc1c57",
-      "track": "tech",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Ask a Roboticist: Meet Diane",
-      "summary": "A mechanical engineer answers questions about endurance testing at Boston Dynamics and how we simulate years of robot use in just weeks.",
-      "org": "Boston Dynamics",
-      "drafting_orgs": [],
-      "published_at": "2026-09-23",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/ask-a-roboticist-meet-diane/",
-      "attachments": [],
-      "tags": [
-        "Boston Dynamics",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-09-23",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/ask-a-roboticist-meet-diane/"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:e682217bd3778bd0",
-      "project_key": "title:e682217bd3778bd0",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Physical Self-Play",
-      "summary": "A breakthrough post-training result for physical AI via self-play: a strong base model like S1 can learn to complete…",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2026-09-23",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/physical-self-play",
-      "attachments": [],
-      "tags": [
-        "physical ai"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-09-23",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/physical-self-play"
-        }
-      ],
-      "score": 74,
+      "score": 86,
       "weight_delta": 0,
       "downweight_reasons": [],
       "feedback": null,
@@ -930,1865 +338,54 @@
       "media_type": "doc"
     },
     {
-      "id": "title:cfbf786e8070d71a",
-      "project_key": "title:cfbf786e8070d71a",
+      "id": "title:ef97f548e38e3bcd",
+      "project_key": "title:ef97f548e38e3bcd",
       "track": "tech",
       "relevance": "core",
-      "level": "本体企业",
+      "level": "论文",
       "std_code": "",
       "plan_code": "",
-      "status": "前沿动态",
-      "title": "Boston Dynamics Joins DoW SkillBridge Program",
-      "summary": "",
-      "org": "Boston Dynamics",
+      "status": "预印本",
+      "title": "BEHAVIOR Humanoid: A Large-scale Loco-manipulation Simulation Benchmark for Whole-body Intelligence",
+      "summary": "Many everyday tasks in human environments require coordinated whole-body motion of legs and hands. Humanoid robots are well suited to these tasks because their embodiment fits spaces and objects designed for humans. Humanoid policies are evolving rapidly, but progress on whole-body tasks is challenging to measure without a common benchmark. Simulation has become a standard tool for benchmarking r…",
+      "org": "Pengyu Mo, Po-Yun Cheng, Chao-Chin Cheng et al.",
       "drafting_orgs": [],
-      "published_at": "2026-09-16",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/boston-dynamics-joins-dow-skillbridge-program/",
-      "attachments": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T15:57:54+08:00",
+      "last_seen": "2026-12-29T15:57:54+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44088v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44088v1"
+        }
+      ],
       "tags": [
-        "Boston Dynamics"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-09-16",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/boston-dynamics-joins-dow-skillbridge-program/"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:0d534a944358c886",
-      "project_key": "title:0d534a944358c886",
-      "track": "tech",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "The Missing Piece of Your AI Stack",
-      "summary": "The 5.2 release for Boston Dynamics Spot robot connects enterprise systems with autonomous robots to unlock more value from AI investments.",
-      "org": "Boston Dynamics",
-      "drafting_orgs": [],
-      "published_at": "2026-09-10",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/the-missing-piece-of-your-ai-stack/",
-      "attachments": [],
-      "tags": [
-        "Boston Dynamics",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-09-10",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/the-missing-piece-of-your-ai-stack/"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:b06f6a87e5ec4691",
-      "project_key": "title:b06f6a87e5ec4691",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "The Hidden Pillar of Robotics",
-      "summary": "Skild AI crossed $100 million in annual recurring revenue, ten months after our first commercial deployment.",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2026-09-10",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/skild-crosses-100m-arr",
-      "attachments": [],
-      "tags": [
-        "Skild AI",
-        "robotics"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-09-10",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/skild-crosses-100m-arr"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:2937ce282e88c2a3",
-      "project_key": "title:2937ce282e88c2a3",
-      "track": "tech",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Ask a Roboticist: Meet Mark",
-      "summary": "",
-      "org": "Boston Dynamics",
-      "drafting_orgs": [],
-      "published_at": "2026-08-27",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/ask-a-roboticist-meet-mark/",
-      "attachments": [],
-      "tags": [],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-08-27",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/ask-a-roboticist-meet-mark/"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:52995273921b6858",
-      "project_key": "title:52995273921b6858",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "GEN-1.5 / Embodied Foundation Models are One-Shot Learners",
-      "summary": "GEN-1.5 can in-context learn a new task from as little as 12 seconds of demonstration data — or adapt with 1 to 10 gradient steps on minutes of data. These capabilities emerge from pretraining on large-scale physical experience.",
-      "org": "Generalist AI",
-      "drafting_orgs": [],
-      "published_at": "2026-08-19",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "generalist-ai-blog",
-      "source_name": "Generalist AI · 官方工程与研究博客",
-      "url": "https://generalistai.com/blog/gen-1.5",
-      "attachments": [],
-      "tags": [],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-08-19",
-          "type": "前沿动态",
-          "source_name": "Generalist AI · 官方工程与研究博客",
-          "url": "https://generalistai.com/blog/gen-1.5"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:d14a137e07c153b2",
-      "project_key": "title:d14a137e07c153b2",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Introducing S1: In-Context Learning for Robotics",
-      "summary": "S1 is our flagship robotic foundation model, built from the ground up as an in-context learner: show it a single video…",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2026-08-18",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/s1",
-      "attachments": [],
-      "tags": [
-        "robotics"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-08-18",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/s1"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:1f8fb595264605b6",
-      "project_key": "title:1f8fb595264605b6",
-      "track": "tech",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Ask a Roboticist: Meet Taylor",
-      "summary": "Taylor Frey-Baker, a mechanical engineer, answers questions robot heads, robot brains, and her own path to becoming a roboticist.",
-      "org": "Boston Dynamics",
-      "drafting_orgs": [],
-      "published_at": "2026-08-04",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/ask-a-roboticist-meet-taylor/",
-      "attachments": [],
-      "tags": [
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-08-04",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/ask-a-roboticist-meet-taylor/"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:e98e261af6abb6fd",
-      "project_key": "title:e98e261af6abb6fd",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Towards Machines with a Thousand Hands",
-      "summary": "Robots aren't locked into the hands they're born with. GEN-1 now supports a broad range of end effectors, showing how a single model can transfer across radically different ways of interacting with the physical world.",
-      "org": "Generalist AI",
-      "drafting_orgs": [],
-      "published_at": "2026-07-23",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "generalist-ai-blog",
-      "source_name": "Generalist AI · 官方工程与研究博客",
-      "url": "https://generalistai.com/blog/towards-machines-with-a-thousand-hands",
-      "attachments": [],
-      "tags": [
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-07-23",
-          "type": "前沿动态",
-          "source_name": "Generalist AI · 官方工程与研究博客",
-          "url": "https://generalistai.com/blog/towards-machines-with-a-thousand-hands"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:a6d5758e42383fe3",
-      "project_key": "title:a6d5758e42383fe3",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "ACT-2 Preview: Generalizing Reliability",
-      "summary": "",
-      "org": "Sunday Robotics",
-      "drafting_orgs": [],
-      "published_at": "2026-07-17",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "sunday-robotics-blog",
-      "source_name": "Sunday Robotics · 官方工程与研究博客",
-      "url": "https://www.sunday.ai/blog/act-2-preview",
-      "attachments": [],
-      "tags": [],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-07-17",
-          "type": "前沿动态",
-          "source_name": "Sunday Robotics · 官方工程与研究博客",
-          "url": "https://www.sunday.ai/blog/act-2-preview"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:51c4344b89109e4f",
-      "project_key": "title:51c4344b89109e4f",
-      "track": "tech",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Deploying Robots Into (and Onto) the Field",
-      "summary": "",
-      "org": "Boston Dynamics",
-      "drafting_orgs": [],
-      "published_at": "2026-07-15",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "boston-dynamics-blog",
-      "source_name": "Boston Dynamics · 官方工程博客",
-      "url": "https://bostondynamics.com/blog/deploying-robots-into-and-onto-the-field/",
-      "attachments": [],
-      "tags": [
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-07-15",
-          "type": "前沿动态",
-          "source_name": "Boston Dynamics · 官方工程博客",
-          "url": "https://bostondynamics.com/blog/deploying-robots-into-and-onto-the-field/"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech",
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:87f4d454e9d4aeb8",
-      "project_key": "title:87f4d454e9d4aeb8",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Welcome to Robot Park: Where Apptronik’s Apollo Goes to Work Training the Next Generation of Humanoid Robot Intelligence",
-      "summary": "Fleets of Apollo 2 robots continuously collect real-world data across multiple Robot Park locations and customer sites to develop AI models for future humanoid systems in partnership with Google DeepMind",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2026-06-30",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/welcome-to-robot-park-where-apptroniks-apollo-goes-to-work",
-      "attachments": [],
-      "tags": [
-        "商业化",
+        "cs.RO",
+        "arXiv:2612.44088v1",
         "humanoid",
         "humanoid robot",
-        "Apptronik",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-06-30",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/welcome-to-robot-park-where-apptroniks-apollo-goes-to-work"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry",
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:706092514bb809af",
-      "project_key": "title:706092514bb809af",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Accelerating the Next Phase of Physical AI",
-      "summary": "Millions of robots are operating in the world today. Billions more are coming across factories, warehouses, laboratories, restaurants, farms, homes, and space. They will share one need: intelligence that can understand and act in the physical world.",
-      "org": "Generalist AI",
-      "drafting_orgs": [],
-      "published_at": "2026-06-04",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "generalist-ai-blog",
-      "source_name": "Generalist AI · 官方工程与研究博客",
-      "url": "https://generalistai.com/blog/accelerating-the-next-phase-of-physical-ai",
-      "attachments": [],
-      "tags": [
-        "physical ai",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-06-04",
-          "type": "前沿动态",
-          "source_name": "Generalist AI · 官方工程与研究博客",
-          "url": "https://generalistai.com/blog/accelerating-the-next-phase-of-physical-ai"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:2013f81518fb815d",
-      "project_key": "title:2013f81518fb815d",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik Accelerates Commercialization with Key Executive Hires",
-      "summary": "Former Waymo, Boston Dynamics, and Amazon Leaders Join Apptronik; Dan Chu appointed as Chief Product Officer, alongside senior leaders across software, services, marketing, and people operations",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2026-04-28",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptronik-accelerates-commercialization-with-key-executive-hires",
-      "attachments": [],
-      "tags": [
-        "Apptronik",
-        "Boston Dynamics"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-04-28",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptronik-accelerates-commercialization-with-key-executive-hires"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:72ecd5835240d16e",
-      "project_key": "title:72ecd5835240d16e",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Going Beyond World Models & VLAs",
-      "summary": "Goals are more powerful than methods. We share our perspective on why GEN-1 is trained from scratch — and what lies beyond VLAs and world models.",
-      "org": "Generalist AI",
-      "drafting_orgs": [],
-      "published_at": "2026-04-07",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "generalist-ai-blog",
-      "source_name": "Generalist AI · 官方工程与研究博客",
-      "url": "https://generalistai.com/blog/beyond-world-models",
-      "attachments": [],
-      "tags": [
-        "world model"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-04-07",
-          "type": "前沿动态",
-          "source_name": "Generalist AI · 官方工程与研究博客",
-          "url": "https://generalistai.com/blog/beyond-world-models"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:40ca3daaca43df82",
-      "project_key": "title:40ca3daaca43df82",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "GEN-1 / Scaling Embodied Foundation Models to Mastery",
-      "summary": "We've created GEN-1 , our latest milestone in scaling robot learning — the first general-purpose AI model that crosses a new performance threshold: mastery of simple physical tasks.",
-      "org": "Generalist AI",
-      "drafting_orgs": [],
-      "published_at": "2026-04-02",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "generalist-ai-blog",
-      "source_name": "Generalist AI · 官方工程与研究博客",
-      "url": "https://generalistai.com/blog/gen-1",
-      "attachments": [],
-      "tags": [
-        "robot learning",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-04-02",
-          "type": "前沿动态",
-          "source_name": "Generalist AI · 官方工程与研究博客",
-          "url": "https://generalistai.com/blog/gen-1"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:43ec51149973e265",
-      "project_key": "title:43ec51149973e265",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Humanoid Robots Hit a Turning Point as Their Brains Catch Up",
-      "summary": "",
-      "org": "Toyota Research Institute",
-      "drafting_orgs": [],
-      "published_at": "2026-04-02",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "tri-news",
-      "source_name": "Toyota Research Institute (TRI) · 机器人动态",
-      "url": "https://www.tri.global/news/humanoid-robots-hit-turning-point-their-brains-catch",
-      "attachments": [],
-      "tags": [
-        "humanoid",
-        "humanoid robot",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-04-02",
-          "type": "前沿动态",
-          "source_name": "Toyota Research Institute (TRI) · 机器人动态",
-          "url": "https://www.tri.global/news/humanoid-robots-hit-turning-point-their-brains-catch"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:ceaed70bdd8f9a6a",
-      "project_key": "title:ceaed70bdd8f9a6a",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "The Real Breakthrough Behind Our GTC Demo",
-      "summary": "We ran a live demo at GTC last week, but the real story is how quickly we got it running. GEN-0 has given us a step-change in the speed of generalization.",
-      "org": "Generalist AI",
-      "drafting_orgs": [],
-      "published_at": "2026-03-24",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "generalist-ai-blog",
-      "source_name": "Generalist AI · 官方工程与研究博客",
-      "url": "https://generalistai.com/blog/the-real-breakthrough-behind-our-gtc-demo",
-      "attachments": [],
-      "tags": [],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-03-24",
-          "type": "前沿动态",
-          "source_name": "Generalist AI · 官方工程与研究博客",
-          "url": "https://generalistai.com/blog/the-real-breakthrough-behind-our-gtc-demo"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:54fdb9ab68cfc794",
-      "project_key": "title:54fdb9ab68cfc794",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "The Reindustrial Revolution: Partnering with ABB Robotics, Universal Robots, and NVIDIA",
-      "summary": "Skild AI is partnering with ABB Robotics and Universal Robots to deploy its omni-bodied Skild Brain across industries…",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2026-03-19",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/reindustrial-revolution",
-      "attachments": [],
-      "tags": [
-        "Skild AI",
-        "robotics",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-03-19",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/reindustrial-revolution"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:da0a1acd885725ad",
-      "project_key": "title:da0a1acd885725ad",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Sunday's Series B: No More Demos",
-      "summary": "",
-      "org": "Sunday Robotics",
-      "drafting_orgs": [],
-      "published_at": "2026-03-12",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "sunday-robotics-blog",
-      "source_name": "Sunday Robotics · 官方工程与研究博客",
-      "url": "https://www.sunday.ai/blog/series-b",
-      "attachments": [],
-      "tags": [],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-03-12",
-          "type": "前沿动态",
-          "source_name": "Sunday Robotics · 官方工程与研究博客",
-          "url": "https://www.sunday.ai/blog/series-b"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:f8c4a2360f2c4dd9",
-      "project_key": "title:f8c4a2360f2c4dd9",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Skild AI Expands Global Footprint To Bengaluru",
-      "summary": "Skild AI opens its newest office in Bengaluru, India, expanding its global footprint from one Silicon Valley to another…",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2026-02-19",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/bengaluru",
-      "attachments": [],
-      "tags": [
-        "Skild AI"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-02-19",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/bengaluru"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:208328e4c36c7817",
-      "project_key": "title:208328e4c36c7817",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik Closes Over $935 Million Series A",
-      "summary": "Repeat investors including B Capital, Google, Mercedes-Benz and PEAK6, alongside new investors including AT&T Ventures, John Deere and QIA, back Apptronik to scale production and deployment of Apollo™ humanoid robots",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2026-02-11",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptronik-closes-over-935-million-series-a",
-      "attachments": [],
-      "tags": [
-        "融资",
-        "商业化",
-        "humanoid",
-        "humanoid robot",
-        "Apptronik",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-02-11",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptronik-closes-over-935-million-series-a"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry",
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:d0720ee4f173b487",
-      "project_key": "title:d0720ee4f173b487",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "The Dark Matter of Robotics: Physical Commonsense",
-      "summary": "It's the reactive, closed-loop intelligence behind interacting in the physical world — an intuition of physics, compiled into reflex and muscle memory. What's been elusive in robotics may, for the first time, emerge from scaling.",
-      "org": "Generalist AI",
-      "drafting_orgs": [],
-      "published_at": "2026-01-29",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "generalist-ai-blog",
-      "source_name": "Generalist AI · 官方工程与研究博客",
-      "url": "https://generalistai.com/blog/physical-commonsense",
-      "attachments": [],
-      "tags": [
-        "robotics"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-01-29",
-          "type": "前沿动态",
-          "source_name": "Generalist AI · 官方工程与研究博客",
-          "url": "https://generalistai.com/blog/physical-commonsense"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:a678e6bb2c56f248",
-      "project_key": "title:a678e6bb2c56f248",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Announcing Series C",
-      "summary": "Skild AI raises $1.4 billion Series C led by SoftBank, valuing the company at over $14 billion. This investment will…",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2026-01-14",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/series-c",
-      "attachments": [],
-      "tags": [
-        "Skild AI"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-01-14",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/series-c"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:87c021128cbc166f",
-      "project_key": "title:87c021128cbc166f",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Learning by watching human videos",
-      "summary": "At Skild AI, we believe teleoperation alone cannot bridge the gap to foundation-model scale. We explore how…",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2026-01-12",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/learning-by-watching",
-      "attachments": [],
-      "tags": [
+        "loco-manipulation",
         "teleoperation",
-        "Skild AI"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-01-12",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/learning-by-watching"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:c3a020c221d0aedd",
-      "project_key": "title:c3a020c221d0aedd",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "ACT-1: A Robot Foundation Model Trained on Zero Robot Data",
-      "summary": "",
-      "org": "Sunday Robotics",
-      "drafting_orgs": [],
-      "published_at": "2025-11-19",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "sunday-robotics-blog",
-      "source_name": "Sunday Robotics · 官方工程与研究博客",
-      "url": "https://www.sunday.ai/blog/no-robot-data",
-      "attachments": [],
-      "tags": [
-        "robot foundation model",
         "robot"
       ],
       "is_new": true,
       "events": [
         {
-          "date": "2025-11-19",
-          "type": "前沿动态",
-          "source_name": "Sunday Robotics · 官方工程与研究博客",
-          "url": "https://www.sunday.ai/blog/no-robot-data"
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44088v1"
         }
       ],
-      "score": 74,
+      "score": 86,
       "weight_delta": 0,
       "downweight_reasons": [],
       "feedback": null,
       "tracks": [
         "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:3d759073752a3955",
-      "project_key": "title:3d759073752a3955",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "GEN-0 / Embodied Foundation Models That Scale with Physical Interaction",
-      "summary": "We're introducing GEN-0 , a new class of embodied foundation models built for multimodal training directly on high-fidelity raw physical interaction.",
-      "org": "Generalist AI",
-      "drafting_orgs": [],
-      "published_at": "2025-11-04",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "generalist-ai-blog",
-      "source_name": "Generalist AI · 官方工程与研究博客",
-      "url": "https://generalistai.com/blog/gen-0",
-      "attachments": [],
-      "tags": [],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2025-11-04",
-          "type": "前沿动态",
-          "source_name": "Generalist AI · 官方工程与研究博客",
-          "url": "https://generalistai.com/blog/gen-0"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:1b5cd34cc957e526",
-      "project_key": "title:1b5cd34cc957e526",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "The Robots Build Now, Too",
-      "summary": "One-shot assembly is one of our new internal evaluation tasks: you build a small Lego structure, place it in front of the robot, and the robot builds copies of it.",
-      "org": "Generalist AI",
-      "drafting_orgs": [],
-      "published_at": "2025-09-24",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "generalist-ai-blog",
-      "source_name": "Generalist AI · 官方工程与研究博客",
-      "url": "https://generalistai.com/blog/the-robots-build-now-too",
-      "attachments": [],
-      "tags": [
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2025-09-24",
-          "type": "前沿动态",
-          "source_name": "Generalist AI · 官方工程与研究博客",
-          "url": "https://generalistai.com/blog/the-robots-build-now-too"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:a85da9736b1ec962",
-      "project_key": "title:a85da9736b1ec962",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "The case for an omni-bodied robot brain",
-      "summary": "We created a universe with 100,000 different robots and trained our AI to control them all. After a millenia of…",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2025-09-24",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/omni-bodied",
-      "attachments": [],
-      "tags": [
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2025-09-24",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/omni-bodied"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:de3ea4e839a6db46",
-      "project_key": "title:de3ea4e839a6db46",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik Dominates Industry Awards",
-      "summary": "Apptronik Dominates Industry Awards, winning Fast Company’s 2025 “Innovation by Design” Award after being named to the 2025 CNBC Disruptor 50 and Automotive News All-Stars Lists",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2025-09-15",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptronik-dominates-industry-awards",
-      "attachments": [],
-      "tags": [
-        "Apptronik"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2025-09-15",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptronik-dominates-industry-awards"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:adb6d8d6efc2dc01",
-      "project_key": "title:adb6d8d6efc2dc01",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "One Model, Any Scenario: End-to-end Locomotion from Vision",
-      "summary": "We present a single model that can perform end-to-end locomotion from visual inputs.",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2025-08-06",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/one-policy-all-scenarios",
-      "attachments": [],
-      "tags": [],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2025-08-06",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/one-policy-all-scenarios"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:911d5f074bda22ed",
-      "project_key": "title:911d5f074bda22ed",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Building the general-purpose robotic brain",
-      "summary": "Discover how Skild AI is developing breakthrough foundation models for general-purpose robotics, enabling robots to…",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2025-07-29",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain",
-      "attachments": [],
-      "tags": [
-        "Skild AI",
-        "robotics",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2025-07-29",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:c123c320b4907f02",
-      "project_key": "title:c123c320b4907f02",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik Announces Creation of Elevate Robotics",
-      "summary": "Apptronik, the AI-powered robotics company, today announced the creation of Elevate Robotics Inc., a wholly owned subsidiary that will focus on automating industrial tasks beyond the limits of the human form.",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2025-06-24",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptronik-announces-creation-of-elevate-robotics",
-      "attachments": [],
-      "tags": [
-        "新品发布",
-        "Apptronik",
-        "robotics"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2025-06-24",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptronik-announces-creation-of-elevate-robotics"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:4730f9e91c507e08",
-      "project_key": "title:4730f9e91c507e08",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Research Preview",
-      "summary": "A glimpse of what we're building at Generalist — end-to-end neural networks for dexterous sensorimotor policies across different embodiments, environments, and physical interactions.",
-      "org": "Generalist AI",
-      "drafting_orgs": [],
-      "published_at": "2025-06-17",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "generalist-ai-blog",
-      "source_name": "Generalist AI · 官方工程与研究博客",
-      "url": "https://generalistai.com/blog/research-preview",
-      "attachments": [],
-      "tags": [
-        "dexterous"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2025-06-17",
-          "type": "前沿动态",
-          "source_name": "Generalist AI · 官方工程与研究博客",
-          "url": "https://generalistai.com/blog/research-preview"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:25b89dbeb739717f",
-      "project_key": "title:25b89dbeb739717f",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik Enables Robot-Ready Facilities for Mercedes-Benz with NVIDIA Technology",
-      "summary": "Mega, an NVIDIA Omniverse Blueprint, allows companies to simulate fleets of Apollo humanoid robots in industrial settings, paving the way for real-world deployment",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2025-03-18",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptronik-enables-robot-ready-facilities-for-mercedes-benz-with-nvidia-technology",
-      "attachments": [],
-      "tags": [
-        "商业化",
-        "humanoid",
-        "humanoid robot",
-        "Apptronik",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2025-03-18",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptronik-enables-robot-ready-facilities-for-mercedes-benz-with-nvidia-technology"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry",
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:9d8434fe620c02f9",
-      "project_key": "title:9d8434fe620c02f9",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik Closes Additional Series A Funding",
-      "summary": "Apptronik announced the successful close of an oversubscribed $403M Series A funding round, adding an extra $53 million to the previously announced $350M round led by B Capital and Capital Factory, with participation from Google. Mercedes-Benz, Japan Post Capital, ARK Invest, Helium-3, Magnetar, RyderVentures, a syndicate led by Korea Investment Partners, a…",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2025-03-18",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptronik-closes-additional-series-a-funding",
-      "attachments": [],
-      "tags": [
-        "融资",
-        "量产",
-        "Apptronik"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2025-03-18",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptronik-closes-additional-series-a-funding"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:2caeaf8c4c5662d2",
-      "project_key": "title:2caeaf8c4c5662d2",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik and Jabil Collaborate to Scale Production",
-      "summary": "Jabil’s world-class manufacturing expertise, Apollo’s mass manufacturable design, and the promise of robots building robots will enable the flywheel needed for the mass adoption of humanoid robots.",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2025-02-25",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptronik-and-jabil-collaborate-to-scale-production",
-      "attachments": [],
-      "tags": [
-        "量产",
-        "humanoid",
-        "humanoid robot",
-        "Apptronik",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2025-02-25",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptronik-and-jabil-collaborate-to-scale-production"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry",
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:dfce9e85fc759070",
-      "project_key": "title:dfce9e85fc759070",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik Raises $350 Million in Series A Funding",
-      "summary": "Today, Apptronik, the AI-powered humanoid robotics company, announced the successful closing of a $350 million Series A funding round co-led by B Capital and Capital Factory, with participation from Google.",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2025-02-13",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptronik-raises-350-million-in-series-a-funding",
-      "attachments": [],
-      "tags": [
-        "融资",
-        "量产",
-        "humanoid",
-        "Apptronik",
-        "robotics"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2025-02-13",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptronik-raises-350-million-in-series-a-funding"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry",
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:d4f4294edd98bcd5",
-      "project_key": "title:d4f4294edd98bcd5",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik Partners with Google DeepMind",
-      "summary": "Apptronik, the AI-powered humanoid robotics company, announced it had entered a strategic partnership agreement with the Google DeepMind robotics team. The partnership will bring together best-in-class artificial intelligence with cutting-edge hardware and embodied intelligence, advancing humanoid robots that can be more helpful to people in dynamic environ…",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2024-12-19",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptronik-partners-with-google-deepmind-robotics",
-      "attachments": [],
-      "tags": [
-        "商业化",
-        "供应链",
-        "humanoid",
-        "humanoid robot",
-        "embodied intelligence",
-        "Apptronik",
-        "robotics",
-        "robot",
-        "artificial intelligence"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2024-12-19",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptronik-partners-with-google-deepmind-robotics"
-        }
-      ],
-      "score": 84,
-      "weight_delta": 10,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry",
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:94e22a8b6f6e557c",
-      "project_key": "title:94e22a8b6f6e557c",
-      "track": "tech",
-      "relevance": "core",
-      "level": "实验室",
-      "std_code": "",
-      "plan_code": "",
-      "status": "前沿动态",
-      "title": "Announcing our $300M Series A Funding",
-      "summary": "Skild AI raises $300M Series A led by Lightspeed, Coatue, SoftBank, and Jeff Bezos to build the world's first…",
-      "org": "Skild AI",
-      "drafting_orgs": [],
-      "published_at": "2024-07-09",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "skild-ai-blog",
-      "source_name": "Skild AI · 官方工程与研究博客",
-      "url": "https://www.skild.ai/blogs/announcing-our-300m-series-a",
-      "attachments": [],
-      "tags": [
-        "Skild AI"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2024-07-09",
-          "type": "前沿动态",
-          "source_name": "Skild AI · 官方工程与研究博客",
-          "url": "https://www.skild.ai/blogs/announcing-our-300m-series-a"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:ce869a5fc72b78f8",
-      "project_key": "title:ce869a5fc72b78f8",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "GXO Advances Humanoid Strategy with Apptronik",
-      "summary": "GXO, the world’s largest pure-play contract logistics provider, announced it is conducting an early-stage proof-of-concept program in partnership with robot manufacturer Apptronik.",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2024-06-20",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/gxo-advances-humanoid-strategy-with-apptronik",
-      "attachments": [],
-      "tags": [
-        "商业化",
-        "humanoid",
-        "Apptronik",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2024-06-20",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/gxo-advances-humanoid-strategy-with-apptronik"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry",
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:f63f51f42e8d85b8",
-      "project_key": "title:f63f51f42e8d85b8",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik’s Apollo Named Finalist in Experimental Category of Fast Company’s 2024 World Changing Ideas Awards",
-      "summary": "Apollo, the world's most capable humanoid robot, has been named a finalist within the experimental category of Fast Company’s 2024 World Changing Ideas Awards.",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2024-05-14",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptroniks-apollo-named-finalist-in-fast-companys-2024-world-changing-ideas-awards",
-      "attachments": [],
-      "tags": [
-        "humanoid",
-        "humanoid robot",
-        "Apptronik",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2024-05-14",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptroniks-apollo-named-finalist-in-fast-companys-2024-world-changing-ideas-awards"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry",
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:e462d54caacffce3",
-      "project_key": "title:e462d54caacffce3",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik Collaborates with NVIDIA",
-      "summary": "NVIDIA Project GR00T will enable Apptronik’s Apollo to quickly learn new tasks from human demonstrations, allowing Apollo to tackle more complex tasks than previously possible.",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2024-03-18",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptronik-collaborates-with-nvidia",
-      "attachments": [],
-      "tags": [
-        "gr00t",
-        "Apptronik"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2024-03-18",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptronik-collaborates-with-nvidia"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:3a1d086a2899b338",
-      "project_key": "title:3a1d086a2899b338",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik and Mercedes-Benz Enter Commercial Agreement",
-      "summary": "The partnership represents Apptronik’s first publicly announced commercial deployment of Apollo and the first application of humanoid robotics for Mercedes-Benz.",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2024-03-15",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptronik-and-mercedes-benz-enter-commercial-agreement",
-      "attachments": [],
-      "tags": [
-        "商业化",
-        "humanoid",
-        "Apptronik",
-        "robotics"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2024-03-15",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptronik-and-mercedes-benz-enter-commercial-agreement"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry",
-        "tech"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:f86fbe9fea492c9b",
-      "project_key": "title:f86fbe9fea492c9b",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "Apptronik Unveils Apollo",
-      "summary": "Apollo developed from Apptronik’s experience and expertise in building over 10 previous robots including NASA’s Valkyrie robot. Apollo will operate in warehouses and manufacturing plants in the near term with endless potential applications long term.",
-      "org": "Apptronik",
-      "drafting_orgs": [],
-      "published_at": "2023-08-23",
-      "first_seen": "2026-12-28T11:44:24+08:00",
-      "last_seen": "2026-12-28T11:44:24+08:00",
-      "source_id": "oem-apptronik",
-      "source_name": "Apptronik · 官方新闻稿",
-      "url": "https://apptronik.com/news-collection/apptronik-unveils-apollo",
-      "attachments": [],
-      "tags": [
-        "量产",
-        "新品发布",
-        "Apptronik",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2023-08-23",
-          "type": "产业动态",
-          "source_name": "Apptronik · 官方新闻稿",
-          "url": "https://apptronik.com/news-collection/apptronik-unveils-apollo"
-        }
-      ],
-      "score": 74,
-      "weight_delta": 0,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry"
       ],
       "media_type": "doc"
     }

@@ -1,12 +1,23 @@
 /* Embodied AI & Standard Radar — Lightweight Cache Service Worker
  * - /assets/*, /thumb/* and /fonts/*: Cache-First (immutable / long-lived)
- * - / and /data/*.json: Stale-While-Revalidate (instant repeat load, quiet refresh)
- * - /api/* and non-GET requests: Always bypass SW (never cache authenticated/mutating traffic)
+ * - /, /data/*.json (including standards.json, framework.json, theses.json, taxonomy.json, meta.json),
+ *   /llms.txt, /llms-full.txt, /feed.xml, /openapi.json: Stale-While-Revalidate
+ * - /api/* (including /api/leads/subscribe, /api/v1/standards, /api/billing/*) and non-GET requests:
+ *   Always bypass SW (network-only; never cache dynamic/authenticated traffic)
  */
 
 const SW_VERSION = '__SW_VERSION__';
 const CACHE_NAME = `radar-sw-${SW_VERSION}`;
 const PRECACHE_URLS = /*__SW_PRECACHE__*/[];
+const SWR_ROOT_PATHS = new Set([
+  '/',
+  '/index.html',
+  '/llms.txt',
+  '/llms-full.txt',
+  '/feed.xml',
+  '/openapi.json',
+]);
+
 let _cachePromise;
 const getCache = () => (_cachePromise ||= caches.open(CACHE_NAME));
 
@@ -35,6 +46,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   const p = url.pathname;
+  // Network-only bypass for all live API (/api/v1/*, /api/leads/*, /api/billing/*, /api/auth/*) routes
   if (p.startsWith('/api/') || p.startsWith('/cdn-cgi/') || p === '/sw.js') return;
 
   // Immutable hashed static assets, proxied video thumbnails & webfonts: Cache-First
@@ -53,8 +65,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML shell & public JSON snapshots: Stale-While-Revalidate
-  if (p === '/' || p === '/index.html' || p.startsWith('/data/')) {
+  // HTML shell, public JSON snapshots (/data/standards.json, /data/framework.json, /data/theses.json, /data/taxonomy.json, etc.) & feeds
+  if (SWR_ROOT_PATHS.has(p) || p.startsWith('/data/')) {
     const cacheKey = (p === '/' || p === '/index.html') ? new Request(`${url.origin}/`) : req;
     event.respondWith(
       getCache().then(async (cache) => {
