@@ -3826,7 +3826,7 @@ function bootApp() {
     streamHead.id = 'home-stream-anchor';
     const shLeft = el('div');
     shLeft.appendChild(el('h2', 'stream-title', '最新动态'));
-    shLeft.appendChild(el('span', 'stream-sub', '按四大领域统一分类（标委会动态并入标准体系）'));
+    shLeft.appendChild(el('span', 'stream-sub', '按前沿技术、产业与资本、政策法规与标准体系分类浏览'));
     streamHead.appendChild(shLeft);
 
     const modeGroup = el('div', 'rel-toggle');
@@ -3859,7 +3859,10 @@ function bootApp() {
         ? (t.id === 'all'
           ? (state.relevance === 'core' ? bc.core_docs : bc.all_docs)
           : t.id === 'standard'
-            ? docPool.filter((x) => x.tracks.includes('standard') || x.tracks.includes('committee')).length
+            ? Math.max(
+              Number((state.relevance === 'core' ? bc.core_tracks : bc.all_tracks)?.standard ?? 0),
+              docPool.filter((x) => x.tracks.includes('standard') || x.tracks.includes('committee')).length,
+            )
             : ((state.relevance === 'core' ? bc.core_tracks : bc.all_tracks)?.[t.id] ?? 0))
         : (t.id === 'all'
           ? docPool.length
@@ -5645,8 +5648,8 @@ function bootApp() {
         'div',
         'hero-eyebrow',
         state.isPro
-          ? 'DEEP REPORTS SUBSCRIBER · 已解锁全部深度专题、周报与月度复盘全文'
-          : 'DEEP REPORTS · 仅保留 1 篇封面专题免费体验 · 订阅解锁全部研报全文与数据接口',
+          ? 'DEEP REPORTS · 订阅已激活'
+          : 'DEEP REPORTS · 深度专题 · 周期周报 · 月度复盘',
       ));
       hero.appendChild(el('h1', 'hero-h1', '深度研报'));
       hero.appendChild(el('p', 'hero-lead', '将模型论文实验数据、访谈原始记录、厂商实际交付核实与标准条文交叉核对，形成深度专题、周期周报与月度复盘。'));
@@ -5683,7 +5686,7 @@ function bootApp() {
 
       const topRow = el('div', 'ed-report-toprow');
       const leftMeta = el('div');
-      const effectiveBadge = isLocked ? '免费试读前 30% 正文与核心表格' : badgeText;
+      const effectiveBadge = isLocked ? '节选试读' : badgeText;
       if (effectiveBadge) leftMeta.appendChild(el('div', 'trial-badge', effectiveBadge));
       const meta = [rep.kicker || (tabName === 'special' ? '深度专题' : tabName), rep.date_range, rep.reading_time_min ? `约 ${rep.reading_time_min} 分钟阅读` : ''].filter(Boolean).join(' · ');
       leftMeta.appendChild(el('div', 'ed-num', meta));
@@ -5710,9 +5713,9 @@ function bootApp() {
         blurBox.appendChild(el('p', 'report-preview-body', '后续章节逐项拆解头部整机厂与核心零部件供应商的实测参数、产线节拍成本账、强制性国标与海外认证核对清单……'));
         blurBox.appendChild(el('p', 'report-preview-body', '完整正文包含分场景投产回本测算表、关键风险排查项与下一阶段重点跟踪指标。'));
         sec.appendChild(buildReportSubscribeGate(
-          'SUBSCRIPTION · 订阅专享研报全文',
-          '订阅具身纪要（¥299/年），解锁全部深度研报与数据接口',
-          '全站四大领域与标准全库免费开放；深度研报仅保留 1 篇封面专题免费体验，订阅后可阅读全部专题、周报、月报全文并调用全部 REST API / MCP 数据接口。',
+          'SUBSCRIPTION · 深度研报',
+          '订阅具身纪要（¥299/年），解锁完整正文与数据接口',
+          '订阅后可阅读全部深度专题、周期周报、月度复盘完整正文，并开通 REST API 与 MCP 数据接口。',
           [blurBox],
         ));
       } else {
@@ -5728,13 +5731,13 @@ function bootApp() {
         return;
       }
       const targetFree = !target.locked && target.free_full !== false;
-      canvas.appendChild(renderSingleReport(target, targetFree ? '免费全文 · 唯一免费样板' : '', targetFree, 'special'));
+      canvas.appendChild(renderSingleReport(target, targetFree ? '公开全文' : '', targetFree, 'special'));
       if (specials.length > 1) {
         const more = el('section', 'ed-section');
         const r = el('div');
         r.appendChild(el('div', 'ed-num', '专题目录'));
         r.appendChild(el('h2', 'ed-title', '更多深度专题'));
-        r.appendChild(el('p', 'ed-desc', '除 1 篇封面样板免费全文外，其余专题提供开头试读，完整正文需订阅解锁。'));
+        r.appendChild(el('p', 'ed-desc', '更多专题报告。'));
         more.appendChild(r);
         const list = el('div', 'clean-list');
         for (const sp of specials.filter((x) => x.key !== target.key)) {
@@ -6333,7 +6336,7 @@ function bootApp() {
     hero.style.marginBottom = '20px';
     hero.appendChild(el('div', 'hero-eyebrow', 'POLICY & REGULATION · 部委规划 · 海外法规 · 政策动态'));
     hero.appendChild(el('h1', 'hero-h1', '政策法规'));
-    hero.appendChild(el('p', 'hero-lead', '独立梳理各国部委政策导向、财政支持重心、欧盟机械与 AI 法规生效时间表及最新政策动态（与技术标准体系分离呈现）。'));
+    hero.appendChild(el('p', 'hero-lead', '梳理各国部委政策导向、财政支持重心、欧盟机械与 AI 法规生效时间表及最新政策动态。'));
     canvas.appendChild(hero);
 
     const polItems = state.items.filter((it) => it.media_type !== 'video' && (it.tracks || []).includes('policy'));
@@ -6372,7 +6375,7 @@ function bootApp() {
   function renderAgent(canvas) {
     const hero = el('section', 'hero');
     hero.style.marginBottom = '24px';
-    hero.appendChild(el('div', 'hero-eyebrow', state.isPro ? 'API & MCP SUBSCRIBER · 已解锁全部接口与工具' : 'SUBSCRIBER ONLY · 订阅专享数据接口与 MCP 服务'));
+    hero.appendChild(el('div', 'hero-eyebrow', state.isPro ? 'API & MCP · 订阅已激活' : 'API & MCP · 订阅服务'));
     hero.appendChild(el('h1', 'hero-h1', '数据接口'));
     hero.appendChild(el('p', 'hero-lead', state.isPro
       ? '已验证订阅权限，可直接调用具身纪要 REST API v1、MCP 工具与在线调试台。'
@@ -7083,7 +7086,7 @@ function bootApp() {
         '【具身纪要 · 订阅采购单】',
         `订单编号：${orderRef}`,
         `订阅方案：${planLabel}`,
-        '免费说明：全站实时动态、行业判断、出货台账与 189 项标准全库均已免费开放；本订阅用于解锁全部付费深度专题与月度复盘归档。',
+        '权益说明：包含全部深度专题、周期周报、月度复盘完整正文及 REST API / MCP 数据接口权限。',
         isTeam ? '发票与交付：增值税专用发票 / 10席位及 /api/v1/pro/* 接口密钥签发' : '交付方式：专属 rbt_live_... 个人订阅码（即时解锁全部付费深度专题与月度复盘）',
         `站点地址：${window.location.origin}/`,
       ].join('\n');

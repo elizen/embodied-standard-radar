@@ -96,7 +96,7 @@ const BILLING_TIERS = [
     features: [
       "首页精选与四大领域浏览（前沿技术、产业与资本、政策法规、标准体系）",
       "189 项国家与行业标准全库免费检索、起草单位反查、50 子门类与合规自检",
-      "深度研报免费体验 1 篇封面专题完整全文（其余专题、周报、月报均需订阅）",
+      "精选封面专题全文阅读",
     ],
   },
   {
@@ -588,7 +588,10 @@ function renderSsrHome(boot) {
     const cnt = t.id === "all"
       ? (bc ? (bc.core_docs ?? coreDocs.length) : coreDocs.length)
       : t.id === "standard"
-        ? coreDocs.filter((x) => x.tracks.includes("standard") || x.tracks.includes("committee")).length
+        ? Math.max(
+          Number(bc?.core_tracks?.standard ?? 0),
+          coreDocs.filter((x) => x.tracks.includes("standard") || x.tracks.includes("committee")).length
+        )
         : (bc ? (bc.core_tracks?.[t.id] ?? 0) : coreDocs.filter((x) => x.tracks.includes(t.id)).length);
     return `<button type="button" class="track-tab${t.id === "all" ? " is-active" : ""}" data-ssr-track="${escHtml(t.id)}">${escHtml(t.label)}<span>${escHtml(cnt)}</span></button>`;
   }).join("");

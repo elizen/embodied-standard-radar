@@ -1080,7 +1080,7 @@ def build_llms_txt_content(
         "",
         f"- **订阅专享 REST API 与 MCP**：全部 `/api/v1/*` 接口及深度研报往期全文（含除封面专题外的深度专题、全部周报与月报）均需订阅凭证（`Authorization: Bearer rbt_live_...`）访问。",
         f"- [OpenAPI 3.1 接口规范 (openapi.json)]({base}/openapi.json): `/api/v1/*` 订阅接口契约。",
-        f"- [Atom 1.0 订阅源 (feed.xml)]({base}/feed.xml): 核心动态与免费样板专题更新。",
+        f"- [Atom 1.0 订阅源 (feed.xml)]({base}/feed.xml): 核心动态与精选公开专题更新。",
         "",
         "## 四大领域",
         "",
@@ -1092,7 +1092,7 @@ def build_llms_txt_content(
             f"- [{ch.get('kicker')}: {ch.get('title')}]({base}/?view=industry&sub=matrix): {_cap_text(str(ch.get('essence_rule') or ''), 140)}（`{cid}`）"
         )
 
-    lines.extend(["", "## 免费样板研报（全场唯一 1 篇免费全文）", ""])
+    lines.extend(["", "## 精选公开专题", ""])
     free_reports: list[tuple[str, dict[str, Any]]] = []
     for sp in public_special:
         if not sp.get("locked"):
@@ -1167,7 +1167,7 @@ def build_llms_full_txt_content(
         f"- **站点地址**：{base}/",
         f"- **更新日期**：{generated_at[:10]}",
         f"- **核心判断**：{fw.get('thesis_statement') or ''}",
-        "- **访问边界说明**：前沿技术、产业与资本、政策法规与标准体系浏览开放；深度研报仅保留 1 篇封面专题免费体验，其余专题、周报、月报全文及全部 `/api/v1/*` 数据接口均需订阅凭证。",
+        "- **订阅权益**：订阅后可阅读全部深度专题、周期周报、月度复盘完整正文，并开通 `/api/v1/*` 数据接口与 MCP 工具。",
         "",
         "## 一、产业与资本：四个分析维度与细分方向评估表",
         "",

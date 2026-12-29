@@ -654,8 +654,8 @@ test('production frontend has ZERO forbidden DOM APIs, ZERO 23 banned AI-jargon 
   for (const forbidden of ['信源健康度', '同步于', '个信源', '数据口径', '本轮新发现']) {
     assert.equal(htmlSrc.includes(forbidden), false, `index.html must not contain backstage phrase: ${forbidden}`);
   }
-  for (const kitchen of ['本雷达库', '雷达库', '每小时增量', '实时快照', '防遗漏盲区']) {
-    assert.equal(htmlSrc.includes(kitchen), false, `index.html must not leak kitchen phrase: ${kitchen}`);
-    assert.equal(jsSrc.includes(kitchen), false, `app.js must not leak kitchen phrase: ${kitchen}`);
+  for (const kitchen of ['本雷达库', '雷达库', '每小时增量', '实时快照', '防遗漏盲区', '仅保留 1 篇', '唯一免费样板', '并入标准体系', '分离呈现', '免费体验 1 篇']) {
+    assert.equal(htmlSrc.includes(kitchen), false, `index.html must not leak kitchen/meta phrase: ${kitchen}`);
+    assert.equal(jsSrc.includes(kitchen), false, `app.js must not leak kitchen/meta phrase: ${kitchen}`);
   }
 });

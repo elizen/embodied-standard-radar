@@ -8,7 +8,7 @@
 
 - **订阅专享 REST API 与 MCP**：全部 `/api/v1/*` 接口及深度研报往期全文（含除封面专题外的深度专题、全部周报与月报）均需订阅凭证（`Authorization: Bearer rbt_live_...`）访问。
 - [OpenAPI 3.1 接口规范 (openapi.json)](https://robotics.elizen.me/openapi.json): `/api/v1/*` 订阅接口契约。
-- [Atom 1.0 订阅源 (feed.xml)](https://robotics.elizen.me/feed.xml): 核心动态与免费样板专题更新。
+- [Atom 1.0 订阅源 (feed.xml)](https://robotics.elizen.me/feed.xml): 核心动态与精选公开专题更新。
 
 ## 四大领域
 
@@ -17,7 +17,7 @@
 - [03 · 实际交付了多少、客户有没有复购、钱投向哪: 出货与融资](https://robotics.elizen.me/?view=industry&sub=matrix): 裸机降价不等于客户买回去能算平账：眼下最早赚到真金白银的是科研开发平台、文旅商演和重型工程机械无人化（如上百台无人矿卡与专用卸货机）；通用机器人要在制造业跑进 24 个月回本线，必须同时做到“每周有效运行 ≥68–80 小时（两班倒）、出勤率 ≥95%、远程异常处理人机比 ≥1…（`market_to_reality`）
 - [04 · 谁在牵头定规则、强制门槛在哪、政策支持什么: 政策与标准](https://robotics.elizen.me/?view=industry&sub=matrix): 标准本身只是行业的一小部分，但它是产业政策的落地细则与市场准入门槛：统一训练场与采数标准是为了刹住地方分散重复建设并让合格数据入表流通；单列“异构肢体”是明确非双足实用机型同样纳入政策支持；连发 9 项强标则是为了在规模放量前用安全与数据记录红线淘汰低质组装厂。（`standard_to_policy`）
 
-## 免费样板研报（全场唯一 1 篇免费全文）
+## 精选公开专题
 
 - [2027 具身智能行业判断：大模型能力边界、量产卡点、实际出货与政策标准](https://robotics.elizen.me/?view=reports&tab=special&key=2027-01-four-dimensional-essence): 标准只是行业拼图的一部分。面对刷榜论文、发布会翻跟头视频、动辄上万台的合作意向和一年近两百项新标准，做研发、投资和采购真正需要算清四笔实账：通用大模型能替代哪些软件模块、还差在哪；延迟功耗与零部件寿命允许哪种形态先进厂；17 家主要厂商实际交付了多少、钱投向了哪；以及密集出台的…
 

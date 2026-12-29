@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T17:32:43+08:00",
+  "generated_at": "2026-12-29T17:42:21+08:00",
   "run_id": 137,
   "total_items": 1098,
   "total_projects": 1032,
@@ -31,7 +31,7 @@
     "special": 3
   },
   "hourly_pulse": {
-    "synced_at": "2026-12-29T17:32:43+08:00",
+    "synced_at": "2026-12-29T17:42:21+08:00",
     "total_sources": 97,
     "healthy_sources": 97,
     "total_projects": 1031,
