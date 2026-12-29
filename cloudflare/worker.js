@@ -94,15 +94,14 @@ const BILLING_TIERS = [
     price_usd_label: "$0",
     seats: 1,
     features: [
-      "五大赛道实时动态、每小时入库简报、我的盯防与 .ics 日历提醒",
-      "行业判断四条主线、全球与中国主机厂出货及投融资台账（支持导出）",
-      "政策与标准全库免费开放（完整起草单位、历次进度节点、50 子门类与合规自检）",
-      "最新一期周报、免费专题全文与公开数据接口（llms.txt / RSS / REST API）",
+      "首页精选与四大领域浏览（前沿技术、产业与资本、政策法规、标准体系）",
+      "189 项国家与行业标准全库免费检索、起草单位反查、50 子门类与合规自检",
+      "深度研报免费体验 1 篇封面专题完整全文（其余专题、周报、月报均需订阅）",
     ],
   },
   {
     id: "pro_annual",
-    name: "深度研报个人订阅",
+    name: "个人订阅",
     price_cny: 299,
     price_usd: 45,
     billing_period: "year",
@@ -110,15 +109,14 @@ const BILLING_TIERS = [
     price_usd_label: "$45 / yr",
     seats: 1,
     features: [
-      "解锁全部深度研报专栏全文（月度深度复盘、实战手册与往期周报归档）",
-      "研报配套对比数据表与重点调研结论完整阅读",
+      "解锁全部深度研报全文（深度专题、周期周报、月度复盘完整归档）",
+      "解锁全部数据接口访问（REST API v1 与 MCP 10 项工具直连）",
       "个人订阅码（rbt_live_*）支持跨设备激活（1 席位）",
-      "说明：除深度研报专栏归档外，全站动态、台账与标准全库均免费开放",
     ],
   },
   {
     id: "team_enterprise",
-    name: "机构研报与团队版",
+    name: "团队订阅",
     price_cny: 2999,
     price_usd: 429,
     billing_period: "year",
@@ -126,9 +124,9 @@ const BILLING_TIERS = [
     price_usd_label: "$429 / yr",
     seats: 10,
     features: [
-      "含深度研报专栏全部正文与历史归档阅读权限（10 席位共享）",
-      "本地 MCP 工具与 /api/v1/pro/digests 接口直连授权",
-      "支持重点赛道资料核对、企业对公转账与增值税发票开具",
+      "含全部深度研报完整全文与历史归档权限（10 席位共享）",
+      "含全部 REST API v1、MCP 工具与结构化数据接口授权",
+      "支持重点课题资料核对、企业对公转账与增值税发票开具",
     ],
   },
 ];
@@ -472,19 +470,18 @@ function escHtml(val) {
 
 const SSR_TRACKS = [
   { id: "all", label: "全部动态" },
-  { id: "committee", label: "标委会" },
-  { id: "standard", label: "标准追踪" },
-  { id: "policy", label: "政策法规" },
-  { id: "industry", label: "产业与资本" },
   { id: "tech", label: "前沿技术" },
+  { id: "industry", label: "产业与资本" },
+  { id: "policy", label: "政策法规" },
+  { id: "standard", label: "标准体系" },
 ];
 
 const SSR_TRACK_SHORT = {
-  committee: "标委会",
-  standard: "标准",
-  policy: "政策",
-  industry: "产业",
-  tech: "前沿",
+  committee: "标准体系",
+  standard: "标准体系",
+  policy: "政策法规",
+  industry: "产业与资本",
+  tech: "前沿技术",
 };
 
 const SSR_FLASH_RE = /早报|Daily|快讯|短讯|速递/i;
@@ -588,9 +585,11 @@ function renderSsrHome(boot) {
   const coreDocs = items.filter((it) => it.relevance === "core");
   const bc = boot.counts || null;
   const tabBtns = SSR_TRACKS.map((t) => {
-    const cnt = bc
-      ? (t.id === "all" ? (bc.core_docs ?? coreDocs.length) : (bc.core_tracks?.[t.id] ?? 0))
-      : (t.id === "all" ? coreDocs.length : coreDocs.filter((x) => x.tracks.includes(t.id)).length);
+    const cnt = t.id === "all"
+      ? (bc ? (bc.core_docs ?? coreDocs.length) : coreDocs.length)
+      : t.id === "standard"
+        ? coreDocs.filter((x) => x.tracks.includes("standard") || x.tracks.includes("committee")).length
+        : (bc ? (bc.core_tracks?.[t.id] ?? 0) : coreDocs.filter((x) => x.tracks.includes(t.id)).length);
     return `<button type="button" class="track-tab${t.id === "all" ? " is-active" : ""}" data-ssr-track="${escHtml(t.id)}">${escHtml(t.label)}<span>${escHtml(cnt)}</span></button>`;
   }).join("");
 
@@ -604,7 +603,6 @@ function renderSsrHome(boot) {
 
   const fp = boot.frontpage && typeof boot.frontpage === "object" ? boot.frontpage : null;
   const edNotes = (fp && fp.editor_notes && typeof fp.editor_notes === "object") ? fp.editor_notes : {};
-  const pulseBarHtml = renderSsrHourlyPulse(boot);
 
   let topHtml = "";
   if (fp && (fp.cover || fp.featured_video || (Array.isArray(fp.deadlines) && fp.deadlines.length))) {
@@ -612,7 +610,7 @@ function renderSsrHome(boot) {
     if (fp.cover) {
       const c = fp.cover;
       const metaBits = [
-        c.free_full ? "免费全文" : "深度研报订阅",
+        c.free_full ? "免费全文" : "订阅解锁",
         c.reading_time_min ? `约 ${c.reading_time_min} 分钟阅读` : "",
         c.date_range || "",
       ].filter(Boolean).join(" · ");
@@ -620,18 +618,18 @@ function renderSsrHome(boot) {
         ? `<div class="fp-anchors">${c.anchors.map((a) => `<span class="fp-anchor-chip">${escHtml(a)}</span>`).join("")}</div>`
         : "";
       const deckHtml = c.deck ? `<p class="fp-deck">${escHtml(c.deck)}</p>` : "";
-      coverHtml = `<article class="fp-cover"><div class="fp-kicker-row"><span class="fp-kicker">${escHtml(c.kicker || "深度专题")}</span><span class="fp-kicker-meta">${escHtml(metaBits)}</span></div><h1 class="fp-title" data-ssr-report-tab="${escHtml(c.period || "special")}" data-ssr-report-key="${escHtml(c.key || "")}">${escHtml(c.headline || "")}</h1>${deckHtml}${anchorsHtml}<div class="fp-actions"><button type="button" class="fp-cta-primary" data-ssr-report-tab="${escHtml(c.period || "special")}" data-ssr-report-key="${escHtml(c.key || "")}">阅读封面专题全文 →</button><button type="button" class="text-btn" data-ssr-view="framework">行业判断 →</button><button type="button" class="text-btn is-muted" data-ssr-view="market">出货与融资 →</button></div></article>`;
+      coverHtml = `<article class="fp-cover"><div class="fp-kicker-row"><span class="fp-kicker">${escHtml(c.kicker || "深度专题")}</span><span class="fp-kicker-meta">${escHtml(metaBits)}</span></div><h1 class="fp-title" data-ssr-report-tab="${escHtml(c.period || "special")}" data-ssr-report-key="${escHtml(c.key || "")}">${escHtml(c.headline || "")}</h1>${deckHtml}${anchorsHtml}<div class="fp-actions"><button type="button" class="fp-cta-primary" data-ssr-report-tab="${escHtml(c.period || "special")}" data-ssr-report-key="${escHtml(c.key || "")}">阅读封面专题全文 →</button><button type="button" class="text-btn" data-ssr-view="industry">产业与资本 →</button><button type="button" class="text-btn is-muted" data-ssr-view="standards">标准体系 →</button></div></article>`;
     } else {
-      coverHtml = `<article class="fp-cover"><div class="hero-eyebrow">EMBODIED AI &amp; ROBOTICS · 公开动态与标准全库免费</div><h1 class="fp-title">具身智能与机器人动态</h1><p class="fp-deck">持续追踪大模型进展、工程量产指标、主机厂实际出货与投融资、国家及行业标准。</p></article>`;
+      coverHtml = `<article class="fp-cover"><div class="hero-eyebrow">具身纪要 · 前沿技术、产业与资本、政策法规与标准体系</div><h1 class="fp-title">具身纪要</h1><p class="fp-deck">持续追踪前沿技术、产业与资本、政策法规与标准体系进展。</p></article>`;
     }
 
     let dlHtml = "";
     if (Array.isArray(fp.deadlines) && fp.deadlines.length) {
       const dlRows = fp.deadlines.slice(0, 3).map((d) => {
-        const sub = [d.code, d.org, d.drafting_orgs_count ? `${d.drafting_orgs_count} 家起草` : ""].filter(Boolean).join(" · ");
+        const sub = [d.org, d.drafting_orgs_count ? `${d.drafting_orgs_count} 家起草` : ""].filter(Boolean).join(" · ");
         return `<button type="button" class="fp-dl-row" data-ssr-deadline-id="${escHtml(d.id || "")}" data-ssr-deadline-url="${escHtml(d.url || "")}"><span class="fp-dl-days${Number(d.days_left) <= 10 ? " is-urgent" : ""}">剩 ${escHtml(d.days_left ?? 0)} 天</span><div class="fp-dl-body"><div class="fp-dl-title">${escHtml(d.title || "")}</div><div class="fp-dl-meta">${escHtml(sub)}</div></div></button>`;
       }).join("");
-      dlHtml = `<div class="fp-deadlines"><div class="fp-aside-head"><span class="fp-aside-title">正在公示 · 截止倒计时</span><button type="button" class="text-btn is-muted" data-ssr-view="standards">政策与标准 →</button></div>${dlRows}</div>`;
+      dlHtml = `<div class="fp-deadlines"><div class="fp-aside-head"><span class="fp-aside-title">正在公示 · 截止倒计时</span><button type="button" class="text-btn is-muted" data-ssr-view="standards">标准体系 →</button></div>${dlRows}</div>`;
     }
 
     let vidHtml = "";
@@ -652,37 +650,16 @@ function renderSsrHome(boot) {
         const essence = p.essence || p.essence_rule || p.desc || "";
         const rawMetric = String(p.headline_metric || p.metric || "查看详情").trim();
         const metricTxt = rawMetric.endsWith("→") ? rawMetric : `${rawMetric} →`;
-        const targetView = p.target_view || "framework";
+        const targetView = p.target_view || "industry";
         const targetSub = p.target_sub || "matrix";
         return `<button type="button" class="fp-lens-card" data-ssr-view="${escHtml(targetView)}" data-ssr-sub="${escHtml(targetSub)}"><div class="fp-lens-top"><span class="fp-lens-code">${escHtml(code)}</span><span class="fp-lens-formula">${escHtml(formula)}</span></div><div class="fp-lens-name">${escHtml(name)}</div><p class="fp-lens-essence">${escHtml(essence)}</p><span class="fp-lens-metric">${escHtml(metricTxt)}</span></button>`;
       }).join("");
       lensesHtml = `<section class="fp-lenses">${lensCards}</section>`;
     }
 
-    let dossiersHtml = "";
-    if (Array.isArray(fp.dossiers) && fp.dossiers.length) {
-      const cards = fp.dossiers.slice(0, 3).map((card) => {
-        let attr;
-        if (card.kind === "framework") {
-          attr = `data-ssr-view="framework" data-ssr-sub="${escHtml(card.target_tab || "matrix")}"`;
-        } else if (card.kind === "market") {
-          attr = `data-ssr-view="market" data-ssr-sub="${escHtml(card.target_tab || "shipments")}"`;
-        } else if (card.kind === "view") {
-          attr = `data-ssr-view="${escHtml(card.target_view || "framework")}" data-ssr-sub="${escHtml(card.target_tab || "")}"`;
-        } else if (card.kind === "standards") {
-          attr = `data-ssr-std-sub="${escHtml(card.target_tab || "policy-lens")}"`;
-        } else {
-          attr = `data-ssr-report-tab="${escHtml(card.target_tab || "weekly")}" data-ssr-report-key="${escHtml(card.key || "")}"`;
-        }
-        const desc = card.desc ? `<p class="fp-d-desc">${escHtml(card.desc)}</p>` : "";
-        return `<button type="button" class="fp-dossier-card" ${attr}><div class="fp-d-kicker">${escHtml(card.kicker || "专题入口")}</div><div class="fp-d-title">${escHtml(card.title || "")}</div>${desc}<span class="fp-d-arrow">进入查看 →</span></button>`;
-      }).join("");
-      dossiersHtml = `<section class="fp-dossiers">${cards}</section>`;
-    }
-
-    topHtml = `${pulseBarHtml}<section class="frontpage-grid">${coverHtml}<aside class="fp-aside">${dlHtml}${vidHtml}</aside></section>${lensesHtml}${dossiersHtml}<div class="stream-head"><h2 class="stream-title">实时动态流</h2><span class="stream-sub">公开信息持续收录 · 点击标签交叉筛选</span></div>`;
+    topHtml = `<section class="frontpage-grid">${coverHtml}<aside class="fp-aside">${dlHtml}${vidHtml}</aside></section>${lensesHtml}<div class="stream-head"><h2 class="stream-title">最新动态</h2><span class="stream-sub">按四大领域分类浏览</span></div>`;
   } else {
-    topHtml = `${pulseBarHtml}<section class="hero"><div class="hero-eyebrow">EMBODIED AI &amp; ROBOTICS · 公开动态与标准全库免费</div><h1 class="hero-h1">具身智能与机器人动态</h1><p class="hero-lead">持续追踪标委会、国家与行业标准、部委政策、头部主机厂出货融资与前沿技术研究。全站动态、台账与标准库均免费开放；深度研报专栏向订阅用户开放。</p></section>`;
+    topHtml = `<section class="hero"><div class="hero-eyebrow">具身纪要 · 前沿技术、产业与资本、政策法规与标准体系</div><h1 class="hero-h1">具身纪要</h1><p class="hero-lead">持续追踪前沿技术、产业与资本、政策法规与标准体系进展。深度研报（除封面专题外）与数据接口向订阅用户开放。</p></section>`;
   }
 
   const rowsHtml = shownRows.map((it) => {
@@ -1264,27 +1241,27 @@ function evaluateComplianceProfile(taxonomyDoc, url) {
 }
 
 async function handleApiV1(request, env, url, pathname) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return jsonResponse(
+      { ok: false, error: "Method not allowed" },
+      405,
+      { Allow: "GET, HEAD, OPTIONS", "Access-Control-Allow-Origin": "*" }
+    );
+  }
+  const auth = await authenticateProRequest(request, env);
+  if (!auth) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "Pro authentication required",
+        upgrade_url: PRO_UPGRADE_URL,
+      },
+      401,
+      { "Access-Control-Allow-Origin": "*" },
+      request.method
+    );
+  }
   if (API_V1_PRO_ROUTES[pathname]) {
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      return jsonResponse(
-        { ok: false, error: "Method not allowed" },
-        405,
-        { Allow: "GET, HEAD, OPTIONS", "Access-Control-Allow-Origin": "*" }
-      );
-    }
-    const auth = await authenticateProRequest(request, env);
-    if (!auth) {
-      return jsonResponse(
-        {
-          ok: false,
-          error: "Pro authentication required",
-          upgrade_url: PRO_UPGRADE_URL,
-        },
-        401,
-        { "Access-Control-Allow-Origin": "*" },
-        request.method
-      );
-    }
     const kvKey = API_V1_PRO_ROUTES[pathname];
     const { value, metadata } = await env.RADAR_KV.getWithMetadata(kvKey, { type: "stream" });
     if (value === null) {
@@ -1304,14 +1281,6 @@ async function handleApiV1(request, env, url, pathname) {
     };
     if (metadata?.updatedAt) headers["X-Radar-Updated-At"] = String(metadata.updatedAt);
     return new Response(request.method === "HEAD" ? null : value, { status: 200, headers });
-  }
-
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    return jsonResponse(
-      { ok: false, error: "Method not allowed" },
-      405,
-      { Allow: "GET, HEAD, OPTIONS", "Access-Control-Allow-Origin": "*" }
-    );
   }
 
   if (pathname === "/api/v1/pulse") {

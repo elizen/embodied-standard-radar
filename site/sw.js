@@ -1,8 +1,7 @@
-/* Embodied AI & Standard Radar — Lightweight Cache Service Worker
+/* 具身纪要 (robotics.elizen.me) — Lightweight Cache Service Worker
  * - /assets/*, /thumb/* and /fonts/*: Cache-First (immutable / long-lived)
- * - /, /data/*.json (including standards.json, framework.json, theses.json, taxonomy.json, meta.json),
- *   /llms.txt, /llms-full.txt, /feed.xml, /openapi.json: Stale-While-Revalidate
- * - /api/* (including /api/leads/subscribe, /api/v1/standards, /api/billing/*) and non-GET requests:
+ * - /, /data/*.json (public snapshots), /llms.txt, /llms-full.txt, /feed.xml, /openapi.json: Stale-While-Revalidate
+ * - /api/* (authenticated REST API v1, billing, auth) and non-GET requests:
  *   Always bypass SW (network-only; never cache dynamic/authenticated traffic)
  */
 

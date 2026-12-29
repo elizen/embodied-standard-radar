@@ -460,7 +460,7 @@ class TestMcpStdioServer(unittest.TestCase):
             self.assertEqual(by_id[2]["result"], {})
             self.assertEqual(len(by_id[3]["result"]["tools"]), 10)
             self.assertEqual(len(by_id[4]["result"]["resources"]), 4)
-            self.assertIn("具身智能与标准动态雷达", by_id[5]["result"]["contents"][0]["text"])
+            self.assertIn("具身纪要", by_id[5]["result"]["contents"][0]["text"])
             self.assertEqual(json.loads(by_id[6]["result"]["contents"][0]["text"])["summary"]["total_subcategories"], 50)
             self.assertEqual(json.loads(by_id[7]["result"]["contents"][0]["text"])["count"], 1)
 

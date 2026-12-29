@@ -1,34 +1,25 @@
-# 具身智能与标准动态雷达 (Embodied AI & Standard Radar)
+# 具身纪要 (robotics.elizen.me)
 
-> 面向具身智能与人形机器人领域的实时监测与行业判断平台（https://robotics.elizen.me/）。围绕四条主线——**AI 与大模型**（通用模型能解决什么、还差在哪）、**技术与量产**（延迟功耗、零部件寿命与物料成本能不能进厂）、**出货与融资**（核实后的实际交付量、客户复购与资金流向）、**政策与标准**（全库免费开放全部起草单位、征求意见倒计时、50 子门类与产品合规自检）——每小时自动巡检更新。
+> 面向具身智能与人形机器人领域的行业观察、厂商核实、政策法规与标准体系平台（https://robotics.elizen.me/）。围绕四大领域——**前沿技术**（大模型边界、核心路线辩题与访谈视频）、**产业与资本**（方向判断、厂商进展与资本动向）、**政策法规**（部委规划与海外监管生效节点）、**标准体系**（标委会与 189 项国家/行业标准全库免费开放）——持续更新。
 
-快照时间：2026-12-29T16:55:17+08:00 | 公开动态：1012 条 | 细分方向评估：9 项 | 出货核实台账：17 家 | 重点融资样本：21 笔 | 核心分歧问题：12 项 | 2026标准体系映射：330 项（正在公示 22 项）
+更新日期：2026-12-29 | 公开动态：1031 条 | 细分方向评估：9 项 | 厂商进展台账：17 家 | 重点融资样本：21 笔 | 路线辩题：12 项 | 标准体系映射：330 项（正在公示 22 项）
 
-## 开放数据文件与接口 (Machine-Readable Endpoints)
+## 数据接口与订阅说明
 
-- [行业判断与出货融资核实台账 (framework.json)](https://robotics.elizen.me/data/framework.json): 四个判断维度、细分方向落地进度评估、整机出货核实台账、投融资记录、大模型边界与政策标准解读。
-- [政策与标准全库数据 (standards.json)](https://robotics.elizen.me/data/standards.json): 免费开放全部核心标准、完整起草单位名单、历次状态变更时间线、主要参与单位 Top 20 与公示倒计时。
-- [公开全量知识库 (llms-full.txt)](https://robotics.elizen.me/llms-full.txt): 包含行业判断评估表、头部整机核实交付与投融资台账、政策与标准全库（含 50 子门类与公示窗口）、路线分歧实证及免费研报摘要。
-- [OpenAPI 3.1 接口规范 (openapi.json)](https://robotics.elizen.me/openapi.json): `/api/v1/*` 全部开放接口契约（实时增量、行业判断、出货融资、标准全库、路线分歧、公示倒计时、50子门类、合规自检与深度研报订阅接口）。
-- [Atom 1.0 聚合订阅 (feed.xml)](https://robotics.elizen.me/feed.xml): 核心动态与免费研报订阅流。
-- [行业判断 API (/api/v1/framework)](https://robotics.elizen.me/api/v1/framework): 支持 `?diagnosis=inflection|engineering_gap|stack_shift|hype_risk` 与 `?chain=` 查询。
-- [出货与融资台账 API (/api/v1/market)](https://robotics.elizen.me/api/v1/market): 支持 `?section=shipments|funding|agi` 与 `?q=` 检索宣传订单 vs 核实交付及资金流向。
-- [政策与标准全库 API (/api/v1/standards)](https://robotics.elizen.me/api/v1/standards): 支持 `?stage=&org=&q=` 检索全部标准与完整起草单位。
-- [长期技术与商业路线分歧台账 (theses.json)](https://robotics.elizen.me/data/theses.json): 正反一手实证、关联标准与观察指标。
-- [2026 国家标准体系 50 子门类与合规规则 (taxonomy.json)](https://robotics.elizen.me/data/taxonomy.json): 6 大板块 50 子门类覆盖度与多构型产品合规自检数据。
+- **订阅专享 REST API 与 MCP**：全部 `/api/v1/*` 接口及深度研报往期全文（含除封面专题外的深度专题、全部周报与月报）均需订阅凭证（`Authorization: Bearer rbt_live_...`）访问。
+- [OpenAPI 3.1 接口规范 (openapi.json)](https://robotics.elizen.me/openapi.json): `/api/v1/*` 订阅接口契约。
+- [Atom 1.0 订阅源 (feed.xml)](https://robotics.elizen.me/feed.xml): 核心动态与免费样板专题更新。
 
-## 四个行业判断维度 (Four Analytical Lines)
+## 四大领域
 
-- [01 · 通用大模型能解决什么、还差在哪: AI 与大模型](https://robotics.elizen.me/?view=framework&tab=chains): 通用多模态与代码推理模型正在直接替代“高层任务拆解、开放场景视觉定位与一次性工具胶水代码”；但单靠互联网图文语料跨不过“接触受力突变与毫米级力控恢复”——真正的算法壁垒集中在“训练期物理过程视频监督 + 大规模在岗机器持续传回的失败纠正轨迹”。（`agi_to_ceiling`）
-- [02 · 成功率、延迟功耗与零部件寿命能不能进厂: 技术与量产](https://robotics.elizen.me/?view=framework&tab=chains): 散热电耗、P99 控制稳定性与机台公差直接决定了谁能进厂量产：2027 年车间干活的主力形态是“轮式升降双臂 + 可动腰部 + 快换专用夹具”而非纯双足表演机型；在整机格局尚未定型前，上游高精度加工机床、自研关节、大倍率全极耳电芯与耐弯折连接器率先拿到确定订单。（`tech_to_industry`）
-- [03 · 实际交付了多少、客户有没有复购、钱投向哪: 出货与融资](https://robotics.elizen.me/?view=framework&tab=chains): 裸机降价不等于客户买回去能算平账：眼下最早赚到真金白银的是科研开发平台、文旅商演和重型工程机械无人化（如上百台无人矿卡与专用卸货机）；通用机器人要在制造业跑进 24 个月回本线，必须同时做到“每周有效运行 ≥68–80 小时（两班倒）、出勤率 ≥95%、远程异常处理人机比 ≥1…（`market_to_reality`）
-- [04 · 谁在牵头定规则、强制门槛在哪、政策支持什么: 政策与标准](https://robotics.elizen.me/?view=framework&tab=chains): 标准本身只是行业的一小部分，但它是产业政策的落地细则与市场准入门槛：统一训练场与采数标准是为了刹住地方分散重复建设并让合格数据入表流通；单列“异构肢体”是明确非双足实用机型同样纳入政策支持；连发 9 项强标则是为了在规模放量前用安全与数据记录红线淘汰低质组装厂。（`standard_to_policy`）
+- [01 · 通用大模型能解决什么、还差在哪: AI 与大模型](https://robotics.elizen.me/?view=industry&sub=matrix): 通用多模态与代码推理模型正在直接替代“高层任务拆解、开放场景视觉定位与一次性工具胶水代码”；但单靠互联网图文语料跨不过“接触受力突变与毫米级力控恢复”——真正的算法壁垒集中在“训练期物理过程视频监督 + 大规模在岗机器持续传回的失败纠正轨迹”。（`agi_to_ceiling`）
+- [02 · 成功率、延迟功耗与零部件寿命能不能进厂: 技术与量产](https://robotics.elizen.me/?view=industry&sub=matrix): 散热电耗、P99 控制稳定性与机台公差直接决定了谁能进厂量产：2027 年车间干活的主力形态是“轮式升降双臂 + 可动腰部 + 快换专用夹具”而非纯双足表演机型；在整机格局尚未定型前，上游高精度加工机床、自研关节、大倍率全极耳电芯与耐弯折连接器率先拿到确定订单。（`tech_to_industry`）
+- [03 · 实际交付了多少、客户有没有复购、钱投向哪: 出货与融资](https://robotics.elizen.me/?view=industry&sub=matrix): 裸机降价不等于客户买回去能算平账：眼下最早赚到真金白银的是科研开发平台、文旅商演和重型工程机械无人化（如上百台无人矿卡与专用卸货机）；通用机器人要在制造业跑进 24 个月回本线，必须同时做到“每周有效运行 ≥68–80 小时（两班倒）、出勤率 ≥95%、远程异常处理人机比 ≥1…（`market_to_reality`）
+- [04 · 谁在牵头定规则、强制门槛在哪、政策支持什么: 政策与标准](https://robotics.elizen.me/?view=industry&sub=matrix): 标准本身只是行业的一小部分，但它是产业政策的落地细则与市场准入门槛：统一训练场与采数标准是为了刹住地方分散重复建设并让合格数据入表流通；单列“异构肢体”是明确非双足实用机型同样纳入政策支持；连发 9 项强标则是为了在规模放量前用安全与数据记录红线淘汰低质组装厂。（`standard_to_policy`）
 
-## 免费公开深度研报 (Open Reports)
+## 免费样板研报（全场唯一 1 篇免费全文）
 
 - [2027 具身智能行业判断：大模型能力边界、量产卡点、实际出货与政策标准](https://robotics.elizen.me/?view=reports&tab=special&key=2027-01-four-dimensional-essence): 标准只是行业拼图的一部分。面对刷榜论文、发布会翻跟头视频、动辄上万台的合作意向和一年近两百项新标准，做研发、投资和采购真正需要算清四笔实账：通用大模型能替代哪些软件模块、还差在哪；延迟功耗与零部件寿命允许哪种形态先进厂；17 家主要厂商实际交付了多少、钱投向了哪；以及密集出台的…
-- [跨过演示期：当通用大模型、端侧算账与 50 个标准子门类正面相撞](https://robotics.elizen.me/?view=reports&tab=special&key=2026-12-embodied-inflection): 精读 Sergey Levine 与黄仁勋最新长访谈、三篇 12 月末核心 arXiv 论文实验表，结合国内 189 项核心标准与九部门《指南（2026版）》，拆解 2027 年具身智能真正决定胜负的模型分水岭、系统硬账本与制度节点。
-- [50 个子门类施工图落袋，66 家共研数据采集行标进入报批公示](https://robotics.elizen.me/?view=reports&tab=weekly&key=2026-W52): 九部门《指南（2026版）》全文披露 2028 年百项标准目标，MIIT TC1 WG6 连推 6 项标准草案与送审；技术端 W-WAM 证实视频监督是胜负手，宇树 G1-D 与中联重科直插工业实测。
 
 ## 长期关键分歧与正反实证 (Core Route Questions)
 

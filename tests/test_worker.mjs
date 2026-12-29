@@ -533,21 +533,17 @@ test("Edge SSR injects __RADAR_BOOT__, renders frontpage DOM, caches at PoP, and
   assert.equal(res1.headers.get("X-Radar-SSR"), "rendered");
   const html1 = await res1.text();
   assert.match(html1, /data-ssr="1"/);
-  assert.match(html1, /<section class="hourly-pulse">/);
-  assert.match(html1, /每小时自动更新 · 最近同步 14:30/);
-  assert.match(html1, /data-ssr-copy-brief="1">复制今日简报<\/button>/);
+  assert.equal(/<section class="hourly-pulse">/.test(html1), false, "SSR front page must NOT render hourly-pulse bar");
+  assert.equal(html1.includes("复制今日简报"), false, "SSR front page must NOT render copy daily brief button");
   assert.match(html1, /具身智能行业判断：大模型进展、量产指标、实际交付与标准规则/);
-  assert.match(html1, /<button type="button" class="text-btn" data-ssr-view="framework">行业判断 →<\/button>/);
-  assert.match(html1, /<button type="button" class="text-btn is-muted" data-ssr-view="market">出货与融资 →<\/button>/);
+  assert.match(html1, /<button type="button" class="text-btn" data-ssr-view="industry">产业与资本 →<\/button>/);
+  assert.match(html1, /<button type="button" class="text-btn is-muted" data-ssr-view="standards">标准体系 →<\/button>/);
   assert.match(html1, /<section class="fp-lenses">/);
   assert.match(html1, /<span class="fp-lens-code">01<\/span><span class="fp-lens-formula">通用模型能解决什么、还差在哪<\/span>/);
   assert.match(html1, /<div class="fp-lens-name">AI 与大模型<\/div>/);
   assert.match(html1, /<span class="fp-lens-metric">9 项大模型能力进展 →<\/span>/);
-  assert.match(html1, /data-ssr-view="standards">政策与标准 →<\/button>/);
-  assert.match(html1, /data-ssr-view="framework" data-ssr-sub="matrix"/);
-  assert.match(html1, /data-ssr-view="market" data-ssr-sub="shipments"/);
-  assert.match(html1, /data-ssr-std-sub="compliance"/);
-  assert.match(html1, /<span class="fp-d-arrow">进入查看 →<\/span>/);
+  assert.match(html1, /data-ssr-view="standards">标准体系 →<\/button>/);
+  assert.equal(/fp-dossiers/.test(html1), false, "SSR front page must NOT render redundant fp-dossiers strip");
   assert.match(html1, /<script id="__RADAR_BOOT__" type="application\/json">/);
   assert.match(html1, /\/thumb\/ZEheHVY89Iw\.jpg\?q=max/);
 
@@ -745,8 +741,22 @@ test("REST API v1 serves pulse, deadlines, theses, taxonomy, compliance, and COR
   assert.equal(optRes.status, 204);
   assert.equal(optRes.headers.get("Access-Control-Allow-Origin"), "*");
 
-  // /api/v1/pulse
-  const pulseRes = await send("/api/v1/pulse");
+  // Unauthenticated /api/v1/* must return 401 subscription gate
+  assert.equal((await send("/api/v1/pulse")).status, 401);
+  assert.equal((await send("/api/v1/deadlines")).status, 401);
+  const apiKey = "rbt_live_11112222333344445555666677778888";
+  await kv.put(`pro_key:${sha256HexNode(apiKey)}`, JSON.stringify({
+    active: true,
+    plan: "pro_annual",
+    expires_at: new Date(Date.now() + 86400 * 1000).toISOString(),
+  }));
+  const authSend = (path, init = {}) => send(path, {
+    ...init,
+    headers: { ...(init.headers || {}), Authorization: `Bearer ${apiKey}` },
+  });
+
+  // /api/v1/pulse (authenticated)
+  const pulseRes = await authSend("/api/v1/pulse");
   assert.equal(pulseRes.status, 200);
   assert.equal(pulseRes.headers.get("Access-Control-Allow-Origin"), "*");
   const pulse = await pulseRes.json();
@@ -758,7 +768,7 @@ test("REST API v1 serves pulse, deadlines, theses, taxonomy, compliance, and COR
   assert.equal(pulse.top_signals.length, 1);
 
   // /api/v1/deadlines sorted ascending + ?max_days= filter
-  const dlAllRes = await send("/api/v1/deadlines");
+  const dlAllRes = await authSend("/api/v1/deadlines");
   const dlAll = await dlAllRes.json();
   assert.equal(dlAll.ok, true);
   assert.equal(dlAll.count, 3);
@@ -767,39 +777,39 @@ test("REST API v1 serves pulse, deadlines, theses, taxonomy, compliance, and COR
     [4, 19, 24]
   );
 
-  const dlUrgentRes = await send("/api/v1/deadlines?max_days=20");
+  const dlUrgentRes = await authSend("/api/v1/deadlines?max_days=20");
   const dlUrgent = await dlUrgentRes.json();
   assert.equal(dlUrgent.count, 2);
   assert.ok(dlUrgent.deadlines.every((d) => d.days_left <= 20));
 
-  const dlBadRes = await send("/api/v1/deadlines?max_days=-5");
+  const dlBadRes = await authSend("/api/v1/deadlines?max_days=-5");
   assert.equal(dlBadRes.status, 400);
 
   // /api/v1/theses (?category= & ?q=)
-  const thCatRes = await send(`/api/v1/theses?category=${encodeURIComponent("世界模型")}`);
+  const thCatRes = await authSend(`/api/v1/theses?category=${encodeURIComponent("世界模型")}`);
   const thCat = await thCatRes.json();
   assert.equal(thCat.ok, true);
   assert.equal(thCat.count, 1);
   assert.equal(thCat.theses[0].id, "video-supervision-world-models");
 
-  const thQueryRes = await send("/api/v1/theses?q=EmbodiedPerf");
+  const thQueryRes = await authSend("/api/v1/theses?q=EmbodiedPerf");
   const thQuery = await thQueryRes.json();
   assert.equal(thQuery.count, 1);
   assert.equal(thQuery.theses[0].id, "on-device-compute-energy-bottleneck");
 
   // /api/v1/taxonomy (?pillar=F)
-  const taxRes = await send("/api/v1/taxonomy?pillar=F");
+  const taxRes = await authSend("/api/v1/taxonomy?pillar=F");
   const tax = await taxRes.json();
   assert.equal(tax.ok, true);
   assert.equal(tax.summary.total_subcategories, 50);
   assert.equal(tax.pillars.length, 1);
   assert.equal(tax.pillars[0].code, "F");
 
-  const taxBad = await send("/api/v1/taxonomy?pillar=Z");
+  const taxBad = await authSend("/api/v1/taxonomy?pillar=Z");
   assert.equal(taxBad.status, 400);
 
   // /api/v1/compliance (?morphology=biped_humanoid&market=cn&subsystems=safety_electrical,model_ota)
-  const compRes = await send(
+  const compRes = await authSend(
     "/api/v1/compliance?morphology=biped_humanoid&market=cn&subsystems=safety_electrical,model_ota"
   );
   assert.equal(compRes.status, 200);
@@ -1182,11 +1192,20 @@ test("No regression on /thumb/*, /fonts/*, wire.json cold fallback, compliance f
   const fnBlocked = await send("/fonts/s/evilfont/v1/payload.woff2");
   assert.equal(fnBlocked.status, 404);
 
-  // 3. Cold-start /data/wire.json empty fallback & /api/v1/compliance built-in fallback
+  // 3. Cold-start /data/wire.json empty fallback & /api/v1/compliance auth gate + built-in fallback
   const wireCold = await (await send("/data/wire.json")).json();
   assert.deepEqual(wireCold, { generated_at: "", items: [] });
 
-  const compFallback = await (await send("/api/v1/compliance?morphology=biped_humanoid&market=eu")).json();
+  assert.equal((await send("/api/v1/compliance?morphology=biped_humanoid&market=eu")).status, 401);
+  const compKey = "rbt_live_aaaa1111bbbb2222cccc3333dddd4444";
+  await kv.put(`pro_key:${sha256HexNode(compKey)}`, JSON.stringify({
+    active: true,
+    plan: "pro_annual",
+    expires_at: new Date(Date.now() + 86400 * 1000).toISOString(),
+  }));
+  const compFallback = await (await send("/api/v1/compliance?morphology=biped_humanoid&market=eu", {
+    headers: { Authorization: `Bearer ${compKey}` },
+  })).json();
   assert.equal(compFallback.ok, true);
   assert.ok(compFallback.matched_rules.length >= 1);
   assert.ok(compFallback.mandatory_count >= 1);
@@ -1385,16 +1404,30 @@ const SAMPLE_FRAMEWORK = {
 };
 
 test("/data/framework.json, /api/v1/framework, and /api/v1/market support cold fallbacks, KV sync, and multi-dimensional filters", async () => {
-  const { send } = createTestHarness();
+  const { kv, send } = createTestHarness();
+  const fwKey = "rbt_live_99998888777766665555444433332222";
+  await kv.put(`pro_key:${sha256HexNode(fwKey)}`, JSON.stringify({
+    active: true,
+    plan: "pro_annual",
+    expires_at: new Date(Date.now() + 86400 * 1000).toISOString(),
+  }));
+  const authed = (p, init = {}) => send(p, {
+    ...init,
+    headers: { ...(init.headers || {}), Authorization: `Bearer ${fwKey}` },
+  });
+
+  // 0. Unauthenticated /api/v1/framework & /api/v1/market return 401
+  assert.equal((await send("/api/v1/framework")).status, 401);
+  assert.equal((await send("/api/v1/market")).status, 401);
 
   // 1. Graceful cold-start empty-safe structure before framework.json is synced
-  const coldFw = await (await send("/api/v1/framework")).json();
+  const coldFw = await (await authed("/api/v1/framework")).json();
   assert.equal(coldFw.ok, true);
   assert.deepEqual(coldFw.chains, []);
   assert.deepEqual(coldFw.cross_matrix, []);
   assert.ok(coldFw.thesis_statement.length > 0);
 
-  const coldMkt = await (await send("/api/v1/market")).json();
+  const coldMkt = await (await authed("/api/v1/market")).json();
   assert.equal(coldMkt.ok, true);
   assert.equal(coldMkt.section, "all");
   assert.deepEqual(coldMkt.shipments, []);
@@ -1418,35 +1451,35 @@ test("/data/framework.json, /api/v1/framework, and /api/v1/market support cold f
   assert.equal(raw304.status, 304);
 
   // 3. GET /api/v1/framework filters by ?diagnosis= (code or Chinese label) and ?chain=
-  const fwAll = await (await send("/api/v1/framework")).json();
+  const fwAll = await (await authed("/api/v1/framework")).json();
   assert.equal(fwAll.ok, true);
   assert.equal(fwAll.counts.chains, 2);
   assert.equal(fwAll.counts.cross_matrix, 2);
   assert.equal(fwAll.diagnosis_breakdown.inflection, 1);
   assert.equal(fwAll.diagnosis_breakdown.stack_shift, 1);
 
-  const fwInflect = await (await send("/api/v1/framework?diagnosis=inflection")).json();
+  const fwInflect = await (await authed("/api/v1/framework?diagnosis=inflection")).json();
   assert.equal(fwInflect.cross_matrix.length, 1);
   assert.equal(fwInflect.cross_matrix[0].id, "wheeled-dual-arm-logistics");
 
-  const fwCnDiag = await (await send(`/api/v1/framework?diagnosis=${encodeURIComponent("路线在变")}`)).json();
+  const fwCnDiag = await (await authed(`/api/v1/framework?diagnosis=${encodeURIComponent("路线在变")}`)).json();
   assert.equal(fwCnDiag.cross_matrix.length, 1);
   assert.equal(fwCnDiag.cross_matrix[0].id, "pure-vlm-wrapper");
 
-  const fwChain = await (await send("/api/v1/framework?chain=market_to_reality")).json();
+  const fwChain = await (await authed("/api/v1/framework?chain=market_to_reality")).json();
   assert.equal(fwChain.chains.length, 1);
   assert.equal(fwChain.chains[0].id, "market_to_reality");
   assert.equal(fwChain.case_decodings.length, 1);
   assert.equal(fwChain.policy_via_standards.length, 0);
 
-  const fwBadDiag = await send("/api/v1/framework?diagnosis=unknown_diag");
+  const fwBadDiag = await authed("/api/v1/framework?diagnosis=unknown_diag");
   assert.equal(fwBadDiag.status, 400);
 
-  const fwBadChain = await send("/api/v1/framework?chain=unknown_chain");
+  const fwBadChain = await authed("/api/v1/framework?chain=unknown_chain");
   assert.equal(fwBadChain.status, 400);
 
   // 4. GET /api/v1/market filters by ?section=shipments|funding|agi and ?q= (matching src/radar/framework.py schema 1-to-1)
-  const mktShip = await (await send("/api/v1/market?section=shipments&q=Unitree")).json();
+  const mktShip = await (await authed("/api/v1/market?section=shipments&q=Unitree")).json();
   assert.equal(mktShip.ok, true);
   assert.equal(mktShip.section, "shipments");
   assert.equal(mktShip.shipments.length, 1);
@@ -1454,25 +1487,25 @@ test("/data/framework.json, /api/v1/framework, and /api/v1/market support cold f
   assert.deepEqual(mktShip.funding.deals, []);
   assert.deepEqual(mktShip.agi_spillover, []);
 
-  const mktFund = await (await send("/api/v1/market?section=funding")).json();
+  const mktFund = await (await authed("/api/v1/market?section=funding")).json();
   assert.equal(mktFund.ok, true);
   assert.equal(mktFund.funding.deals.length, 1);
   assert.equal(mktFund.funding.rotation_summary.length, 1);
   assert.deepEqual(mktFund.shipments, []);
 
-  const mktAgi = await (await send("/api/v1/market?section=agi&q=ProDigi")).json();
+  const mktAgi = await (await authed("/api/v1/market?section=agi&q=ProDigi")).json();
   assert.equal(mktAgi.ok, true);
   assert.equal(mktAgi.agi_spillover.length, 1);
   assert.deepEqual(mktAgi.shipments, []);
 
-  const mktBadSec = await send("/api/v1/market?section=invalid_sec");
+  const mktBadSec = await authed("/api/v1/market?section=invalid_sec");
   assert.equal(mktBadSec.status, 400);
 
   // 5. Consolidated canonical check: duplicate /data/ledgers.json is 404, while /api/v1/ledgers thinly aliases framework.json
   const dupDataRes = await send("/data/ledgers.json");
   assert.equal(dupDataRes.status, 404);
 
-  const aliasLedgers = await (await send("/api/v1/ledgers?section=shipments&q=Agility")).json();
+  const aliasLedgers = await (await authed("/api/v1/ledgers?section=shipments&q=Agility")).json();
   assert.equal(aliasLedgers.ok, true);
   assert.equal(aliasLedgers.canonical_source, "framework.json");
   assert.equal(aliasLedgers.shipments.length, 1);
@@ -1484,7 +1517,7 @@ test("/data/framework.json, /api/v1/framework, and /api/v1/market support cold f
     headers: { Authorization: "Bearer test_ingest_secret_token_2027" },
     body: JSON.stringify(SAMPLE_THESES),
   });
-  const lensTheses = await (await send("/api/v1/theses?lens=agi")).json();
+  const lensTheses = await (await authed("/api/v1/theses?lens=agi")).json();
   assert.equal(lensTheses.ok, true);
   assert.equal(lensTheses.count, 1);
   assert.equal(lensTheses.theses[0].id, "video-supervision-world-models");
@@ -1549,22 +1582,32 @@ test("Public /data/standards.json, GET /api/v1/standards (?stage=&org=&q=), and 
   assert.equal((await send("/api/v1/pro/digests")).status, 401);
   assert.equal((await send("/api/pro/digests.json")).status, 401);
 
-  // Public GET /api/v1/standards with ?stage=, ?org=, ?q=
-  const allStds = await (await send("/api/v1/standards")).json();
+  // /api/v1/standards requires Pro auth (returns 401 when unauthenticated)
+  assert.equal((await send("/api/v1/standards")).status, 401);
+  const stdKey = "rbt_live_00001111222233334444555566667777";
+  await kv.put(`pro_key:${sha256HexNode(stdKey)}`, JSON.stringify({
+    active: true,
+    plan: "pro_annual",
+    expires_at: new Date(Date.now() + 86400 * 1000).toISOString(),
+  }));
+  const stdAuth = (p) => send(p, { headers: { Authorization: `Bearer ${stdKey}` } });
+
+  // Authenticated GET /api/v1/standards with ?stage=, ?org=, ?q=
+  const allStds = await (await stdAuth("/api/v1/standards")).json();
   assert.equal(allStds.ok, true);
   assert.equal(allStds.total, 2);
   assert.equal(allStds.count, 2);
   assert.equal(allStds.top_orgs.length, 2);
 
-  const byOrg = await (await send(`/api/v1/standards?org=${encodeURIComponent("优必选")}`)).json();
+  const byOrg = await (await stdAuth(`/api/v1/standards?org=${encodeURIComponent("优必选")}`)).json();
   assert.equal(byOrg.count, 1);
   assert.equal(byOrg.items[0].id, "std-data-1");
 
-  const byStage = await (await send(`/api/v1/standards?stage=${encodeURIComponent("现行")}`)).json();
+  const byStage = await (await stdAuth(`/api/v1/standards?stage=${encodeURIComponent("现行")}`)).json();
   assert.equal(byStage.count, 1);
   assert.equal(byStage.items[0].std_code, "GB/Z 312-2026");
 
-  const byQuery = await (await send(`/api/v1/standards?q=${encodeURIComponent("数据采集 0576T")}`)).json();
+  const byQuery = await (await stdAuth(`/api/v1/standards?q=${encodeURIComponent("数据采集 0576T")}`)).json();
   assert.equal(byQuery.count, 1);
   assert.equal(byQuery.items[0].id, "std-data-1");
 

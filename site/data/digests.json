@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T16:55:17+08:00",
+  "generated_at": "2026-12-29T17:32:43+08:00",
   "weekly": [
     {
       "key": "2026-W52",
@@ -16,7 +16,7 @@
       ],
       "reading_time_min": 28,
       "featured": false,
-      "free_full": true,
+      "free_full": false,
       "date_range": "2026-12-21 ~ 2026-12-27",
       "item_count": 12,
       "archived_count": 12,
@@ -1407,7 +1407,7 @@
       ],
       "reading_time_min": 18,
       "featured": false,
-      "free_full": true,
+      "free_full": false,
       "date_range": "2026-12-28",
       "item_count": 0,
       "archived_count": 0,

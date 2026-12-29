@@ -505,17 +505,18 @@ def export_all(
 
     # When exporting into site/data where site/index.html exists, also write public-safe AI-native root feeds
     if out.name == "data" and (out.parent / "index.html").is_file():
+        ed_cover_key = str(ed_cfg.get("cover_key") or "").strip() if ed_cfg else ""
         raw_sp = [e for e in (digests_grouped.get("special") or []) if isinstance(e, dict)]
-        any_sp_free = any(bool(e.get("free_full")) for e in raw_sp)
+        free_sp_key = _pick_single_free_special_key(raw_sp, ed_cover_key)
         pub_sp = [
             _sanitize_digest_for_public_artifact(
-                e, full_text=(bool(e.get("free_full")) if any_sp_free else idx == 0)
+                e, full_text=(str(e.get("key") or "") == free_sp_key)
             )
-            for idx, e in enumerate(raw_sp)
+            for e in raw_sp
         ]
         pub_wk = [
-            _sanitize_digest_for_public_artifact(e, full_text=(idx == 0))
-            for idx, e in enumerate(digests_grouped["weekly"])
+            _sanitize_digest_for_public_artifact(e, full_text=False)
+            for e in digests_grouped["weekly"]
             if isinstance(e, dict)
         ]
         root_paths = write_ai_native_artifacts(
@@ -789,6 +790,23 @@ def _card_from_digest(entry: dict[str, Any], period: str, *, fallback_kicker: st
     }
 
 
+def _pick_single_free_special_key(raw_special: list[dict[str, Any]], cover_key: str = "") -> str:
+    """Strictly allow at most 1 free full-text special report across the entire site."""
+    if not raw_special:
+        return ""
+    if cover_key:
+        for e in raw_special:
+            if str(e.get("key") or "").strip() == cover_key:
+                return cover_key
+    for e in raw_special:
+        if e.get("featured") and e.get("free_full"):
+            return str(e.get("key") or "")
+    for e in raw_special:
+        if e.get("free_full"):
+            return str(e.get("key") or "")
+    return str(raw_special[0].get("key") or "")
+
+
 def _build_frontpage_payload(
     *,
     editorial: dict[str, Any],
@@ -844,88 +862,61 @@ def _build_frontpage_payload(
     std_total = int((standards_summary or {}).get("total") or 0)
     pillars: list[dict[str, Any]] = [
         {
-            "id": "agi",
+            "id": "tech",
             "chain_id": "agi_to_ceiling",
             "code": "01",
-            "name": "AI 与大模型",
-            "support_formula": "通用模型进展 → 真实能力边界",
-            "essence": "看清通用大模型与世界模型能直接解决什么、在高频物理接触与毫秒级反应上还差在哪。",
-            "headline_metric": f"{agi_cnt} 项模型进展与边界" if agi_cnt > 0 else "AI 与大模型进展",
-            "target_view": "market",
+            "name": "前沿技术",
+            "support_formula": "模型边界 · 路线辩题 · 访谈",
+            "essence": "跟进大模型能力边界、12 条核心路线分歧正反实证与一线研究者深度访谈视频。",
+            "headline_metric": f"{agi_cnt} 项进展 · {len(theses or [])} 条辩题" if agi_cnt > 0 else "前沿技术与访谈",
+            "target_view": "tech",
             "target_sub": "agi",
         },
         {
-            "id": "tech_industry",
-            "chain_id": "tech_to_industry",
+            "id": "industry",
+            "chain_id": "market_to_reality",
             "code": "02",
-            "name": "技术与量产",
-            "support_formula": "延迟功耗与寿命 → 进厂可行性",
-            "essence": "抛开纸面算力与花哨动作，按端侧控制延迟、整机功耗、零部件寿命和物料成本算清量产账。",
-            "headline_metric": f"{matrix_cnt} 个细分方向工程评估",
-            "target_view": "framework",
+            "name": "产业与资本",
+            "support_formula": "方向判断 · 厂商进展 · 资本",
+            "essence": "评估细分方向落地进度，核实重点厂商实际交付与客户复购，梳理一二级投融资与并购动向。",
+            "headline_metric": (
+                f"{shipments_cnt} 家厂商 · {deals_cnt} 笔融资"
+                if (shipments_cnt > 0 and deals_cnt > 0)
+                else f"{matrix_cnt} 个方向判断"
+            ),
+            "target_view": "industry",
             "target_sub": "matrix",
         },
         {
-            "id": "market",
-            "chain_id": "market_to_reality",
+            "id": "policy",
+            "chain_id": "policy_to_market",
             "code": "03",
-            "name": "出货与融资",
-            "support_formula": "实际交付与复购 → 商业兑现",
-            "essence": "对比企业宣传订单与已核实交付量，跟踪老客户有没有二次复购、回本周期多长、资金投向哪里。",
-            "headline_metric": (
-                f"{shipments_cnt} 家出货核实 · {deals_cnt} 笔融资"
-                if (shipments_cnt > 0 and deals_cnt > 0)
-                else (f"{shipments_cnt} 家厂商出货核实" if shipments_cnt > 0 else "出货与融资核实台账")
-            ),
-            "target_view": "market",
-            "target_sub": "shipments",
+            "name": "政策法规",
+            "support_formula": "部委规划 · 海外法规 · 动态",
+            "essence": "拆解部委联合发文意图与财政支持导向，持续跟进欧盟及国际 AI/机械法规生效节点。",
+            "headline_metric": f"{policy_cnt} 项政策解读" if policy_cnt > 0 else "政策与法规动态",
+            "target_view": "policy",
+            "target_sub": "lens",
         },
         {
-            "id": "standard_policy",
+            "id": "standards",
             "chain_id": "standard_to_policy",
             "code": "04",
-            "name": "政策与标准",
-            "support_formula": "起草单位与强标 → 准入门槛",
-            "essence": "看谁在牵头制定规则、9 项强制性安全标准卡在哪里、国家训练场与采购政策重点支持什么。",
+            "name": "标准体系",
+            "support_formula": "标委会 · 189 项标准 · 合规",
+            "essence": "合并标委会动态与全部国标/行标检索，支持起草单位反查、50 子门类分布、合规自检与公示提醒。",
             "headline_metric": (
-                f"{std_total} 项标准全库免费开放"
+                f"{std_total} 项标准免费开放"
                 if std_total > 0
-                else (f"{policy_cnt} 项政策解读 · 50 子门类" if policy_cnt > 0 else "政策与标准全库免费")
+                else "50 子门类与合规自检"
             ),
             "target_view": "standards",
-            "target_sub": "policy-lens",
+            "target_sub": "atlas",
         },
     ]
 
-    dossiers: list[dict[str, Any]] = [
-        {
-            "kind": "view",
-            "target_view": "framework",
-            "target_tab": "matrix",
-            "key": "",
-            "kicker": "行业判断 · 细分方向对比",
-            "title": f"{matrix_cnt} 个重点方向落地进度与工程卡点评估",
-            "desc": "从大模型进展、工程可靠性、实际交付复购与政策准入四个角度逐项核对。",
-        },
-        {
-            "kind": "view",
-            "target_view": "market",
-            "target_tab": "shipments",
-            "key": "",
-            "kicker": "出货与融资 · 逐家核实台账",
-            "title": "整机厂商宣传口径 vs 实际交付量 · 一二级投融资流向",
-            "desc": "区分框架意向书与真实进厂交付，跟踪单机回本周期与上下游重点融资记录。",
-        },
-        {
-            "kind": "view",
-            "target_view": "standards",
-            "target_tab": "policy-lens",
-            "key": "",
-            "kicker": "政策与标准 · 全库免费开放",
-            "title": "起草单位查询、征求意见倒计时与 50 子门类合规自检",
-            "desc": "免费开放全部标准起草单位名单、历次进度节点、2026 标准体系分布与产品准入自检清单。",
-        },
-    ]
+    # Avoid duplicating 4-domain entries with a redundant 3-card row on the front page
+    dossiers: list[dict[str, Any]] = []
 
     # Featured interview video (honors editorial override, else latest interview)
     wanted_vid = str(editorial.get("featured_video_id") or "").strip()
@@ -1079,52 +1070,42 @@ def build_llms_txt_content(
     deadlines = _collect_open_deadlines(public_items, generated_at)
 
     lines: list[str] = [
-        "# 具身智能与标准动态雷达 (Embodied AI & Standard Radar)",
+        "# 具身纪要 (robotics.elizen.me)",
         "",
-        f"> 面向具身智能与人形机器人领域的实时监测与行业判断平台（{base}/）。围绕四条主线——**AI 与大模型**（通用模型能解决什么、还差在哪）、**技术与量产**（延迟功耗、零部件寿命与物料成本能不能进厂）、**出货与融资**（核实后的实际交付量、客户复购与资金流向）、**政策与标准**（全库免费开放全部起草单位、征求意见倒计时、50 子门类与产品合规自检）——每小时自动巡检更新。",
+        f"> 面向具身智能与人形机器人领域的行业观察、厂商核实、政策法规与标准体系平台（{base}/）。围绕四大领域——**前沿技术**（大模型边界、核心路线辩题与访谈视频）、**产业与资本**（方向判断、厂商进展与资本动向）、**政策法规**（部委规划与海外监管生效节点）、**标准体系**（标委会与 189 项国家/行业标准全库免费开放）——持续更新。",
         "",
-        f"快照时间：{generated_at} | 公开动态：{len(public_items)} 条 | 细分方向评估：{fw_sum.get('matrix_tracks_count', 0)} 项 | 出货核实台账：{fw_sum.get('shipments_count', 0)} 家 | 重点融资样本：{fw_sum.get('funding_deals_count', 0)} 笔 | 核心分歧问题：{len(theses)} 项 | 2026标准体系映射：{tax_sum.get('mapped_standards_count', 0)} 项（正在公示 {len(deadlines)} 项）",
+        f"更新日期：{generated_at[:10]} | 公开动态：{len(public_items)} 条 | 细分方向评估：{fw_sum.get('matrix_tracks_count', 0)} 项 | 厂商进展台账：{fw_sum.get('shipments_count', 0)} 家 | 重点融资样本：{fw_sum.get('funding_deals_count', 0)} 笔 | 路线辩题：{len(theses)} 项 | 标准体系映射：{tax_sum.get('mapped_standards_count', 0)} 项（正在公示 {len(deadlines)} 项）",
         "",
-        "## 开放数据文件与接口 (Machine-Readable Endpoints)",
+        "## 数据接口与订阅说明",
         "",
-        f"- [行业判断与出货融资核实台账 (framework.json)]({base}/data/framework.json): 四个判断维度、细分方向落地进度评估、整机出货核实台账、投融资记录、大模型边界与政策标准解读。",
-        f"- [政策与标准全库数据 (standards.json)]({base}/data/standards.json): 免费开放全部核心标准、完整起草单位名单、历次状态变更时间线、主要参与单位 Top 20 与公示倒计时。",
-        f"- [公开全量知识库 (llms-full.txt)]({base}/llms-full.txt): 包含行业判断评估表、头部整机核实交付与投融资台账、政策与标准全库（含 50 子门类与公示窗口）、路线分歧实证及免费研报摘要。",
-        f"- [OpenAPI 3.1 接口规范 (openapi.json)]({base}/openapi.json): `/api/v1/*` 全部开放接口契约（实时增量、行业判断、出货融资、标准全库、路线分歧、公示倒计时、50子门类、合规自检与深度研报订阅接口）。",
-        f"- [Atom 1.0 聚合订阅 (feed.xml)]({base}/feed.xml): 核心动态与免费研报订阅流。",
-        f"- [行业判断 API (/api/v1/framework)]({base}/api/v1/framework): 支持 `?diagnosis=inflection|engineering_gap|stack_shift|hype_risk` 与 `?chain=` 查询。",
-        f"- [出货与融资台账 API (/api/v1/market)]({base}/api/v1/market): 支持 `?section=shipments|funding|agi` 与 `?q=` 检索宣传订单 vs 核实交付及资金流向。",
-        f"- [政策与标准全库 API (/api/v1/standards)]({base}/api/v1/standards): 支持 `?stage=&org=&q=` 检索全部标准与完整起草单位。",
-        f"- [长期技术与商业路线分歧台账 (theses.json)]({base}/data/theses.json): 正反一手实证、关联标准与观察指标。",
-        f"- [2026 国家标准体系 50 子门类与合规规则 (taxonomy.json)]({base}/data/taxonomy.json): 6 大板块 50 子门类覆盖度与多构型产品合规自检数据。",
+        f"- **订阅专享 REST API 与 MCP**：全部 `/api/v1/*` 接口及深度研报往期全文（含除封面专题外的深度专题、全部周报与月报）均需订阅凭证（`Authorization: Bearer rbt_live_...`）访问。",
+        f"- [OpenAPI 3.1 接口规范 (openapi.json)]({base}/openapi.json): `/api/v1/*` 订阅接口契约。",
+        f"- [Atom 1.0 订阅源 (feed.xml)]({base}/feed.xml): 核心动态与免费样板专题更新。",
         "",
-        "## 四个行业判断维度 (Four Analytical Lines)",
+        "## 四大领域",
         "",
     ]
 
     for ch in fw.get("chains") or []:
         cid = str(ch.get("id") or "")
         lines.append(
-            f"- [{ch.get('kicker')}: {ch.get('title')}]({base}/?view=framework&tab=chains): {_cap_text(str(ch.get('essence_rule') or ''), 140)}（`{cid}`）"
+            f"- [{ch.get('kicker')}: {ch.get('title')}]({base}/?view=industry&sub=matrix): {_cap_text(str(ch.get('essence_rule') or ''), 140)}（`{cid}`）"
         )
 
-    lines.extend(["", "## 免费公开深度研报 (Open Reports)", ""])
+    lines.extend(["", "## 免费样板研报（全场唯一 1 篇免费全文）", ""])
     free_reports: list[tuple[str, dict[str, Any]]] = []
     for sp in public_special:
         if not sp.get("locked"):
             free_reports.append(("special", sp))
-    for wk in public_weekly:
-        if not wk.get("locked"):
-            free_reports.append(("weekly", wk))
 
     if free_reports:
-        for period, rep in free_reports:
+        for period, rep in free_reports[:1]:
             key = str(rep.get("key") or "")
             title = str(rep.get("headline") or rep.get("title") or key)
             deck = _cap_text(str(rep.get("deck") or rep.get("summary") or ""), 140)
             lines.append(f"- [{title}]({base}/?view=reports&tab={period}&key={key}): {deck}")
     else:
-        lines.append(f"- [深度研报频道]({base}/?view=reports): 最新一期周报与封面深度专题开放免费阅读。")
+        lines.append(f"- [深度研报专栏]({base}/?view=reports): 1 篇封面专题免费全文，其余专题、周报与月报均需订阅阅读。")
 
     lines.extend(["", "## 长期关键分歧与正反实证 (Core Route Questions)", ""])
     for t in theses[:12]:
@@ -1181,14 +1162,14 @@ def build_llms_full_txt_content(
     deadlines = _collect_open_deadlines(public_items, generated_at)
 
     lines: list[str] = [
-        "# 具身智能与标准动态雷达 · 公开全量知识库 (llms-full.txt)",
+        "# 具身纪要 · 公开知识库 (llms-full.txt)",
         "",
         f"- **站点地址**：{base}/",
-        f"- **数据快照**：{generated_at}",
+        f"- **更新日期**：{generated_at[:10]}",
         f"- **核心判断**：{fw.get('thesis_statement') or ''}",
-        "- **公开数据边界说明**：全站实时动态、行业判断、整机出货与投融资核实台账、政策与标准全库（含完整起草单位与状态节点）、封面专题与最新周报均免费公开；不含内部采集源配置、偏好权重或深度研报订阅专栏的付费往期全文。",
+        "- **访问边界说明**：前沿技术、产业与资本、政策法规与标准体系浏览开放；深度研报仅保留 1 篇封面专题免费体验，其余专题、周报、月报全文及全部 `/api/v1/*` 数据接口均需订阅凭证。",
         "",
-        "## 一、行业判断：四个核心判断维度与细分方向评估表",
+        "## 一、产业与资本：四个分析维度与细分方向评估表",
         "",
     ]
 
@@ -1470,9 +1451,9 @@ def build_atom_feed_xml(
     feed_updated = _to_rfc3339(generated_at, now_iso())
 
     feed = ET.Element("feed", {"xmlns": "http://www.w3.org/2005/Atom", "xml:lang": "zh-CN"})
-    ET.SubElement(feed, "title").text = "具身智能与标准动态雷达 · Embodied AI & Standard Radar"
+    ET.SubElement(feed, "title").text = "具身纪要 · robotics.elizen.me"
     ET.SubElement(feed, "subtitle").text = (
-        "标委会 · 国家与国际标准 · 部委政策 · 头部本体企业 · 前沿具身研究与深度专题"
+        "前沿技术 · 产业与资本 · 政策法规 · 标准体系 · 深度研报"
     )
     ET.SubElement(feed, "id").text = f"{base}/"
     ET.SubElement(feed, "link", {"href": f"{base}/", "rel": "alternate", "type": "text/html"})
@@ -1481,7 +1462,7 @@ def build_atom_feed_xml(
     )
     ET.SubElement(feed, "updated").text = feed_updated
     author = ET.SubElement(feed, "author")
-    ET.SubElement(author, "name").text = "具身智能与标准动态雷达"
+    ET.SubElement(author, "name").text = "具身纪要"
     ET.SubElement(author, "uri").text = f"{base}/"
 
     # 1. Unlocked free special reports & latest unlocked weekly report
@@ -1546,14 +1527,15 @@ def build_openapi_spec(*, base_url: str = "https://robotics.elizen.me") -> dict[
     return {
         "openapi": "3.1.0",
         "info": {
-            "title": "具身智能与标准动态雷达 API (Embodied AI & Standard Radar)",
-            "version": "1.1.0",
-            "summary": "最新动态简报、行业判断、出货与融资台账、公开标准全库、50子门类矩阵与产品合规自检接口",
+            "title": "具身纪要 API (robotics.elizen.me)",
+            "version": "2.0.0",
+            "summary": "订阅专享 REST API：动态概览、产业与资本台账、标准体系全库、50子门类矩阵与产品合规自检接口",
             "description": (
-                "免费开放全站最新动态简报、四个维度行业判断、整机出货与投融资核实台账、完整标准库（含全部起草单位与状态节点）、"
-                "国家人形机器人产业标准体系 50 子门类矩阵与产品合规自检接口；深度研报历史专栏全文通过订阅凭证鉴权访问。"
+                "全部 /api/v1/* 接口均需订阅凭证（Authorization: Bearer rbt_live_... 或订阅会话 Cookie）鉴权访问；"
+                "涵盖前沿技术辩题、产业与资本核实台账、标准体系全库、50 子门类矩阵、合规自检与深度研报全文。"
             ),
         },
+        "security": [{"ProBearerAuth": []}],
         "servers": [
             {"url": base, "description": "Cloudflare Edge Production API"},
             {"url": "http://127.0.0.1:8765", "description": "Local Stdlib Radar Server"},
@@ -2209,19 +2191,20 @@ def export_public_site(
         if isinstance(t, dict)
     ]
 
-    # Public digests: latest 1 weekly is 100% free full trial; older weekly & all monthly are preview-only;
-    # special dossiers marked free_full=True (or index 0 if none flagged) are full-text free.
-    any_sp_free = any(bool(e.get("free_full")) for e in raw_special)
-    public_weekly = [
-        _clean_digest_entry(e, full_text=(idx == 0)) for idx, e in enumerate(raw_weekly)
-    ]
+    # Enforce strict monetization rule: ONLY 1 featured cover special report is free full-text.
+    # ALL other special reports, ALL weekly reports (including latest), and ALL monthly reports are locked preview-only.
+    editorial_cfg = _load_editorial_config(editorial_path=editorial_path, site_dir=src_site)
+    free_special_key = _pick_single_free_special_key(
+        raw_special, str(editorial_cfg.get("cover_key") or "").strip()
+    )
+    public_weekly = [_clean_digest_entry(e, full_text=False) for e in raw_weekly]
     public_monthly = [_clean_digest_entry(e, full_text=False) for e in raw_monthly]
     public_special = [
         _clean_digest_entry(
             e,
-            full_text=(bool(e.get("free_full")) if any_sp_free else idx == 0),
+            full_text=(str(e.get("key") or "") == free_special_key),
         )
-        for idx, e in enumerate(raw_special)
+        for e in raw_special
     ]
 
     # Full Pro digests (strictly written to pro_dir, NEVER inside dist-public/)
@@ -2238,7 +2221,6 @@ def export_public_site(
         base_dossier=fw_src_doc if fw_src_doc.get("chains") else None,
     )
 
-    editorial_cfg = _load_editorial_config(editorial_path=editorial_path, site_dir=src_site)
     frontpage = _build_frontpage_payload(
         editorial=editorial_cfg,
         public_special=public_special,

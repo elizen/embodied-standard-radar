@@ -1,30 +1,82 @@
 {
-  "generated_at": "2026-12-29T16:55:17+08:00",
+  "generated_at": "2026-12-29T17:32:43+08:00",
   "new_items": [
     {
-      "id": "title:6a8cf2d36328c732",
-      "project_key": "title:6a8cf2d36328c732",
+      "id": "title:f1d7db811644150e",
+      "project_key": "title:f1d7db811644150e",
+      "track": "industry",
+      "relevance": "core",
+      "level": "视频",
+      "std_code": "",
+      "plan_code": "",
+      "status": "真机与系统",
+      "title": "AGIBOT Unveils NORA, a Hyper-Humanoid Robot Built to Perform and Interact with Audiences",
+      "summary": "First, the silence. Then, the strike. Grace meets precision as NORA turns martial arts into cinematic performance.",
+      "org": "智元机器人 AgiBot",
+      "drafting_orgs": [],
+      "published_at": "2026-12-29",
+      "first_seen": "2026-12-29T16:58:38+08:00",
+      "last_seen": "2026-12-29T16:58:38+08:00",
+      "source_id": "yt-agibot",
+      "source_name": "智元机器人 AgiBot 官方视频",
+      "url": "https://www.youtube.com/watch?v=zk4wZCeGGFo",
+      "attachments": [],
+      "tags": [
+        "视频",
+        "真机与系统",
+        "智元机器人 AgiBot",
+        "新品发布",
+        "humanoid",
+        "humanoid robot",
+        "智元",
+        "智元机器人",
+        "机器人",
+        "robotics",
+        "robot"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-29",
+          "type": "真机与系统",
+          "source_name": "智元机器人 AgiBot 官方视频",
+          "url": "https://www.youtube.com/watch?v=zk4wZCeGGFo"
+        }
+      ],
+      "score": 87,
+      "weight_delta": 5,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "industry",
+        "tech"
+      ],
+      "media_type": "video",
+      "video_id": "zk4wZCeGGFo",
+      "thumbnail_url": "https://i.ytimg.com/vi/zk4wZCeGGFo/maxresdefault.jpg",
+      "video_category": "demo"
+    },
+    {
+      "id": "title:00da0ffaf082ac96",
+      "project_key": "title:00da0ffaf082ac96",
       "track": "industry",
       "relevance": "core",
       "level": "媒体",
       "std_code": "",
       "plan_code": "",
       "status": "产业动态",
-      "title": "人形机器人量产前夜，关节模组正在迎来一场变化",
-      "summary": "人形机器人这场竞争，哪家整机企业能笑到最后还不好说，做关节的倒是先成了赢家。",
-      "org": "具身商业前哨",
+      "title": "人形机器人进客厅，终于不是伪命题了？",
+      "summary": "",
+      "org": "中国机器人网",
       "drafting_orgs": [],
       "published_at": "2026-12-29",
-      "first_seen": "2026-12-29T15:57:54+08:00",
-      "last_seen": "2026-12-29T15:57:54+08:00",
-      "source_id": "tmtpost-rss",
-      "source_name": "钛媒体 TMTPost（具身与产业资本精选）",
-      "url": "https://www.tmtpost.com/8256328.html",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
+      "source_id": "robot-china-news",
+      "source_name": "中国机器人网 / 机器人大讲堂 · 行业资讯",
+      "url": "https://www.robot-china.com/news/202612/29/97893.html",
       "attachments": [],
       "tags": [
-        "投稿",
-        "量产",
-        "供应链",
         "人形机器人",
         "机器人"
       ],
@@ -33,8 +85,8 @@
         {
           "date": "2026-12-29",
           "type": "产业动态",
-          "source_name": "钛媒体 TMTPost（具身与产业资本精选）",
-          "url": "https://www.tmtpost.com/8256328.html"
+          "source_name": "中国机器人网 / 机器人大讲堂 · 行业资讯",
+          "url": "https://www.robot-china.com/news/202612/29/97893.html"
         }
       ],
       "score": 92,
@@ -47,30 +99,28 @@
       "media_type": "doc"
     },
     {
-      "id": "title:875e2acb6bfbb0b3",
-      "project_key": "title:875e2acb6bfbb0b3",
+      "id": "title:fce3cfe7197df98e",
+      "project_key": "title:fce3cfe7197df98e",
       "track": "industry",
       "relevance": "core",
       "level": "媒体",
       "std_code": "",
       "plan_code": "",
       "status": "产业动态",
-      "title": "智元发布超拟人高阶智能机器人NORA：全球首个具身偶像正式亮相",
+      "title": "从感知到行动，源升智能将携全新灵巧手亮相CES 2027",
       "summary": "",
       "org": "中国机器人网",
       "drafting_orgs": [],
       "published_at": "2026-12-29",
-      "first_seen": "2026-12-29T15:57:54+08:00",
-      "last_seen": "2026-12-29T15:57:54+08:00",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
       "source_id": "robot-china-news",
       "source_name": "中国机器人网 / 机器人大讲堂 · 行业资讯",
-      "url": "https://www.robot-china.com/news/202612/29/97892.html",
+      "url": "https://www.robot-china.com/news/202612/29/97894.html",
       "attachments": [],
       "tags": [
-        "新品发布",
-        "智元",
-        "机器人",
-        "具身"
+        "供应链",
+        "灵巧手"
       ],
       "is_new": true,
       "events": [
@@ -78,52 +128,7 @@
           "date": "2026-12-29",
           "type": "产业动态",
           "source_name": "中国机器人网 / 机器人大讲堂 · 行业资讯",
-          "url": "https://www.robot-china.com/news/202612/29/97892.html"
-        }
-      ],
-      "score": 87,
-      "weight_delta": 5,
-      "downweight_reasons": [],
-      "feedback": null,
-      "tracks": [
-        "industry"
-      ],
-      "media_type": "doc"
-    },
-    {
-      "id": "title:d463e26ab33d7abb",
-      "project_key": "title:d463e26ab33d7abb",
-      "track": "industry",
-      "relevance": "core",
-      "level": "本体企业",
-      "std_code": "",
-      "plan_code": "",
-      "status": "产业动态",
-      "title": "AGIBOT Unveils NORA, an Advanced AI-Powered Hyper-Humanoid Robot Built to Perform and Interact with Audiences",
-      "summary": "",
-      "org": "智元机器人 AgiBot",
-      "drafting_orgs": [],
-      "published_at": "2026-12-29",
-      "first_seen": "2026-12-29T15:57:54+08:00",
-      "last_seen": "2026-12-29T15:57:54+08:00",
-      "source_id": "oem-agibot",
-      "source_name": "智元机器人 AgiBot · 官方新闻室",
-      "url": "https://www.agibot.com/news/newsroom/agibot-unveils-nora-an-advanced-ai-powered-hyper-vb4epx",
-      "attachments": [],
-      "tags": [
-        "新品发布",
-        "humanoid",
-        "humanoid robot",
-        "AgiBot",
-        "robot"
-      ],
-      "is_new": true,
-      "events": [
-        {
-          "date": "2026-12-29",
-          "type": "产业动态",
-          "source_name": "智元机器人 AgiBot · 官方新闻室",
-          "url": "https://www.agibot.com/news/newsroom/agibot-unveils-nora-an-advanced-ai-powered-hyper-vb4epx"
+          "url": "https://www.robot-china.com/news/202612/29/97894.html"
         }
       ],
       "score": 82,
@@ -137,35 +142,37 @@
       "media_type": "doc"
     },
     {
-      "id": "title:2ee4ed068942d5fd",
-      "project_key": "title:2ee4ed068942d5fd",
+      "id": "title:27436b5e208e2cf7",
+      "project_key": "title:27436b5e208e2cf7",
       "track": "tech",
       "relevance": "core",
       "level": "论文",
       "std_code": "",
       "plan_code": "",
       "status": "预印本",
-      "title": "CAPO: Real-World Reinforcement Learning for VLA via Corrective Adjoint Policy Optimization",
-      "summary": "Human-in-the-Loop Reinforcement Learning (HiL-RL) offers a practical route for adapting Vision-Language-Action (VLA) models through real-world interaction guided by human interventions. Yet effectively leveraging these interventions remains challenging, their corrective signals must first support informative value learning and then be translated into effective updates of the VLA's multi-step flow…",
-      "org": "Guojin Zhong, Weiyao Zhang, Xingyao Lin et al.",
+      "title": "DM1-Flash: Towards Dexterous Intelligence",
+      "summary": "Open-world manipulation requires dexterous intelligence, the ability to integrate reasoning with precise motor control. We introduce DM1-Flash, a lightweight 5B-parameter robot foundation model that unifies both capabilities within a single policy. DM1-Flash combines text recognition, logical reasoning, and task planning with precise manipulation and closed-loop error correction. We pretrain DM1-…",
+      "org": "Dexmal Team",
       "drafting_orgs": [],
       "published_at": "2026-12-28",
-      "first_seen": "2026-12-29T15:57:54+08:00",
-      "last_seen": "2026-12-29T15:57:54+08:00",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
       "source_id": "arxiv-embodied-humanoid",
       "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
-      "url": "https://arxiv.org/abs/2612.44465v1",
+      "url": "https://arxiv.org/abs/2612.44337v1",
       "attachments": [
         {
           "label": "arXiv PDF 原文",
-          "url": "https://arxiv.org/pdf/2612.44465v1"
+          "url": "https://arxiv.org/pdf/2612.44337v1"
         }
       ],
       "tags": [
         "cs.RO",
-        "arXiv:2612.44465v1",
-        "vision-language-action",
-        "vla"
+        "arXiv:2612.44337v1",
+        "humanoid",
+        "dexterous",
+        "robot foundation model",
+        "robot"
       ],
       "is_new": true,
       "events": [
@@ -173,7 +180,7 @@
           "date": "2026-12-28",
           "type": "预印本",
           "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
-          "url": "https://arxiv.org/abs/2612.44465v1"
+          "url": "https://arxiv.org/abs/2612.44337v1"
         }
       ],
       "score": 86,
@@ -186,35 +193,439 @@
       "media_type": "doc"
     },
     {
-      "id": "title:431e70d2df87e632",
-      "project_key": "title:431e70d2df87e632",
+      "id": "title:50ee61ccf399adc8",
+      "project_key": "title:50ee61ccf399adc8",
       "track": "tech",
       "relevance": "core",
       "level": "论文",
       "std_code": "",
       "plan_code": "",
       "status": "预印本",
-      "title": "SimFoundry: Closed-Loop Simulation Generation with Embodied Program Validation",
-      "summary": "Scaling bimanual robotic manipulation requires large-scale action trajectories, yet collecting such data is costly. Existing simulation pipelines rely on labor-intensive asset annotation lacking manipulation semantics, while LLM-generated task programs frequently fail during physical execution, incurring substantial iterative simulation-debugging overhead. To address these issues, we present SimF…",
-      "org": "Wei Liu, Jiaqi Cheng, Zhaoren Zhou et al.",
+      "title": "AeroEVA: Unified World Modeling and VLM Policy Learning for Embodied Aerial Search",
+      "summary": "Efficient aerial search for human-specified goals requires anticipating what each move will reveal. Content next to the current view is often predictable even when distant regions are not, yet existing agents remain limited in turning such local foresight into better actions. We introduce AeroEVA (Envision, Verify, and Act), a vision-language model (VLM) agent that uses transition prediction in t…",
+      "org": "Tianyi Gao, Danielle Beaulieu, Chih-Chuan Hsu et al.",
       "drafting_orgs": [],
       "published_at": "2026-12-28",
-      "first_seen": "2026-12-29T15:57:54+08:00",
-      "last_seen": "2026-12-29T15:57:54+08:00",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
       "source_id": "arxiv-embodied-humanoid",
       "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
-      "url": "https://arxiv.org/abs/2612.44077v1",
+      "url": "https://arxiv.org/abs/2612.44292v1",
       "attachments": [
         {
           "label": "arXiv PDF 原文",
-          "url": "https://arxiv.org/pdf/2612.44077v1"
+          "url": "https://arxiv.org/pdf/2612.44292v1"
+        }
+      ],
+      "tags": [
+        "cs.CV",
+        "cs.LG",
+        "cs.RO",
+        "arXiv:2612.44292v1"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44292v1"
+        }
+      ],
+      "score": 86,
+      "weight_delta": 0,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:605369f006504300",
+      "project_key": "title:605369f006504300",
+      "track": "tech",
+      "relevance": "core",
+      "level": "论文",
+      "std_code": "",
+      "plan_code": "",
+      "status": "预印本",
+      "title": "HERON-E0: Scaling Unified Skill Learning for Humanoid Loco-Manipulation",
+      "summary": "Humanoid loco-manipulation requires whole-body skills that can be learned across embodiments and transferred across tasks. We rethink the design of hierarchies in embodied systems and propose HERON-E0, a unified framework for humanoid loco-manipulation. Central to our design is a unified, multi-skill humanoid policy that is pretrained end-to-end and connects the outputs of System 2 to low-level m…",
+      "org": "Puyue Wang, Zhiliang Zhu, Zijie Yang et al.",
+      "drafting_orgs": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44790v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44790v1"
         }
       ],
       "tags": [
         "cs.RO",
-        "arXiv:2612.44077v1",
-        "robotic manipulation",
+        "arXiv:2612.44790v1",
+        "humanoid",
+        "loco-manipulation",
+        "robot"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44790v1"
+        }
+      ],
+      "score": 86,
+      "weight_delta": 0,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:727731df4dad2493",
+      "project_key": "title:727731df4dad2493",
+      "track": "tech",
+      "relevance": "core",
+      "level": "论文",
+      "std_code": "",
+      "plan_code": "",
+      "status": "预印本",
+      "title": "RoboFlywheel: Towards a Data-Centric Foundation for Embodied AI",
+      "summary": "As embodied intelligence cycles through new model architectures and training paradigms, one question remains fundamental: what makes embodied data effective? We present RoboFlywheel, an open, reproducible, and continuously evolving data-centric foundation for embodied AI research. It aggregates over 156,500 hours of multi-source embodied data, including 11,179.94 hours of exclusive data contribut…",
+      "org": "Bo Zhao, Chaojian Li, Cong Yan et al.",
+      "drafting_orgs": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44705v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44705v1"
+        }
+      ],
+      "tags": [
+        "cs.RO",
+        "arXiv:2612.44705v1",
+        "embodied ai",
+        "embodied intelligence",
+        "vision-language-action"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44705v1"
+        }
+      ],
+      "score": 91,
+      "weight_delta": 5,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:78c31883aa4bd909",
+      "project_key": "title:78c31883aa4bd909",
+      "track": "tech",
+      "relevance": "core",
+      "level": "论文",
+      "std_code": "",
+      "plan_code": "",
+      "status": "预印本",
+      "title": "Hi-AM: Efficient World-Action Modeling for Humanoid Loco-Manipulation",
+      "summary": "World--action models (WAMs) guide robot control by jointly predicting visual dynamics and actions, but their large video-generation backbones limit real-time onboard deployment, and existing efficient WAMs may trade robustness for speed. We present \\textbf{Hi-AM}, a compact WAM for humanoid loco-manipulation that rethinks how world dynamics are represented, modeled, and leveraged for action gener…",
+      "org": "Zhaowei Lu, Ziluo Ding, Xin Deng et al.",
+      "drafting_orgs": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44425v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44425v1"
+        }
+      ],
+      "tags": [
+        "cs.RO",
+        "arXiv:2612.44425v1",
+        "humanoid",
+        "loco-manipulation",
+        "robot"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44425v1"
+        }
+      ],
+      "score": 86,
+      "weight_delta": 0,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:79c09839c16d2cba",
+      "project_key": "title:79c09839c16d2cba",
+      "track": "tech",
+      "relevance": "core",
+      "level": "论文",
+      "std_code": "",
+      "plan_code": "",
+      "status": "预印本",
+      "title": "Unifying Fingertip Motion and Joint Posture for Dexterous Hand Retargeting",
+      "summary": "Unsupervised hand retargeting trains a feed-forward map from the operator's hand, the leader, to a robot hand, the follower, using geometric objectives alone. These objectives constrain fingertip positions but leave the hand posture ambiguous. The robot may bend at a different joint from the operator, causing grasps such as finger wrapping to fail. Direct joint-angle transfer is also limited by d…",
+      "org": "Juhan Park, Yeoncheol Jang, joong Gil Kim et al.",
+      "drafting_orgs": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44305v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44305v1"
+        }
+      ],
+      "tags": [
+        "cs.RO",
+        "cs.AI",
+        "arXiv:2612.44305v1",
+        "humanoid",
+        "dexterous hand",
+        "dexterous",
         "bimanual",
+        "robot"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44305v1"
+        }
+      ],
+      "score": 86,
+      "weight_delta": 0,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:a01376694513bcee",
+      "project_key": "title:a01376694513bcee",
+      "track": "tech",
+      "relevance": "core",
+      "level": "论文",
+      "std_code": "",
+      "plan_code": "",
+      "status": "预印本",
+      "title": "Gamma-Zero ($γ_0$): A Coarse-to-Fine World-Action Model for Humanoid Loco-Manipulation",
+      "summary": "Humanoid whole-body loco-manipulation requires continuous coordination between how a robot moves through its environment and how it interacts with objects. Learning such coordination across diverse tasks and environments remains challenging, particularly given the cost of collecting large-scale whole-body demonstrations. In this report, we present $γ_0$, a coarse-to-fine world-action model for hu…",
+      "org": "Jiakun Zheng, Zehao Yu, Feng Jian et al.",
+      "drafting_orgs": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44265v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44265v1"
+        }
+      ],
+      "tags": [
+        "cs.RO",
+        "cs.CV",
+        "arXiv:2612.44265v1",
+        "humanoid",
+        "humanoid robot",
+        "loco-manipulation",
+        "robot"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44265v1"
+        }
+      ],
+      "score": 86,
+      "weight_delta": 0,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:b6bb0de6e065e6dd",
+      "project_key": "title:b6bb0de6e065e6dd",
+      "track": "tech",
+      "relevance": "core",
+      "level": "论文",
+      "std_code": "",
+      "plan_code": "",
+      "status": "预印本",
+      "title": "S$^2$Ctrl: Speculative Steering for Non-Blocking VLA Control",
+      "summary": "General-purpose vision-language models (VLMs) offer strong semantic understanding and reasoning, yet their high inference latency and potential for harmful interventions limit their deployment in real-time robot control. We introduce S$^2$Ctrl, a speculative steering framework for non-blocking vision-language-action (VLA) control. While the VLA continuously executes actions, S$^2$Ctrl employs an…",
+      "org": "Chujie Wang, Yuhao Pan, Sibo He et al.",
+      "drafting_orgs": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.45130v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.45130v1"
+        }
+      ],
+      "tags": [
+        "cs.RO",
+        "cs.CV",
+        "arXiv:2612.45130v1",
+        "vision-language-action",
+        "vla",
+        "robot"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.45130v1"
+        }
+      ],
+      "score": 86,
+      "weight_delta": 0,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:bf766827226c8162",
+      "project_key": "title:bf766827226c8162",
+      "track": "tech",
+      "relevance": "core",
+      "level": "论文",
+      "std_code": "",
+      "plan_code": "",
+      "status": "预印本",
+      "title": "Bilaterally Equivariant and Modular Architecture for Learning General-Terrain Humanoid Locomotion",
+      "summary": "General-terrain humanoid locomotion requires coordinated control to accommodate diverse terrain constraints, such as elevation changes, obstacles, and overhead clearances. When learning behaviors that satisfy such diverse conditions, two challenges arise: first, conflicting control constraints across terrains can hinder optimization and potentially yield suboptimal behavior; second, the bilateral…",
+      "org": "Yoonyoung Cho, Dongjae Moon, Beomjoon Kim",
+      "drafting_orgs": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.45000v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.45000v1"
+        }
+      ],
+      "tags": [
+        "cs.RO",
+        "cs.AI",
+        "cs.LG",
+        "arXiv:2612.45000v1",
+        "humanoid"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.45000v1"
+        }
+      ],
+      "score": 86,
+      "weight_delta": 0,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:d57e5e7a96838eca",
+      "project_key": "title:d57e5e7a96838eca",
+      "track": "tech",
+      "relevance": "core",
+      "level": "论文",
+      "std_code": "",
+      "plan_code": "",
+      "status": "预印本",
+      "title": "Depth-Only Adaptation of a Pretrained Vision-Language-Action Model via Paired RGB-Depth Images",
+      "summary": "Can a robot policy trained on color images perform the same tasks using depth images alone? We use paired color (RGB) and depth images to adapt the visual encoder of $π_{0.5}$, a vision-language-action model already trained on the LIBERO tasks. For each patch of a depth image, the new encoder learns to reproduce the feature vector that the original encoder assigns to the corresponding color patch…",
+      "org": "Yechan Seo, Jae Hun Hwang, Hong-In Won",
+      "drafting_orgs": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44319v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44319v1"
+        }
+      ],
+      "tags": [
+        "cs.RO",
+        "arXiv:2612.44319v1",
+        "vision-language-action",
         "robot policy",
         "robot"
       ],
@@ -224,7 +635,7 @@
           "date": "2026-12-28",
           "type": "预印本",
           "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
-          "url": "https://arxiv.org/abs/2612.44077v1"
+          "url": "https://arxiv.org/abs/2612.44319v1"
         }
       ],
       "score": 86,
@@ -237,35 +648,36 @@
       "media_type": "doc"
     },
     {
-      "id": "title:632805ac66c38da5",
-      "project_key": "title:632805ac66c38da5",
+      "id": "title:d6e335259aadea13",
+      "project_key": "title:d6e335259aadea13",
       "track": "tech",
       "relevance": "core",
       "level": "论文",
       "std_code": "",
       "plan_code": "",
       "status": "预印本",
-      "title": "Learning Decision-Aware Forward Dynamics with Path-Conditioned Risk for Humanoid Navigation",
-      "summary": "Safe humanoid navigation on stairs and cluttered terrain requires anticipating how a walking policy responds to commands. Learned forward dynamics models (FDMs) predict motion and failure risk, but accuracy on recorded trajectories (rollouts) does not ensure reliable risk ranking among candidate commands from the same state. Near humanoid locomotion limits, small state and contact variations can…",
-      "org": "Hanjun Kim, Dong-Guw Lee, Ayoung Kim",
+      "title": "AlphaBrain 2.0: A Brain-Inspired Embodied Foundation Model with Ultra-Long Memory and Safe Control",
+      "summary": "Scaling generalist vision-language-action (VLA) foundation models to diverse robots and long-horizon real-world tasks requires more than raw data volume. Existing policies remain constrained by noisy, unaligned multi-source trajectories that cap pretraining quality, closed language-only interfaces isolated from planning agents, and stateless or linearly growing history mechanisms that break down…",
+      "org": "AI2 Robotics XLab Team",
       "drafting_orgs": [],
       "published_at": "2026-12-28",
-      "first_seen": "2026-12-29T15:57:54+08:00",
-      "last_seen": "2026-12-29T15:57:54+08:00",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
       "source_id": "arxiv-embodied-humanoid",
       "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
-      "url": "https://arxiv.org/abs/2612.44446v1",
+      "url": "https://arxiv.org/abs/2612.45040v1",
       "attachments": [
         {
           "label": "arXiv PDF 原文",
-          "url": "https://arxiv.org/pdf/2612.44446v1"
+          "url": "https://arxiv.org/pdf/2612.45040v1"
         }
       ],
       "tags": [
         "cs.RO",
-        "arXiv:2612.44446v1",
-        "humanoid",
-        "Unitree"
+        "arXiv:2612.45040v1",
+        "vision-language-action",
+        "vla",
+        "robot"
       ],
       "is_new": true,
       "events": [
@@ -273,7 +685,7 @@
           "date": "2026-12-28",
           "type": "预印本",
           "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
-          "url": "https://arxiv.org/abs/2612.44446v1"
+          "url": "https://arxiv.org/abs/2612.45040v1"
         }
       ],
       "score": 86,
@@ -286,37 +698,38 @@
       "media_type": "doc"
     },
     {
-      "id": "title:bb8dcaaac288f5f6",
-      "project_key": "title:bb8dcaaac288f5f6",
+      "id": "title:d87741784c0eb041",
+      "project_key": "title:d87741784c0eb041",
       "track": "tech",
       "relevance": "core",
       "level": "论文",
       "std_code": "",
       "plan_code": "",
       "status": "预印本",
-      "title": "EgoTUI: Egocentric Tactile Universal Interface from Human to Humanoid",
-      "summary": "Egocentric human video scales dexterous manipulation data collection yet lacks the high-dimensional tactile sensing needed for contact-rich tasks. Parallel-jaw grippers and bulky visuotactile sensors make data collection with bare hands unfeasible, whereas tactile gloves and exoskeletons provide only sparse or scalar tactile measurements while obscuring hand appearance. EgoTUI is an egocentric vi…",
-      "org": "Junhang Wei, Wenjia Li, Chaofan Zhang et al.",
+      "title": "PACT: Learning Perceptive Humanoid Traversal through Contact and Path Composition",
+      "summary": "To work in human environments, humanoid robots must traverse scenes that constrain the whole body, such as ladders, hurdle courses, and windows. Since such traversal is hard to learn from a sparse task reward, tracking demonstrations with reinforcement learning has emerged as a promising alternative. However, demonstrations are scene-specific and costly, and policies trained on a few generalize p…",
+      "org": "Yoontae Cho, Junhyek Han, Beomjoon Kim",
       "drafting_orgs": [],
       "published_at": "2026-12-28",
-      "first_seen": "2026-12-29T15:57:54+08:00",
-      "last_seen": "2026-12-29T15:57:54+08:00",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
       "source_id": "arxiv-embodied-humanoid",
       "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
-      "url": "https://arxiv.org/abs/2612.44148v1",
+      "url": "https://arxiv.org/abs/2612.44993v1",
       "attachments": [
         {
           "label": "arXiv PDF 原文",
-          "url": "https://arxiv.org/pdf/2612.44148v1"
+          "url": "https://arxiv.org/pdf/2612.44993v1"
         }
       ],
       "tags": [
         "cs.RO",
         "cs.AI",
-        "arXiv:2612.44148v1",
+        "cs.LG",
+        "arXiv:2612.44993v1",
         "humanoid",
-        "dexterous manipulation",
-        "dexterous",
+        "humanoid robot",
+        "Unitree",
         "robot"
       ],
       "is_new": true,
@@ -325,7 +738,7 @@
           "date": "2026-12-28",
           "type": "预印本",
           "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
-          "url": "https://arxiv.org/abs/2612.44148v1"
+          "url": "https://arxiv.org/abs/2612.44993v1"
         }
       ],
       "score": 86,
@@ -338,37 +751,34 @@
       "media_type": "doc"
     },
     {
-      "id": "title:ef97f548e38e3bcd",
-      "project_key": "title:ef97f548e38e3bcd",
+      "id": "title:d87f7692b16c2b10",
+      "project_key": "title:d87f7692b16c2b10",
       "track": "tech",
       "relevance": "core",
       "level": "论文",
       "std_code": "",
       "plan_code": "",
       "status": "预印本",
-      "title": "BEHAVIOR Humanoid: A Large-scale Loco-manipulation Simulation Benchmark for Whole-body Intelligence",
-      "summary": "Many everyday tasks in human environments require coordinated whole-body motion of legs and hands. Humanoid robots are well suited to these tasks because their embodiment fits spaces and objects designed for humans. Humanoid policies are evolving rapidly, but progress on whole-body tasks is challenging to measure without a common benchmark. Simulation has become a standard tool for benchmarking r…",
-      "org": "Pengyu Mo, Po-Yun Cheng, Chao-Chin Cheng et al.",
+      "title": "Assessing Embodiment of an Ankle Exoskeleton: Can Wearable Robotic Assistance Preserve Agency?",
+      "summary": "Wearable robots assist movement and support motor rehabilitation. Their effectiveness depends not only on mechanical performance but on how naturally users perceive and integrate the device into their own body, a phenomenon known as embodiment. Despite the relevance of embodiment, and while this phenomenon has been widely studied in humans, assessing it in assistive devices remains open, and no s…",
+      "org": "Paula Ferreira González, Iván Ortiz, Andrés Chavarrias et al.",
       "drafting_orgs": [],
       "published_at": "2026-12-28",
-      "first_seen": "2026-12-29T15:57:54+08:00",
-      "last_seen": "2026-12-29T15:57:54+08:00",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
       "source_id": "arxiv-embodied-humanoid",
       "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
-      "url": "https://arxiv.org/abs/2612.44088v1",
+      "url": "https://arxiv.org/abs/2612.45039v1",
       "attachments": [
         {
           "label": "arXiv PDF 原文",
-          "url": "https://arxiv.org/pdf/2612.44088v1"
+          "url": "https://arxiv.org/pdf/2612.45039v1"
         }
       ],
       "tags": [
         "cs.RO",
-        "arXiv:2612.44088v1",
-        "humanoid",
-        "humanoid robot",
-        "loco-manipulation",
-        "teleoperation",
+        "cs.HC",
+        "arXiv:2612.45039v1",
         "robot"
       ],
       "is_new": true,
@@ -377,7 +787,159 @@
           "date": "2026-12-28",
           "type": "预印本",
           "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
-          "url": "https://arxiv.org/abs/2612.44088v1"
+          "url": "https://arxiv.org/abs/2612.45039v1"
+        }
+      ],
+      "score": 86,
+      "weight_delta": 0,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:eade3addab5f4fff",
+      "project_key": "title:eade3addab5f4fff",
+      "track": "tech",
+      "relevance": "core",
+      "level": "论文",
+      "std_code": "",
+      "plan_code": "",
+      "status": "预印本",
+      "title": "XMan-VLA: Training and Execution Recipesfor Everyday Humanoid Manipulation",
+      "summary": "Adapting a pretrained vision-language-action (VLA) model to a humanoid requires the robot to coordinate its body, identify the requested object, and recover from errors during execution. We present XMan-VLA, a three-stage system for autonomous drink retrieval on the AgiBot X2. First, we align the policy to X2's kinematics using language-conditioned motion data without images. Second, we fine-tune…",
+      "org": "Guodong Zhang, Fangyu Sun, Ao Shen et al.",
+      "drafting_orgs": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44350v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44350v1"
+        }
+      ],
+      "tags": [
+        "cs.RO",
+        "cs.AI",
+        "arXiv:2612.44350v1",
+        "humanoid",
+        "vision-language-action",
+        "vla",
+        "AgiBot",
+        "robot"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44350v1"
+        }
+      ],
+      "score": 86,
+      "weight_delta": 0,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:f636c49f244f55c5",
+      "project_key": "title:f636c49f244f55c5",
+      "track": "tech",
+      "relevance": "core",
+      "level": "论文",
+      "std_code": "",
+      "plan_code": "",
+      "status": "预印本",
+      "title": "MXI-Heft: Outcome-Driven Dexterous Control from Incomplete Intents",
+      "summary": "A dexterous intent never specifies how the fingers should contact the object, often omits the finger motion, and is accompanied by an object state that is refreshed intermittently and with error. We argue that a dexterous controller should be trained and judged by what happens to the object, so that it completes what the intent leaves out. We present Heft, a single tactile policy that encodes a h…",
+      "org": "Yang Li, Wenyuan Sheng, Hao Zhou et al.",
+      "drafting_orgs": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44851v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44851v1"
+        }
+      ],
+      "tags": [
+        "cs.RO",
+        "arXiv:2612.44851v1",
+        "dexterous",
+        "world model"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44851v1"
+        }
+      ],
+      "score": 86,
+      "weight_delta": 0,
+      "downweight_reasons": [],
+      "feedback": null,
+      "tracks": [
+        "tech"
+      ],
+      "media_type": "doc"
+    },
+    {
+      "id": "title:f7c565889c21bf58",
+      "project_key": "title:f7c565889c21bf58",
+      "track": "tech",
+      "relevance": "core",
+      "level": "论文",
+      "std_code": "",
+      "plan_code": "",
+      "status": "预印本",
+      "title": "ACA: Adaptive Action Chunking for Efficient Vision-Language-Action Asynchronous Inference",
+      "summary": "In real-time vision-language-action (VLA) execution, adaptive action chunking determines not only how long the robot executes without new feedback, but also the time window available to hide the latency of the next asynchronous inference. Given the selected chunk length, the inference start time must be carefully scheduled: starting too early leads to stale observations and premature results that…",
+      "org": "Sifan Zhou, Ao Li, Hongbo Gao et al.",
+      "drafting_orgs": [],
+      "published_at": "2026-12-28",
+      "first_seen": "2026-12-29T16:58:37+08:00",
+      "last_seen": "2026-12-29T16:58:37+08:00",
+      "source_id": "arxiv-embodied-humanoid",
+      "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+      "url": "https://arxiv.org/abs/2612.44403v1",
+      "attachments": [
+        {
+          "label": "arXiv PDF 原文",
+          "url": "https://arxiv.org/pdf/2612.44403v1"
+        }
+      ],
+      "tags": [
+        "cs.RO",
+        "arXiv:2612.44403v1",
+        "vision-language-action",
+        "vla",
+        "robot"
+      ],
+      "is_new": true,
+      "events": [
+        {
+          "date": "2026-12-28",
+          "type": "预印本",
+          "source_name": "arXiv 具身智能与人形机器人前沿论文 (cs.RO)",
+          "url": "https://arxiv.org/abs/2612.44403v1"
         }
       ],
       "score": 86,

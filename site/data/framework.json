@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-12-29T16:55:17+08:00",
+  "generated_at": "2026-12-29T17:32:43+08:00",
   "updated_at": "2026-12-29",
   "thesis_statement": "看懂具身智能行业，不能只盯单点技术演示、单笔订单宣传或单条标准文本，需要把四条主线放在一起交叉核对：先看通用大模型能替代哪些软件层、还差在哪；再看控制延迟、功耗和零部件寿命允许哪种硬件构型批量进厂；接着核实各家实际交付台数、客户复购情况与一二级市场资金流向；最后从标准牵头单位与强制性准入条款看清政策支持方向与市场门槛。",
   "summary": {
@@ -21,10 +21,32 @@
   },
   "tab_rollups": {
     "framework": {
-      "synced_at": "2026-12-29T16:55:17+08:00",
-      "new_7d": 376,
-      "summary": "近 7 天新增 376 条技术与产业动态，已关联至 9 个细分方向。",
+      "synced_at": "2026-12-29T17:32:43+08:00",
+      "new_7d": 394,
+      "summary": "近 7 天新增 394 条技术与产业动态，已关联至 9 个细分方向。",
       "latest_items": [
+        {
+          "id": "title:00da0ffaf082ac96",
+          "code": "",
+          "title": "人形机器人进客厅，终于不是伪命题了？",
+          "track": "industry",
+          "status": "产业动态",
+          "org": "中国机器人网",
+          "published_at": "2026-12-29",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://www.robot-china.com/news/202612/29/97893.html"
+        },
+        {
+          "id": "title:fce3cfe7197df98e",
+          "code": "",
+          "title": "从感知到行动，源升智能将携全新灵巧手亮相CES 2027",
+          "track": "industry",
+          "status": "产业动态",
+          "org": "中国机器人网",
+          "published_at": "2026-12-29",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://www.robot-china.com/news/202612/29/97894.html"
+        },
         {
           "id": "title:6a8cf2d36328c732",
           "code": "",
@@ -46,35 +68,13 @@
           "published_at": "2026-12-29",
           "ingested_at": "2026-12-29T15:57:54+08:00",
           "url": "https://www.robot-china.com/news/202612/29/97892.html"
-        },
-        {
-          "id": "title:d463e26ab33d7abb",
-          "code": "",
-          "title": "AGIBOT Unveils NORA, an Advanced AI-Powered Hyper-Humanoid Robot Built to Perform and Interact with Audiences",
-          "track": "industry",
-          "status": "产业动态",
-          "org": "智元机器人 AgiBot",
-          "published_at": "2026-12-29",
-          "ingested_at": "2026-12-29T15:57:54+08:00",
-          "url": "https://www.agibot.com/news/newsroom/agibot-unveils-nora-an-advanced-ai-powered-hyper-vb4epx"
-        },
-        {
-          "id": "title:afc4e25121d895b8",
-          "code": "",
-          "title": "Humanoid or Purpose-Built? A Task-By-Task Test for Factory Managers",
-          "track": "industry",
-          "status": "产业动态",
-          "org": "David Edwards",
-          "published_at": "2026-12-29",
-          "ingested_at": "2026-12-29T11:42:07+08:00",
-          "url": "https://roboticsandautomationnews.com/2026/12/29/humanoid-or-purpose-built-a-task-by-task-test-for-factory-managers/109456/"
         }
       ]
     },
     "market": {
-      "synced_at": "2026-12-29T16:55:17+08:00",
-      "new_7d": 172,
-      "summary": "近 7 天新增 172 条出货、产线与投融资动态，覆盖 17 家整机厂商。",
+      "synced_at": "2026-12-29T17:32:43+08:00",
+      "new_7d": 174,
+      "summary": "近 7 天新增 174 条出货、产线与投融资动态，覆盖 17 家整机厂商。",
       "latest_items": [
         {
           "id": "title:6a8cf2d36328c732",
@@ -123,7 +123,7 @@
       ]
     },
     "standards": {
-      "synced_at": "2026-12-29T16:55:17+08:00",
+      "synced_at": "2026-12-29T17:32:43+08:00",
       "new_7d": 157,
       "open_deadlines_count": 22,
       "summary": "近 7 天新增 157 条政策、标委会与标准进展，当前 22 项正在公开征求意见或公示。",
@@ -175,11 +175,22 @@
       ]
     },
     "videos": {
-      "synced_at": "2026-12-29T16:55:17+08:00",
-      "new_7d": 119,
-      "total_videos": 119,
-      "summary": "近 7 天新增 119 条一手研发访谈与真机实测视频（累计收录 119 条）。",
+      "synced_at": "2026-12-29T17:32:43+08:00",
+      "new_7d": 120,
+      "total_videos": 120,
+      "summary": "近 7 天新增 120 条一手研发访谈与真机实测视频（累计收录 120 条）。",
       "latest_items": [
+        {
+          "id": "title:f1d7db811644150e",
+          "code": "",
+          "title": "AGIBOT Unveils NORA, a Hyper-Humanoid Robot Built to Perform and Interact with Audiences",
+          "track": "industry",
+          "status": "真机与系统",
+          "org": "智元机器人 AgiBot",
+          "published_at": "2026-12-29",
+          "ingested_at": "2026-12-29T16:58:38+08:00",
+          "url": "https://www.youtube.com/watch?v=zk4wZCeGGFo"
+        },
         {
           "id": "title:54e74ca47be2cacb",
           "code": "",
@@ -212,17 +223,6 @@
           "published_at": "2026-12-25",
           "ingested_at": "2026-12-26T19:22:01+08:00",
           "url": "https://www.youtube.com/watch?v=sGZ0QzPAPuw"
-        },
-        {
-          "id": "title:4364ab382daea8bd",
-          "code": "",
-          "title": "The Death of Human Code Review? — Greptile CEO Daksh Gupta",
-          "track": "tech",
-          "status": "前沿圆桌",
-          "org": "Latent Space Podcast",
-          "published_at": "2026-12-24",
-          "ingested_at": "2026-12-26T19:22:01+08:00",
-          "url": "https://www.youtube.com/watch?v=-qR0XiuQCDo"
         }
       ]
     }
@@ -249,52 +249,52 @@
       "related_tracks": [
         "tech"
       ],
-      "live_signal_count": 153,
-      "recent_signal_count_7d": 108,
+      "live_signal_count": 160,
+      "recent_signal_count_7d": 115,
       "recent_signals": [
         {
-          "id": "title:2ee4ed068942d5fd",
+          "id": "title:50ee61ccf399adc8",
           "code": "",
-          "title": "CAPO: Real-World Reinforcement Learning for VLA via Corrective Adjoint Policy Optimization",
+          "title": "AeroEVA: Unified World Modeling and VLM Policy Learning for Embodied Aerial Search",
           "track": "tech",
           "status": "预印本",
-          "org": "Guojin Zhong, Weiyao Zhang, Xingyao Lin et al.",
+          "org": "Tianyi Gao, Danielle Beaulieu, Chih-Chuan Hsu et al.",
           "published_at": "2026-12-28",
-          "ingested_at": "2026-12-29T15:57:54+08:00",
-          "url": "https://arxiv.org/abs/2612.44465v1"
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://arxiv.org/abs/2612.44292v1"
         },
         {
-          "id": "title:bf13449db1230506",
+          "id": "title:78c31883aa4bd909",
           "code": "",
-          "title": "Weekly Robotics #391",
-          "track": "tech",
-          "status": "前沿动态",
-          "org": "Weekly Robotics",
-          "published_at": "2026-12-28",
-          "ingested_at": "2026-12-29T05:35:43+08:00",
-          "url": "https://weeklyrobotics.com/weekly-robotics-391"
-        },
-        {
-          "id": "title:2c6a41a1a1211101",
-          "code": "",
-          "title": "Steel: Scaling Simulation Across Robots, Tasks, and Worlds",
-          "track": "tech",
-          "status": "前沿动态",
-          "org": "Skild AI",
-          "published_at": "2026-12-28",
-          "ingested_at": "2026-12-28T11:44:24+08:00",
-          "url": "https://www.skild.ai/blogs/steel"
-        },
-        {
-          "id": "title:74dccbbb8386a684",
-          "code": "",
-          "title": "DexTacMimic: Toward Long-Horizon Dexterous Manipulation via Touch World Modeling",
+          "title": "Hi-AM: Efficient World-Action Modeling for Humanoid Loco-Manipulation",
           "track": "tech",
           "status": "预印本",
-          "org": "Yibiao Hu, Haoyu Zhao, Xudong Wang et al.",
-          "published_at": "2026-12-27",
-          "ingested_at": "2026-12-29T13:48:22+08:00",
-          "url": "https://arxiv.org/abs/2612.43260v1"
+          "org": "Zhaowei Lu, Ziluo Ding, Xin Deng et al.",
+          "published_at": "2026-12-28",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://arxiv.org/abs/2612.44425v1"
+        },
+        {
+          "id": "title:b6bb0de6e065e6dd",
+          "code": "",
+          "title": "S$^2$Ctrl: Speculative Steering for Non-Blocking VLA Control",
+          "track": "tech",
+          "status": "预印本",
+          "org": "Chujie Wang, Yuhao Pan, Sibo He et al.",
+          "published_at": "2026-12-28",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://arxiv.org/abs/2612.45130v1"
+        },
+        {
+          "id": "title:d6e335259aadea13",
+          "code": "",
+          "title": "AlphaBrain 2.0: A Brain-Inspired Embodied Foundation Model with Ultra-Long Memory and Safe Control",
+          "track": "tech",
+          "status": "预印本",
+          "org": "AI2 Robotics XLab Team",
+          "published_at": "2026-12-28",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://arxiv.org/abs/2612.45040v1"
         }
       ]
     },
@@ -320,9 +320,20 @@
         "tech",
         "industry"
       ],
-      "live_signal_count": 135,
-      "recent_signal_count_7d": 55,
+      "live_signal_count": 136,
+      "recent_signal_count_7d": 56,
       "recent_signals": [
+        {
+          "id": "title:fce3cfe7197df98e",
+          "code": "",
+          "title": "从感知到行动，源升智能将携全新灵巧手亮相CES 2027",
+          "track": "industry",
+          "status": "产业动态",
+          "org": "中国机器人网",
+          "published_at": "2026-12-29",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://www.robot-china.com/news/202612/29/97894.html"
+        },
         {
           "id": "title:6a8cf2d36328c732",
           "code": "",
@@ -355,17 +366,6 @@
           "published_at": "2026-12-28",
           "ingested_at": "2026-12-29T15:57:54+08:00",
           "url": "https://arxiv.org/abs/2612.44088v1"
-        },
-        {
-          "id": "title:bf13449db1230506",
-          "code": "",
-          "title": "Weekly Robotics #391",
-          "track": "tech",
-          "status": "前沿动态",
-          "org": "Weekly Robotics",
-          "published_at": "2026-12-28",
-          "ingested_at": "2026-12-29T05:35:43+08:00",
-          "url": "https://weeklyrobotics.com/weekly-robotics-391"
         }
       ]
     },
@@ -658,9 +658,20 @@
       },
       "essence_verdict": "不管下游最终哪家整机厂胜出，只要行业向万台扩产，微米级齿轮加工设备、标准接口关节、全极耳动力电池包与耐弯折线束都是必买项。",
       "action_implication": "一二级市场订单确定性最高的上游环节；细分材料与机电元件厂商可参考四川华丰与厦门虹鹭，主动牵头部件测试方法与接口标准。",
-      "recent_signal_count_7d": 25,
-      "total_signal_count": 38,
+      "recent_signal_count_7d": 26,
+      "total_signal_count": 39,
       "latest_signals": [
+        {
+          "id": "title:fce3cfe7197df98e",
+          "code": "",
+          "title": "从感知到行动，源升智能将携全新灵巧手亮相CES 2027",
+          "track": "industry",
+          "status": "产业动态",
+          "org": "中国机器人网",
+          "published_at": "2026-12-29",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://www.robot-china.com/news/202612/29/97894.html"
+        },
         {
           "id": "title:6a8cf2d36328c732",
           "code": "",
@@ -682,17 +693,6 @@
           "published_at": "2026-12-28",
           "ingested_at": "2026-12-28T20:29:08+08:00",
           "url": "https://www.tmtpost.com/8255029.html"
-        },
-        {
-          "id": "title:348198d79c33ea69",
-          "code": "",
-          "title": "Edge AI Daily 早报（12月26日）",
-          "track": "industry",
-          "status": "产业动态",
-          "org": "Edge AI Daily",
-          "published_at": "2026-12-26",
-          "ingested_at": "2026-12-26T10:26:21+08:00",
-          "url": "https://www.tmtpost.com/8253813.html"
         }
       ]
     },
@@ -780,41 +780,41 @@
       },
       "essence_verdict": "长期技术价值明确，但车间连续运行的耐磨寿命还未过关；眼下统一手腕机械、电气和通信快换接口比给每个工位硬配 20 自由度仿人手更紧迫。",
       "action_implication": "优先对齐末端执行器快换法兰与总线协议行标，采用“双腕近距相机 + 指尖耐磨稀疏三维力与电流环融合”的实用方案。",
-      "recent_signal_count_7d": 52,
-      "total_signal_count": 120,
+      "recent_signal_count_7d": 56,
+      "total_signal_count": 124,
       "latest_signals": [
         {
-          "id": "title:bb8dcaaac288f5f6",
+          "id": "title:fce3cfe7197df98e",
           "code": "",
-          "title": "EgoTUI: Egocentric Tactile Universal Interface from Human to Humanoid",
+          "title": "从感知到行动，源升智能将携全新灵巧手亮相CES 2027",
+          "track": "industry",
+          "status": "产业动态",
+          "org": "中国机器人网",
+          "published_at": "2026-12-29",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://www.robot-china.com/news/202612/29/97894.html"
+        },
+        {
+          "id": "title:27436b5e208e2cf7",
+          "code": "",
+          "title": "DM1-Flash: Towards Dexterous Intelligence",
           "track": "tech",
           "status": "预印本",
-          "org": "Junhang Wei, Wenjia Li, Chaofan Zhang et al.",
+          "org": "Dexmal Team",
           "published_at": "2026-12-28",
-          "ingested_at": "2026-12-29T15:57:54+08:00",
-          "url": "https://arxiv.org/abs/2612.44148v1"
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://arxiv.org/abs/2612.44337v1"
         },
         {
-          "id": "title:74dccbbb8386a684",
+          "id": "title:79c09839c16d2cba",
           "code": "",
-          "title": "DexTacMimic: Toward Long-Horizon Dexterous Manipulation via Touch World Modeling",
+          "title": "Unifying Fingertip Motion and Joint Posture for Dexterous Hand Retargeting",
           "track": "tech",
           "status": "预印本",
-          "org": "Yibiao Hu, Haoyu Zhao, Xudong Wang et al.",
-          "published_at": "2026-12-27",
-          "ingested_at": "2026-12-29T13:48:22+08:00",
-          "url": "https://arxiv.org/abs/2612.43260v1"
-        },
-        {
-          "id": "title:0d93d6044df8d9d1",
-          "code": "",
-          "title": "Bringing $π_{0.5}$ to 60 Hz: Real-Time Inference for Dynamic Dexterous Manipulation",
-          "track": "tech",
-          "status": "预印本",
-          "org": "Zhenchen Dong, Qiuyou Lian, Zaiyang Liu et al.",
-          "published_at": "2026-12-26",
-          "ingested_at": "2026-12-29T12:45:14+08:00",
-          "url": "https://arxiv.org/abs/2612.42549v1"
+          "org": "Juhan Park, Yeoncheol Jang, joong Gil Kim et al.",
+          "published_at": "2026-12-28",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://arxiv.org/abs/2612.44305v1"
         }
       ]
     },
@@ -841,41 +841,41 @@
       },
       "essence_verdict": "预训练技术路线正在切换：只靠静态图文 VLM 微调动作头在数据扩大到 4–5 倍时出现性能停滞甚至倒退，加入未来画面与状态预测正成为新主流。",
       "action_implication": "自研模型团队应在 2027 上半年把预训练目标切向“未来画面/物理状态联合监督 + 推理期直接输出动作”，少在纯静态图文底座上盲目堆低质示教。",
-      "recent_signal_count_7d": 129,
-      "total_signal_count": 166,
+      "recent_signal_count_7d": 136,
+      "total_signal_count": 173,
       "latest_signals": [
         {
-          "id": "title:2ee4ed068942d5fd",
+          "id": "title:50ee61ccf399adc8",
           "code": "",
-          "title": "CAPO: Real-World Reinforcement Learning for VLA via Corrective Adjoint Policy Optimization",
+          "title": "AeroEVA: Unified World Modeling and VLM Policy Learning for Embodied Aerial Search",
           "track": "tech",
           "status": "预印本",
-          "org": "Guojin Zhong, Weiyao Zhang, Xingyao Lin et al.",
+          "org": "Tianyi Gao, Danielle Beaulieu, Chih-Chuan Hsu et al.",
           "published_at": "2026-12-28",
-          "ingested_at": "2026-12-29T15:57:54+08:00",
-          "url": "https://arxiv.org/abs/2612.44465v1"
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://arxiv.org/abs/2612.44292v1"
         },
         {
-          "id": "title:bf13449db1230506",
+          "id": "title:78c31883aa4bd909",
           "code": "",
-          "title": "Weekly Robotics #391",
-          "track": "tech",
-          "status": "前沿动态",
-          "org": "Weekly Robotics",
-          "published_at": "2026-12-28",
-          "ingested_at": "2026-12-29T05:35:43+08:00",
-          "url": "https://weeklyrobotics.com/weekly-robotics-391"
-        },
-        {
-          "id": "title:74dccbbb8386a684",
-          "code": "",
-          "title": "DexTacMimic: Toward Long-Horizon Dexterous Manipulation via Touch World Modeling",
+          "title": "Hi-AM: Efficient World-Action Modeling for Humanoid Loco-Manipulation",
           "track": "tech",
           "status": "预印本",
-          "org": "Yibiao Hu, Haoyu Zhao, Xudong Wang et al.",
-          "published_at": "2026-12-27",
-          "ingested_at": "2026-12-29T13:48:22+08:00",
-          "url": "https://arxiv.org/abs/2612.43260v1"
+          "org": "Zhaowei Lu, Ziluo Ding, Xin Deng et al.",
+          "published_at": "2026-12-28",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://arxiv.org/abs/2612.44425v1"
+        },
+        {
+          "id": "title:b6bb0de6e065e6dd",
+          "code": "",
+          "title": "S$^2$Ctrl: Speculative Steering for Non-Blocking VLA Control",
+          "track": "tech",
+          "status": "预印本",
+          "org": "Chujie Wang, Yuhao Pan, Sibo He et al.",
+          "published_at": "2026-12-28",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://arxiv.org/abs/2612.45130v1"
         }
       ]
     },
@@ -902,9 +902,31 @@
       },
       "essence_verdict": "属于通用大模型每升一代就会被重做一遍的夹心层：往上比不过前沿大模型的原生代码规划能力，往下又管不了真实物理接触控制。",
       "action_implication": "避开只做提示词与工作流编排的纯软件包装项目；软件团队要么下沉做端侧确定性运行环境与安全审计沙箱，要么深耕具体工艺数据库与现场纠错闭环。",
-      "recent_signal_count_7d": 90,
-      "total_signal_count": 145,
+      "recent_signal_count_7d": 92,
+      "total_signal_count": 147,
       "latest_signals": [
+        {
+          "id": "title:50ee61ccf399adc8",
+          "code": "",
+          "title": "AeroEVA: Unified World Modeling and VLM Policy Learning for Embodied Aerial Search",
+          "track": "tech",
+          "status": "预印本",
+          "org": "Tianyi Gao, Danielle Beaulieu, Chih-Chuan Hsu et al.",
+          "published_at": "2026-12-28",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://arxiv.org/abs/2612.44292v1"
+        },
+        {
+          "id": "title:b6bb0de6e065e6dd",
+          "code": "",
+          "title": "S$^2$Ctrl: Speculative Steering for Non-Blocking VLA Control",
+          "track": "tech",
+          "status": "预印本",
+          "org": "Chujie Wang, Yuhao Pan, Sibo He et al.",
+          "published_at": "2026-12-28",
+          "ingested_at": "2026-12-29T16:58:37+08:00",
+          "url": "https://arxiv.org/abs/2612.45130v1"
+        },
         {
           "id": "title:c92f648b348e7094",
           "code": "",
@@ -915,28 +937,6 @@
           "published_at": "2026-12-27",
           "ingested_at": "2026-12-29T13:48:22+08:00",
           "url": "https://arxiv.org/abs/2612.43096v1"
-        },
-        {
-          "id": "title:5b60d286acb97e00",
-          "code": "",
-          "title": "MidRobo: Verifiable Data Synthesis and Mid-Training for Embodied Coding Agents",
-          "track": "tech",
-          "status": "预印本",
-          "org": "Hengyu Shi, Cuijie Xu, Yaqing Sheng et al.",
-          "published_at": "2026-12-26",
-          "ingested_at": "2026-12-29T13:48:22+08:00",
-          "url": "https://arxiv.org/abs/2612.43021v1"
-        },
-        {
-          "id": "title:df183cfed1313584",
-          "code": "",
-          "title": "Narua-0: An Agentic-Native Model for Embodied Navigation",
-          "track": "tech",
-          "status": "预印本",
-          "org": "Xiao Liu, Yifan Du, Minghui Jia et al.",
-          "published_at": "2026-12-26",
-          "ingested_at": "2026-12-29T11:42:07+08:00",
-          "url": "https://arxiv.org/abs/2612.42510v1"
         }
       ]
     },
@@ -1153,6 +1153,17 @@
         "source_url": "https://www.agibot.com/news/newsroom/agibot-retains-global-lead-in-humanoid-robot-shi-8ud31f",
         "recent_signals": [
           {
+            "id": "title:f1d7db811644150e",
+            "code": "",
+            "title": "AGIBOT Unveils NORA, a Hyper-Humanoid Robot Built to Perform and Interact with Audiences",
+            "track": "industry",
+            "status": "真机与系统",
+            "org": "智元机器人 AgiBot",
+            "published_at": "2026-12-29",
+            "ingested_at": "2026-12-29T16:58:38+08:00",
+            "url": "https://www.youtube.com/watch?v=zk4wZCeGGFo"
+          },
+          {
             "id": "title:875e2acb6bfbb0b3",
             "code": "",
             "title": "智元发布超拟人高阶智能机器人NORA：全球首个具身偶像正式亮相",
@@ -1162,17 +1173,6 @@
             "published_at": "2026-12-29",
             "ingested_at": "2026-12-29T15:57:54+08:00",
             "url": "https://www.robot-china.com/news/202612/29/97892.html"
-          },
-          {
-            "id": "title:d463e26ab33d7abb",
-            "code": "",
-            "title": "AGIBOT Unveils NORA, an Advanced AI-Powered Hyper-Humanoid Robot Built to Perform and Interact with Audiences",
-            "track": "industry",
-            "status": "产业动态",
-            "org": "智元机器人 AgiBot",
-            "published_at": "2026-12-29",
-            "ingested_at": "2026-12-29T15:57:54+08:00",
-            "url": "https://www.agibot.com/news/newsroom/agibot-unveils-nora-an-advanced-ai-powered-hyper-vb4epx"
           }
         ]
       },
@@ -1192,6 +1192,17 @@
         "source_url": "https://www.unitree.com/cn/news/55",
         "recent_signals": [
           {
+            "id": "title:d87741784c0eb041",
+            "code": "",
+            "title": "PACT: Learning Perceptive Humanoid Traversal through Contact and Path Composition",
+            "track": "tech",
+            "status": "预印本",
+            "org": "Yoontae Cho, Junhyek Han, Beomjoon Kim",
+            "published_at": "2026-12-28",
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://arxiv.org/abs/2612.44993v1"
+          },
+          {
             "id": "title:632805ac66c38da5",
             "code": "",
             "title": "Learning Decision-Aware Forward Dynamics with Path-Conditioned Risk for Humanoid Navigation",
@@ -1201,17 +1212,6 @@
             "published_at": "2026-12-28",
             "ingested_at": "2026-12-29T15:57:54+08:00",
             "url": "https://arxiv.org/abs/2612.44446v1"
-          },
-          {
-            "id": "title:2a212936751066f0",
-            "code": "",
-            "title": "TurnMimic: Preserving Hand Trajectories During Humanoid Turns",
-            "track": "tech",
-            "status": "预印本",
-            "org": "Mingyu Ma, Zejian Kang, Rui Qian et al.",
-            "published_at": "2026-12-27",
-            "ingested_at": "2026-12-29T13:48:22+08:00",
-            "url": "https://arxiv.org/abs/2612.43292v1"
           }
         ]
       },
@@ -1337,6 +1337,17 @@
         "source_url": "https://www.x-humanoid.com/chanpinjishu/224",
         "recent_signals": [
           {
+            "id": "title:d6e335259aadea13",
+            "code": "",
+            "title": "AlphaBrain 2.0: A Brain-Inspired Embodied Foundation Model with Ultra-Long Memory and Safe Control",
+            "track": "tech",
+            "status": "预印本",
+            "org": "AI2 Robotics XLab Team",
+            "published_at": "2026-12-28",
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://arxiv.org/abs/2612.45040v1"
+          },
+          {
             "id": "title:eed86ea65048f131",
             "code": "",
             "title": "立足“国家队”定位，攻关具身智能共性技术——国地共建具身智能机器人创新中心专家委员会第四次全体会议暨战略研讨会在京召开",
@@ -1346,17 +1357,6 @@
             "published_at": "2026-12-23",
             "ingested_at": "2026-12-24T20:06:15+08:00",
             "url": "https://www.x-humanoid.com/gongsixinwen/234"
-          },
-          {
-            "id": "title:626266ade44f7410",
-            "code": "",
-            "title": "奔赴「万物生」时代！5 年 30 亿生态扶持，北京人形引领具身智能进入生态发展新纪元",
-            "track": "industry",
-            "status": "产业动态",
-            "org": "北京人形机器人创新中心（X-Humanoid）",
-            "published_at": "2026-12-23",
-            "ingested_at": "2026-12-24T11:03:19+08:00",
-            "url": "https://www.x-humanoid.com/gongsixinwen/221"
           }
         ]
       },
@@ -1454,26 +1454,26 @@
         "source_url": "https://www.tmtpost.com/8249409.html",
         "recent_signals": [
           {
-            "id": "title:2cac57fa5d9621c7",
+            "id": "title:727731df4dad2493",
             "code": "",
-            "title": "具身大脑之争，中联重科把模型装进挖掘机",
-            "track": "industry",
-            "status": "产业动态",
-            "org": "TechHorizon",
-            "published_at": "2026-12-25",
-            "ingested_at": "2026-12-25T11:11:41+08:00",
-            "url": "https://www.tmtpost.com/8249409.html"
-          },
-          {
-            "id": "title:0c400d04ccc00f56",
-            "code": "",
-            "title": "SynREACH: A Synthetic Dataset and Benchmark for Embodiment-Conditioned Motion-Inducing Contactability",
+            "title": "RoboFlywheel: Towards a Data-Centric Foundation for Embodied AI",
             "track": "tech",
             "status": "预印本",
-            "org": "Chiel de Dood, Albert Gassol Puigjaner, Kostas Alexis",
-            "published_at": "2026-12-15",
-            "ingested_at": "2026-12-16T15:17:44+08:00",
-            "url": "https://arxiv.org/abs/2612.24500v1"
+            "org": "Bo Zhao, Chaojian Li, Cong Yan et al.",
+            "published_at": "2026-12-28",
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://arxiv.org/abs/2612.44705v1"
+          },
+          {
+            "id": "title:bf766827226c8162",
+            "code": "",
+            "title": "Bilaterally Equivariant and Modular Architecture for Learning General-Terrain Humanoid Locomotion",
+            "track": "tech",
+            "status": "预印本",
+            "org": "Yoonyoung Cho, Dongjae Moon, Beomjoon Kim",
+            "published_at": "2026-12-28",
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://arxiv.org/abs/2612.45000v1"
           }
         ]
       },
@@ -1509,26 +1509,26 @@
         "source_url": "https://techcrunch.com/2026/10/21/tesla-stars-optimus-robot-production-in-california-as-profit-falls-43/",
         "recent_signals": [
           {
-            "id": "title:431e70d2df87e632",
+            "id": "title:27436b5e208e2cf7",
             "code": "",
-            "title": "SimFoundry: Closed-Loop Simulation Generation with Embodied Program Validation",
+            "title": "DM1-Flash: Towards Dexterous Intelligence",
             "track": "tech",
             "status": "预印本",
-            "org": "Wei Liu, Jiaqi Cheng, Zhaoren Zhou et al.",
+            "org": "Dexmal Team",
             "published_at": "2026-12-28",
-            "ingested_at": "2026-12-29T15:57:54+08:00",
-            "url": "https://arxiv.org/abs/2612.44077v1"
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://arxiv.org/abs/2612.44337v1"
           },
           {
-            "id": "title:ef97f548e38e3bcd",
+            "id": "title:50ee61ccf399adc8",
             "code": "",
-            "title": "BEHAVIOR Humanoid: A Large-scale Loco-manipulation Simulation Benchmark for Whole-body Intelligence",
+            "title": "AeroEVA: Unified World Modeling and VLM Policy Learning for Embodied Aerial Search",
             "track": "tech",
             "status": "预印本",
-            "org": "Pengyu Mo, Po-Yun Cheng, Chao-Chin Cheng et al.",
+            "org": "Tianyi Gao, Danielle Beaulieu, Chih-Chuan Hsu et al.",
             "published_at": "2026-12-28",
-            "ingested_at": "2026-12-29T15:57:54+08:00",
-            "url": "https://arxiv.org/abs/2612.44088v1"
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://arxiv.org/abs/2612.44292v1"
           }
         ]
       },
@@ -1548,26 +1548,26 @@
         "source_url": "https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale",
         "recent_signals": [
           {
-            "id": "title:afc4e25121d895b8",
+            "id": "title:f1d7db811644150e",
             "code": "",
-            "title": "Humanoid or Purpose-Built? A Task-By-Task Test for Factory Managers",
+            "title": "AGIBOT Unveils NORA, a Hyper-Humanoid Robot Built to Perform and Interact with Audiences",
             "track": "industry",
-            "status": "产业动态",
-            "org": "David Edwards",
+            "status": "真机与系统",
+            "org": "智元机器人 AgiBot",
             "published_at": "2026-12-29",
-            "ingested_at": "2026-12-29T11:42:07+08:00",
-            "url": "https://roboticsandautomationnews.com/2026/12/29/humanoid-or-purpose-built-a-task-by-task-test-for-factory-managers/109456/"
+            "ingested_at": "2026-12-29T16:58:38+08:00",
+            "url": "https://www.youtube.com/watch?v=zk4wZCeGGFo"
           },
           {
-            "id": "title:2ee4ed068942d5fd",
+            "id": "title:fce3cfe7197df98e",
             "code": "",
-            "title": "CAPO: Real-World Reinforcement Learning for VLA via Corrective Adjoint Policy Optimization",
-            "track": "tech",
-            "status": "预印本",
-            "org": "Guojin Zhong, Weiyao Zhang, Xingyao Lin et al.",
-            "published_at": "2026-12-28",
-            "ingested_at": "2026-12-29T15:57:54+08:00",
-            "url": "https://arxiv.org/abs/2612.44465v1"
+            "title": "从感知到行动，源升智能将携全新灵巧手亮相CES 2027",
+            "track": "industry",
+            "status": "产业动态",
+            "org": "中国机器人网",
+            "published_at": "2026-12-29",
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://www.robot-china.com/news/202612/29/97894.html"
           }
         ]
       },
@@ -1587,26 +1587,26 @@
         "source_url": "https://www.agilityrobotics.com/content/agility-becomes-first-u-s-publicly-listed-pure-play-humanoid-robotics-company-begins-trading-today-on-nasdaq-as-aglt",
         "recent_signals": [
           {
-            "id": "title:bf13449db1230506",
+            "id": "title:50ee61ccf399adc8",
             "code": "",
-            "title": "Weekly Robotics #391",
-            "track": "tech",
-            "status": "前沿动态",
-            "org": "Weekly Robotics",
-            "published_at": "2026-12-28",
-            "ingested_at": "2026-12-29T05:35:43+08:00",
-            "url": "https://weeklyrobotics.com/weekly-robotics-391"
-          },
-          {
-            "id": "title:36434c4d3e1adc6a",
-            "code": "",
-            "title": "TrajScale-VLA: Trajectory Aligned Scale Autoregressive Action Generation for Vision-Language-Action Models",
+            "title": "AeroEVA: Unified World Modeling and VLM Policy Learning for Embodied Aerial Search",
             "track": "tech",
             "status": "预印本",
-            "org": "Feihong Zhang, Yinuo Wang, Shiqi Liu et al.",
-            "published_at": "2026-12-25",
-            "ingested_at": "2026-12-29T11:42:07+08:00",
-            "url": "https://arxiv.org/abs/2612.42222v1"
+            "org": "Tianyi Gao, Danielle Beaulieu, Chih-Chuan Hsu et al.",
+            "published_at": "2026-12-28",
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://arxiv.org/abs/2612.44292v1"
+          },
+          {
+            "id": "title:605369f006504300",
+            "code": "",
+            "title": "HERON-E0: Scaling Unified Skill Learning for Humanoid Loco-Manipulation",
+            "track": "tech",
+            "status": "预印本",
+            "org": "Puyue Wang, Zhiliang Zhu, Zijie Yang et al.",
+            "published_at": "2026-12-28",
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://arxiv.org/abs/2612.44790v1"
           }
         ]
       },
@@ -1626,6 +1626,17 @@
         "source_url": "https://bostondynamics.com/blog/atlas-evolution-from-research-robot-to-industrial-humanoid/",
         "recent_signals": [
           {
+            "id": "title:78c31883aa4bd909",
+            "code": "",
+            "title": "Hi-AM: Efficient World-Action Modeling for Humanoid Loco-Manipulation",
+            "track": "tech",
+            "status": "预印本",
+            "org": "Zhaowei Lu, Ziluo Ding, Xin Deng et al.",
+            "published_at": "2026-12-28",
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://arxiv.org/abs/2612.44425v1"
+          },
+          {
             "id": "title:632805ac66c38da5",
             "code": "",
             "title": "Learning Decision-Aware Forward Dynamics with Path-Conditioned Risk for Humanoid Navigation",
@@ -1635,17 +1646,6 @@
             "published_at": "2026-12-28",
             "ingested_at": "2026-12-29T15:57:54+08:00",
             "url": "https://arxiv.org/abs/2612.44446v1"
-          },
-          {
-            "id": "title:2c6a41a1a1211101",
-            "code": "",
-            "title": "Steel: Scaling Simulation Across Robots, Tasks, and Worlds",
-            "track": "tech",
-            "status": "前沿动态",
-            "org": "Skild AI",
-            "published_at": "2026-12-28",
-            "ingested_at": "2026-12-28T11:44:24+08:00",
-            "url": "https://www.skild.ai/blogs/steel"
           }
         ]
       },
@@ -1665,6 +1665,17 @@
         "source_url": "https://apptronik.com/news-collection/gxo-and-apptronik-expand-partnership-to-scale-humanoid-deployment",
         "recent_signals": [
           {
+            "id": "title:b6bb0de6e065e6dd",
+            "code": "",
+            "title": "S$^2$Ctrl: Speculative Steering for Non-Blocking VLA Control",
+            "track": "tech",
+            "status": "预印本",
+            "org": "Chujie Wang, Yuhao Pan, Sibo He et al.",
+            "published_at": "2026-12-28",
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://arxiv.org/abs/2612.45130v1"
+          },
+          {
             "id": "title:955ca7ca878d39b6",
             "code": "",
             "title": "GRAM: Geometric Relational Action Model for Robotic Manipulation",
@@ -1674,17 +1685,6 @@
             "published_at": "2026-12-24",
             "ingested_at": "2026-12-25T11:11:41+08:00",
             "url": "https://arxiv.org/abs/2612.40603v1"
-          },
-          {
-            "id": "title:1baaa1678fc2b30f",
-            "code": "",
-            "title": "MARLIN-VLA: Motion-Aware Representation Learning with Intermediate-Layer Networks for Disturbed Docking",
-            "track": "tech",
-            "status": "预印本",
-            "org": "Qiulin Ding, Yue Jin, Aoming Liang et al.",
-            "published_at": "2026-12-23",
-            "ingested_at": "2026-12-24T15:04:47+08:00",
-            "url": "https://arxiv.org/abs/2612.39048v1"
           }
         ]
       },
@@ -1715,15 +1715,15 @@
             "url": "https://roboticsandautomationnews.com/2026/12/29/humanoid-or-purpose-built-a-task-by-task-test-for-factory-managers/109456/"
           },
           {
-            "id": "title:2ee4ed068942d5fd",
+            "id": "title:27436b5e208e2cf7",
             "code": "",
-            "title": "CAPO: Real-World Reinforcement Learning for VLA via Corrective Adjoint Policy Optimization",
+            "title": "DM1-Flash: Towards Dexterous Intelligence",
             "track": "tech",
             "status": "预印本",
-            "org": "Guojin Zhong, Weiyao Zhang, Xingyao Lin et al.",
+            "org": "Dexmal Team",
             "published_at": "2026-12-28",
-            "ingested_at": "2026-12-29T15:57:54+08:00",
-            "url": "https://arxiv.org/abs/2612.44465v1"
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://arxiv.org/abs/2612.44337v1"
           }
         ]
       },
@@ -1754,15 +1754,15 @@
             "url": "https://roboticsandautomationnews.com/2026/12/29/humanoid-or-purpose-built-a-task-by-task-test-for-factory-managers/109456/"
           },
           {
-            "id": "title:632805ac66c38da5",
+            "id": "title:727731df4dad2493",
             "code": "",
-            "title": "Learning Decision-Aware Forward Dynamics with Path-Conditioned Risk for Humanoid Navigation",
+            "title": "RoboFlywheel: Towards a Data-Centric Foundation for Embodied AI",
             "track": "tech",
             "status": "预印本",
-            "org": "Hanjun Kim, Dong-Guw Lee, Ayoung Kim",
+            "org": "Bo Zhao, Chaojian Li, Cong Yan et al.",
             "published_at": "2026-12-28",
-            "ingested_at": "2026-12-29T15:57:54+08:00",
-            "url": "https://arxiv.org/abs/2612.44446v1"
+            "ingested_at": "2026-12-29T16:58:37+08:00",
+            "url": "https://arxiv.org/abs/2612.44705v1"
           }
         ]
       }
@@ -2352,70 +2352,70 @@
     ],
     "live_tech_signals": [
       {
-        "id": "title:2ee4ed068942d5fd",
+        "id": "title:27436b5e208e2cf7",
         "code": "",
-        "title": "CAPO: Real-World Reinforcement Learning for VLA via Corrective Adjoint Policy Optimization",
+        "title": "DM1-Flash: Towards Dexterous Intelligence",
         "track": "tech",
         "status": "预印本",
-        "org": "Guojin Zhong, Weiyao Zhang, Xingyao Lin et al.",
+        "org": "Dexmal Team",
         "published_at": "2026-12-28",
-        "ingested_at": "2026-12-29T15:57:54+08:00",
-        "url": "https://arxiv.org/abs/2612.44465v1"
+        "ingested_at": "2026-12-29T16:58:37+08:00",
+        "url": "https://arxiv.org/abs/2612.44337v1"
       },
       {
-        "id": "title:431e70d2df87e632",
+        "id": "title:50ee61ccf399adc8",
         "code": "",
-        "title": "SimFoundry: Closed-Loop Simulation Generation with Embodied Program Validation",
+        "title": "AeroEVA: Unified World Modeling and VLM Policy Learning for Embodied Aerial Search",
         "track": "tech",
         "status": "预印本",
-        "org": "Wei Liu, Jiaqi Cheng, Zhaoren Zhou et al.",
+        "org": "Tianyi Gao, Danielle Beaulieu, Chih-Chuan Hsu et al.",
         "published_at": "2026-12-28",
-        "ingested_at": "2026-12-29T15:57:54+08:00",
-        "url": "https://arxiv.org/abs/2612.44077v1"
+        "ingested_at": "2026-12-29T16:58:37+08:00",
+        "url": "https://arxiv.org/abs/2612.44292v1"
       },
       {
-        "id": "title:632805ac66c38da5",
+        "id": "title:605369f006504300",
         "code": "",
-        "title": "Learning Decision-Aware Forward Dynamics with Path-Conditioned Risk for Humanoid Navigation",
+        "title": "HERON-E0: Scaling Unified Skill Learning for Humanoid Loco-Manipulation",
         "track": "tech",
         "status": "预印本",
-        "org": "Hanjun Kim, Dong-Guw Lee, Ayoung Kim",
+        "org": "Puyue Wang, Zhiliang Zhu, Zijie Yang et al.",
         "published_at": "2026-12-28",
-        "ingested_at": "2026-12-29T15:57:54+08:00",
-        "url": "https://arxiv.org/abs/2612.44446v1"
+        "ingested_at": "2026-12-29T16:58:37+08:00",
+        "url": "https://arxiv.org/abs/2612.44790v1"
       },
       {
-        "id": "title:bb8dcaaac288f5f6",
+        "id": "title:727731df4dad2493",
         "code": "",
-        "title": "EgoTUI: Egocentric Tactile Universal Interface from Human to Humanoid",
+        "title": "RoboFlywheel: Towards a Data-Centric Foundation for Embodied AI",
         "track": "tech",
         "status": "预印本",
-        "org": "Junhang Wei, Wenjia Li, Chaofan Zhang et al.",
+        "org": "Bo Zhao, Chaojian Li, Cong Yan et al.",
         "published_at": "2026-12-28",
-        "ingested_at": "2026-12-29T15:57:54+08:00",
-        "url": "https://arxiv.org/abs/2612.44148v1"
+        "ingested_at": "2026-12-29T16:58:37+08:00",
+        "url": "https://arxiv.org/abs/2612.44705v1"
       },
       {
-        "id": "title:ef97f548e38e3bcd",
+        "id": "title:78c31883aa4bd909",
         "code": "",
-        "title": "BEHAVIOR Humanoid: A Large-scale Loco-manipulation Simulation Benchmark for Whole-body Intelligence",
+        "title": "Hi-AM: Efficient World-Action Modeling for Humanoid Loco-Manipulation",
         "track": "tech",
         "status": "预印本",
-        "org": "Pengyu Mo, Po-Yun Cheng, Chao-Chin Cheng et al.",
+        "org": "Zhaowei Lu, Ziluo Ding, Xin Deng et al.",
         "published_at": "2026-12-28",
-        "ingested_at": "2026-12-29T15:57:54+08:00",
-        "url": "https://arxiv.org/abs/2612.44088v1"
+        "ingested_at": "2026-12-29T16:58:37+08:00",
+        "url": "https://arxiv.org/abs/2612.44425v1"
       },
       {
-        "id": "title:bf13449db1230506",
+        "id": "title:79c09839c16d2cba",
         "code": "",
-        "title": "Weekly Robotics #391",
+        "title": "Unifying Fingertip Motion and Joint Posture for Dexterous Hand Retargeting",
         "track": "tech",
-        "status": "前沿动态",
-        "org": "Weekly Robotics",
+        "status": "预印本",
+        "org": "Juhan Park, Yeoncheol Jang, joong Gil Kim et al.",
         "published_at": "2026-12-28",
-        "ingested_at": "2026-12-29T05:35:43+08:00",
-        "url": "https://weeklyrobotics.com/weekly-robotics-391"
+        "ingested_at": "2026-12-29T16:58:37+08:00",
+        "url": "https://arxiv.org/abs/2612.44305v1"
       }
     ]
   },

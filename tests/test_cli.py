@@ -519,7 +519,7 @@ class TestCLIAndServer(unittest.TestCase):
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/llms.txt", timeout=5) as resp:
                     self.assertEqual(resp.status, 200)
                     self.assertIn("text/plain", resp.headers.get("Content-Type") or "")
-                    self.assertIn("具身智能与标准动态雷达", resp.read().decode("utf-8"))
+                    self.assertIn("具身纪要", resp.read().decode("utf-8"))
 
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/llms-full.txt", timeout=5) as resp:
                     self.assertEqual(resp.status, 200)

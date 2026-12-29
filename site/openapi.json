@@ -1,11 +1,16 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "具身智能与标准动态雷达 API (Embodied AI & Standard Radar)",
-    "version": "1.1.0",
-    "summary": "最新动态简报、行业判断、出货与融资台账、公开标准全库、50子门类矩阵与产品合规自检接口",
-    "description": "免费开放全站最新动态简报、四个维度行业判断、整机出货与投融资核实台账、完整标准库（含全部起草单位与状态节点）、国家人形机器人产业标准体系 50 子门类矩阵与产品合规自检接口；深度研报历史专栏全文通过订阅凭证鉴权访问。"
+    "title": "具身纪要 API (robotics.elizen.me)",
+    "version": "2.0.0",
+    "summary": "订阅专享 REST API：动态概览、产业与资本台账、标准体系全库、50子门类矩阵与产品合规自检接口",
+    "description": "全部 /api/v1/* 接口均需订阅凭证（Authorization: Bearer rbt_live_... 或订阅会话 Cookie）鉴权访问；涵盖前沿技术辩题、产业与资本核实台账、标准体系全库、50 子门类矩阵、合规自检与深度研报全文。"
   },
+  "security": [
+    {
+      "ProBearerAuth": []
+    }
+  ],
   "servers": [
     {
       "url": "https://robotics.elizen.me",

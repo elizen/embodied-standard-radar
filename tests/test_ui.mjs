@@ -258,7 +258,7 @@ test('normalizeItem classifies YouTube videos vs formal docs and extracts deadli
    ========================================================================== */
 
 test('parseRouteParams and buildRouteSearch round-trip all 7 views and feed modes while keeping root / clean', () => {
-  assert.deepEqual(VALID_VIEWS, ['feed', 'framework', 'market', 'standards', 'reports', 'videos', 'agent']);
+  assert.deepEqual(VALID_VIEWS, ['feed', 'tech', 'industry', 'policy', 'standards', 'reports', 'agent']);
   assert.deepEqual(FEED_MODES.map((m) => m.id), ['incremental', 'published', 'watchlist']);
 
   // Default feed view (incremental mode) produces empty query string (clean root /)
@@ -270,20 +270,15 @@ test('parseRouteParams and buildRouteSearch round-trip all 7 views and feed mode
   assert.equal(parseRouteParams('?mode=watchlist').feedMode, 'watchlist');
   assert.equal(parseRouteParams('?mode=published').feedMode, 'published');
 
-  // Framework view deep links
-  assert.equal(normalizeFrameworkSub(''), 'matrix');
-  assert.equal(normalizeFrameworkSub('chains'), 'chains');
-  assert.equal(normalizeFrameworkSub('cases'), 'cases');
-  const fwSearch = buildRouteSearch({ view: 'framework', frameworkSub: 'matrix', frameworkDiag: 'hype_risk' });
-  assert.equal(fwSearch, '?view=framework&diag=hype_risk');
-  const parsedFw = parseRouteParams(fwSearch);
-  assert.equal(parsedFw.view, 'framework');
-  assert.equal(parsedFw.frameworkDiag, 'hype_risk');
-
-  // Market & Standards & Reports deep links
-  assert.equal(buildRouteSearch({ view: 'market', marketSub: 'funding' }), '?view=market&sub=funding');
-  assert.equal(normalizeStdSub(''), 'policy-lens');
-  assert.equal(buildRouteSearch({ view: 'standards', stdSub: 'policy-lens' }), '?view=standards');
+  // Legacy routes map seamlessly to new 4-domain IA
+  assert.equal(parseRouteParams('?view=framework&diag=hype_risk').view, 'industry');
+  assert.equal(parseRouteParams('?view=framework&diag=hype_risk').frameworkDiag, 'hype_risk');
+  assert.equal(parseRouteParams('?view=market&sub=funding').view, 'industry');
+  assert.equal(parseRouteParams('?view=market&sub=agi').view, 'tech');
+  assert.equal(parseRouteParams('?view=videos').view, 'tech');
+  assert.equal(parseRouteParams('?view=videos').techSub, 'videos');
+  assert.equal(normalizeStdSub(''), 'all');
+  assert.equal(buildRouteSearch({ view: 'standards', stdSub: 'all' }), '?view=standards');
 
   const compSearch = buildRouteSearch({
     view: 'standards',
@@ -311,9 +306,9 @@ test('buildCitationCard formats plain-Chinese citation cards with zero banned AI
     track_name: '轮式升降双臂 + 工厂固定或半结构化工位',
     essence_verdict: '工程稳定性、整机成本与政策目录三项条件均已跑通。',
   }, 'https://robotics.elizen.me');
-  assert.ok(fwCard.includes('【具身智能雷达 · 行业判断引用】'));
+  assert.ok(fwCard.includes('【具身纪要 · 产业与资本引用】'));
   assert.ok(fwCard.includes('开始落地'));
-  assert.ok(fwCard.includes('view=framework&diag=inflection'));
+  assert.ok(fwCard.includes('view=industry&diag=inflection'));
 
   const mktCard = buildCitationCard('market', {
     _sub: 'shipments',
@@ -322,14 +317,14 @@ test('buildCitationCard formats plain-Chinese citation cards with zero banned AI
     verified_delivery: 'GXO 履约仓多年期 RaaS 在岗运行',
     essence_note: '工厂规划产能不等于实际出货量',
   }, 'https://robotics.elizen.me');
-  assert.ok(mktCard.includes('【具身智能雷达 · 出货与融资台账引用】'));
+  assert.ok(mktCard.includes('【具身纪要 · 厂商与资本引用】'));
   assert.ok(mktCard.includes('Agility Robotics'));
 
   const polCard = buildCitationCard('policy-lens', {
     policy_intent_title: '单列 CB 异构肢体打开政企采购目录',
     underlying_policy_goal: '引导技改资金投向实用机型',
   }, 'https://robotics.elizen.me');
-  assert.ok(polCard.includes('【具身智能雷达 · 政策与标准解读】'));
+  assert.ok(polCard.includes('【具身纪要 · 政策法规解读】'));
 
   for (const cardText of [fwCard, mktCard, polCard]) {
     for (const w of BANNED_AI_SMELL_WORDS) {
@@ -483,7 +478,7 @@ test('Plain-Chinese diagnosis labels, AGI impact zones, FRAMEWORK_FALLBACK, and 
   assert.equal(normalizeAgiZoneLabel('真机与物理硬门槛'), '真机与物理硬门槛');
 
   const pillars = normalizeFrontpagePillars(null, FRAMEWORK_FALLBACK);
-  assert.deepEqual(pillars.map((p) => p.name), ['AI 与大模型', '技术与量产', '出货与融资', '政策与标准']);
+  assert.deepEqual(pillars.map((p) => p.name), ['前沿技术', '产业与资本', '政策法规', '标准体系']);
 
   const inflections = filterFrameworkMatrix(FRAMEWORK_FALLBACK.cross_matrix, { diagnosis: 'inflection' });
   assert.ok(inflections.length >= 2);
@@ -610,18 +605,26 @@ test('production frontend has ZERO forbidden DOM APIs, ZERO 23 banned AI-jargon 
     assert.equal(testUiSrc.includes(word), false, `tests/test_ui.mjs must contain ZERO literal hits for banned AI word: ${word}`);
   }
 
-  // 3. Plain-Chinese 7-view HTML navigation shell & .pro-dot ONLY on 深度研报 (NOT on 政策与标准)
-  for (const navLabel of ['动态', '行业判断', '出货与融资', '政策与标准', '深度研报', '访谈视频', '数据接口']) {
-    assert.equal(htmlSrc.includes(navLabel), true, `index.html must include plain-Chinese nav item: ${navLabel}`);
+  // 3. Plain-Chinese 7-view 具身纪要 navigation shell & .pro-dot on 深度研报 AND 数据接口 (NOT on 标准体系)
+  assert.equal(htmlSrc.includes('具身纪要'), true);
+  for (const navLabel of ['首页', '前沿技术', '产业与资本', '政策法规', '标准体系', '深度研报', '数据接口']) {
+    assert.equal(htmlSrc.includes(navLabel), true, `index.html must include nav item: ${navLabel}`);
   }
   assert.equal(/data-view="standards">[^<]*<span class="pro-dot"/.test(htmlSrc), false, 'standards tab must NOT have .pro-dot');
   assert.equal(/data-view="reports">深度研报\s*<span class="pro-dot"/.test(htmlSrc), true, 'reports tab MUST have .pro-dot');
+  assert.equal(/data-view="agent">数据接口\s*<span class="pro-dot"/.test(htmlSrc), true, 'agent API tab MUST have .pro-dot');
   assert.equal(htmlSrc.includes('id="btn-watchlist"'), true, 'index.html must include topbar #btn-watchlist button');
-  assert.equal(htmlSrc.includes('¥299'), true, 'index.html must show ¥299/年 personal deep report plan');
-  assert.equal(htmlSrc.includes('¥2,999'), true, 'index.html must show ¥2,999/年 team deep report plan');
+  assert.equal(htmlSrc.includes('¥299'), true, 'index.html must show ¥299/年 personal plan');
+  assert.equal(htmlSrc.includes('¥2,999'), true, 'index.html must show ¥2,999/年 team plan');
+  // Confirm home feed no longer renders hourly pulse bar, daily brief copy, or email subscribe bar
+  const renderFeedBody = jsSrc.match(/function renderFeed\(canvas\)[\s\S]*?function renderFramework\(/);
+  assert.ok(renderFeedBody);
+  assert.equal(renderFeedBody[0].includes('makeHourlyPulseSection('), false, 'renderFeed must NOT render hourly pulse bar');
+  assert.equal(renderFeedBody[0].includes('makeLeadSubscribeBar('), false, 'renderFeed must NOT render email subscribe bar');
+  assert.equal(renderFeedBody[0].includes('fp-dossiers'), false, 'renderFeed must NOT render duplicate 3-card dossiers bar');
 
   // 4. Verify renderStandards and openItemSheet have ZERO paywall gates
-  const stdSectionMatch = jsSrc.match(/function renderStandards\(canvas\)[\s\S]*?function renderReports\(canvas\)/);
+  const stdSectionMatch = jsSrc.match(/function renderStandards\(canvas[^)]*\)[\s\S]*?function renderReports\(canvas/);
   assert.ok(stdSectionMatch, 'renderStandards section should exist');
   assert.equal(stdSectionMatch[0].includes('buildReportSubscribeGate'), false, 'renderStandards must have ZERO paywall gates');
   assert.equal(stdSectionMatch[0].includes('openSubModal'), false, 'renderStandards must never trigger openSubModal');
