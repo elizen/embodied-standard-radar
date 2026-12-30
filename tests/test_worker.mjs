@@ -545,12 +545,17 @@ test("Edge SSR injects __RADAR_BOOT__, renders frontpage DOM, caches at PoP, and
   assert.match(html1, /data-ssr-view="standards">标准体系 →<\/button>/);
   assert.equal(/fp-dossiers/.test(html1), false, "SSR front page must NOT render redundant fp-dossiers strip");
   assert.match(html1, /<script id="__RADAR_BOOT__" type="application\/json">/);
-  assert.match(html1, /\/thumb\/ZEheHVY89Iw\.jpg\?q=max/);
+  assert.match(html1, /data:image\/svg\+xml;charset=utf-8,/);
+  assert.equal(html1.includes("/thumb/"), false, "SSR front page must use zero-network static SVG poster instead of /thumb/");
+  assert.equal(html1.includes("youtube-nocookie.com"), false, "SSR front page must never embed blocked YouTube iframes");
+  assert.equal((res1.headers.get("Link") || "").includes("as=font"), false, "Root HTML must not push heavy font preloads");
+  assert.match(res1.headers.get("Server-Timing") || "", /edge;dur=/);
 
-  // Second request hits PoP cache
+  // Second request hits isolate RAM / PoP cache in < 1ms
   const res2 = await send("/");
   assert.equal(res2.status, 200);
   assert.equal(res2.headers.get("X-Radar-Cache"), "HIT");
+  assert.equal(res2.headers.get("X-Radar-Tier"), "RAM");
 
   // HEAD / returns empty body with headers
   const headRes = await send("/", { method: "HEAD" });

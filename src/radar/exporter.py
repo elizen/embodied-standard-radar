@@ -1020,8 +1020,6 @@ def export_public_site(
 
     if (sw_src := src_site / "sw.js").is_file():
         precache_urls = ["/"] + ([f"/assets/app.js?v={js_hash}"] if js_hash else [])
-        if (fonts_dir := dst_site / "assets/fonts").is_dir():
-            precache_urls.extend(f"/assets/fonts/{fp.name}" for fp in sorted(fonts_dir.glob("*.woff2")))
         sw_ver = hashlib.sha256(f"{js_hash}:{css_hash}:{fonts_css_hash}:{len(precache_urls)}".encode("utf-8")).hexdigest()[:10]
         (dst_site / "sw.js").write_text(sw_src.read_text(encoding="utf-8").replace("__SW_VERSION__", sw_ver).replace("/*__SW_PRECACHE__*/[]", json.dumps(precache_urls, ensure_ascii=False)), encoding="utf-8")
 

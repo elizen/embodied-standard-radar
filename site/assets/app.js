@@ -1959,13 +1959,49 @@ function bootApp() {
     return zone;
   }
 
-  function makeYouTubeThumbImg(vid, altText, lazy) {
-    const chain = getYouTubeThumbFallbackChain(vid, { highRes: !lazy });
+  function escSvgXml(val) {
+    return String(val ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function slicePosterLines(title, maxUnits = 34, maxLines = 3) {
+    const raw = String(title || '访谈与真机演示纪要').trim();
+    const lines = [];
+    let cur = '', units = 0;
+    for (const ch of raw) {
+      const w = ch.charCodeAt(0) > 255 ? 2 : 1;
+      if (units + w > maxUnits) {
+        lines.push(cur.trim());
+        cur = ch;
+        units = w;
+        if (lines.length >= maxLines) break;
+      } else {
+        cur += ch;
+        units += w;
+      }
+    }
+    if (cur.trim() && lines.length < maxLines) lines.push(cur.trim());
+    else if (cur.trim() && lines.length === maxLines) lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, -1)}…`;
+    return lines;
+  }
+
+  function buildVideoPosterSvg(v) {
+    const org = escSvgXml(v?.org || v?.source_name || '具身纪要');
+    const status = escSvgXml(v?.status || '精选访谈');
+    const date = escSvgXml(formatDateShort(v?.effective_date || v?.published_at || ''));
+    const eyebrow = [org, status, date].filter(Boolean).join(' · ');
+    const lines = slicePosterLines(v?.title || '');
+    const startY = lines.length === 1 ? 182 : (lines.length === 2 ? 162 : 144);
+    const tspans = lines.map((ln, idx) => `<text x="44" y="${startY + idx * 40}" fill="#F4F3EF" font-size="25" font-weight="500" font-family="-apple-system,PingFang SC,Microsoft YaHei,sans-serif">${escSvgXml(ln)}</text>`).join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#121210"/><rect x="18" y="18" width="604" height="324" rx="8" fill="none" stroke="#FFFFFF" stroke-opacity="0.12"/><line x1="44" y1="82" x2="596" y2="82" stroke="#FFFFFF" stroke-opacity="0.08"/><line x1="44" y1="286" x2="596" y2="286" stroke="#FFFFFF" stroke-opacity="0.08"/><circle cx="50" cy="54" r="4.5" fill="#E28B5B"/><text x="64" y="59" fill="#A3A19A" font-size="13" font-family="ui-monospace,SF Mono,Menlo,monospace">${eyebrow}</text>${tspans}<text x="44" y="316" fill="#8E8C85" font-size="12.5" font-family="-apple-system,PingFang SC,Microsoft YaHei,sans-serif">图文摘要卡片 · 点击查阅中文核心要点</text></svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
+
+  function makeStaticVideoPosterImg(v, lazy = false) {
     const img = document.createElement('img');
-    img.src = chain[0]; img.alt = altText; img.decoding = 'async';
+    img.src = buildVideoPosterSvg(v);
+    img.alt = v?.title || '访谈与真机视频卡片';
+    img.decoding = 'async';
     if (lazy) img.loading = 'lazy';
-    let step = 0;
-    img.addEventListener('error', () => { if (step + 1 < chain.length) img.src = chain[++step]; });
     return img;
   }
 
@@ -2082,7 +2118,9 @@ function bootApp() {
           row.appendChild(body);
           row.addEventListener('click', () => {
             const found = getStandardsPool().find((x) => x.id === d.id) || state.items.find((x) => x.id === d.id);
-            if (found) openItemSheet(found); else openMatchedStandardRecord(d);
+            if (found) openItemSheet(found);
+            else if (d.id && !state.publicStandardsLoaded) resolveDeepLinkedItem(d.id);
+            else openMatchedStandardRecord(d);
           });
           dlBox.appendChild(row);
         }
@@ -2092,10 +2130,8 @@ function bootApp() {
       if (fp.featured_video?.video_id) {
         const fv = fp.featured_video;
         const vBox = el('article', 'fp-video'), thumb = el('div', 'fp-video-thumb');
-        thumb.appendChild(makeYouTubeThumbImg(fv.video_id, fv.title, false));
-        const veil = el('div', 'vf-play-veil'), pb = el('div', 'fp-play-btn');
-        pb.appendChild(el('span', 'vg-mini-tri'));
-        veil.appendChild(pb);
+        thumb.appendChild(makeStaticVideoPosterImg(fv, false));
+        const veil = el('div', 'vf-play-veil');
         veil.appendChild(el('span', 'vf-corner-tag', `${fv.status || '精选访谈'} · ${fv.org || ''}`));
         thumb.appendChild(veil);
         vBox.appendChild(thumb);
@@ -3430,7 +3466,7 @@ function bootApp() {
      ------------------------------------------------------------------------ */
   function renderVideos(canvas, opts = {}) {
     if (!opts.hideChrome) {
-      appendHero(canvas, 'INTERVIEWS & DEMOS · 研究者与创始人长访谈及真机实测', '访谈与真机视频', '持续收录全球人工智能、具身智能与机器人核心创始人、研究者的深度访谈与重点真机演示，点击封面即可站内播放。');
+      appendHero(canvas, 'INTERVIEWS & DEMOS · 研究者与创始人长访谈及真机实测', '访谈与真机视频', '持续收录全球人工智能、具身智能与机器人核心创始人、研究者的深度访谈与重点真机演示，点击卡片即可查阅中文核心摘要。');
     }
     const strip = el('div', 'track-strip'), tabs = el('div', 'track-tabs');
     for (const c of VIDEO_CATS) {
@@ -3455,18 +3491,11 @@ function bootApp() {
     const rest = pool.filter((v) => v.id !== lead.id);
 
     const feat = el('section', 'video-featured'), playerBox = el('div', 'vf-player-box');
-    playerBox.appendChild(makeYouTubeThumbImg(lead.video_id, lead.title, false));
-    const veil = el('div', 'vf-play-veil'), pbtn = el('div', 'vf-play-btn');
-    pbtn.appendChild(el('span', 'vf-play-tri')); veil.appendChild(pbtn);
+    playerBox.appendChild(makeStaticVideoPosterImg(lead, false));
+    const veil = el('div', 'vf-play-veil');
     veil.appendChild(el('span', 'vf-corner-tag', `${lead.status || '精选视频'} · ${lead.org || lead.source_name}`));
     playerBox.appendChild(veil);
-    playerBox.addEventListener('click', () => {
-      playerBox.replaceChildren();
-      const iframe = document.createElement('iframe');
-      iframe.src = `https://www.youtube-nocookie.com/embed/${lead.video_id}?autoplay=1&rel=0`;
-      iframe.title = lead.title; iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'; iframe.allowFullscreen = true;
-      playerBox.appendChild(iframe);
-    });
+    playerBox.addEventListener('click', () => openVideoSheet(lead));
     feat.appendChild(playerBox);
 
     const info = el('div');
@@ -3475,10 +3504,10 @@ function bootApp() {
     if (lead.summary) info.appendChild(el('p', 'vf-summary', lead.summary));
     info.appendChild(makeTagRow(lead.tracks));
     const acts = el('div', 'vf-actions');
-    const bPlay = el('button', 'text-btn', '展开视频详情 →'); bPlay.type = 'button';
+    const bPlay = el('button', 'text-btn', '展开摘要详情 →'); bPlay.type = 'button';
     bPlay.addEventListener('click', () => openVideoSheet(lead));
     acts.appendChild(bPlay);
-    if (lead.url) { const aYt = el('a', 'text-btn is-muted', 'YouTube 原片 ↗'); aYt.href = lead.url; aYt.target = '_blank'; aYt.rel = 'noopener noreferrer'; aYt.style.textDecoration = 'none'; acts.appendChild(aYt); }
+    if (lead.url) { const aYt = el('a', 'text-btn is-muted', 'YouTube 原视频（需海外网络）↗'); aYt.href = lead.url; aYt.target = '_blank'; aYt.rel = 'noopener noreferrer'; aYt.style.textDecoration = 'none'; acts.appendChild(aYt); }
     acts.appendChild(makeCitationButtons('video', lead));
     info.appendChild(acts); feat.appendChild(info);
     canvas.appendChild(feat);
@@ -3486,9 +3515,9 @@ function bootApp() {
     const grid = el('section', 'video-grid');
     for (const v of rest.slice(0, state.videoLimit - 1)) {
       const card = el('article', 'vg-card'), thumb = el('div', 'vg-thumb');
-      thumb.appendChild(makeYouTubeThumbImg(v.video_id, v.title, true));
-      const tv = el('div', 'vg-thumb-veil'), mp = el('span', 'vg-mini-play');
-      mp.appendChild(el('span', 'vg-mini-tri')); tv.appendChild(mp); tv.appendChild(el('span', 'vg-cat-pill', v.status || '视频'));
+      thumb.appendChild(makeStaticVideoPosterImg(v, true));
+      const tv = el('div', 'vg-thumb-veil');
+      tv.appendChild(el('span', 'vg-cat-pill', v.status || '视频'));
       thumb.appendChild(tv); card.appendChild(thumb);
       card.appendChild(el('div', 'vg-meta', `${v.org || v.source_name} · ${v.effective_date}`));
       card.appendChild(el('h3', 'vg-title', v.title));
@@ -3603,6 +3632,7 @@ function bootApp() {
     const polItems = filterFeedItems(state.items, { track: 'policy', relevance: 'all', query: '' });
     appendSubNav(canvas, POLICY_SUBVIEWS, curSub, { lens: (getActiveFramework().policy_via_standards || []).length || '', news: polItems.length || '' }, 'policySub', (id) => {
       state.policySub = id; syncUrlWithState(); renderView();
+      if (id === 'news' && !state.fullArchiveLoaded) ensureFullArchive().then(() => { if (state.view === 'policy') renderView(); });
     });
     if (curSub === 'lens') { renderStandards(canvas, { onlySub: 'policy-lens', hideChrome: true }); return; }
     const list = el('div', 'clean-list');
@@ -3897,17 +3927,14 @@ function bootApp() {
     setSheetBarCitation('video', v);
     const body = document.getElementById('sheet-scroll');
     body.replaceChildren();
-    if (v.video_id) {
-      const embedWrap = el('div', 'theater-embed'), iframe = document.createElement('iframe');
-      iframe.src = `https://www.youtube-nocookie.com/embed/${v.video_id}?autoplay=1&rel=0`;
-      iframe.title = v.title; iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'; iframe.allowFullscreen = true;
-      embedWrap.appendChild(iframe); body.appendChild(embedWrap);
-    }
+    const embedWrap = el('div', 'theater-embed');
+    embedWrap.appendChild(makeStaticVideoPosterImg(v, false));
+    body.appendChild(embedWrap);
     body.appendChild(el('h2', 'sh-title', v.title));
     body.appendChild(makeTagRow(v.tracks, v.status || '视频', closeSheet));
-    if (v.summary) { const b = el('div', 'sh-block'); b.appendChild(el('div', 'sh-block-k', '内容简介')); b.appendChild(el('p', 'sh-copy', v.summary)); body.appendChild(b); }
+    if (v.summary || v.takeaway) { const b = el('div', 'sh-block'); b.appendChild(el('div', 'sh-block-k', '内容简介')); b.appendChild(el('p', 'sh-copy', v.summary || v.takeaway)); body.appendChild(b); }
     const actRow = el('div', 'sh-actions-row');
-    if (v.url) { const ext = el('a', 'sh-ext', '前往 YouTube 原视频 ↗'); ext.href = v.url; ext.target = '_blank'; ext.rel = 'noopener noreferrer'; actRow.appendChild(ext); }
+    if (v.url) { const ext = el('a', 'sh-ext', 'YouTube 原视频（需海外网络）↗'); ext.href = v.url; ext.target = '_blank'; ext.rel = 'noopener noreferrer'; actRow.appendChild(ext); }
     actRow.appendChild(makeWatchButton({ key: `item:${v.id || v.video_id}`, kind: 'video', id: v.id || v.video_id, label: v.title, sub: `${v.org || v.source_name || ''} · ${v.effective_date || ''}`, url: v.url || '' }, {
       onToggled: (nowWatched, btnNode) => { btnNode.textContent = nowWatched ? '★ 已加入盯防' : '☆ 盯防'; btnNode.classList.toggle('is-watched', nowWatched); },
     }));
@@ -4099,29 +4126,26 @@ function bootApp() {
     if (persist) { try { localStorage.setItem('radar_theme', state.theme); } catch { /* ignore */ } }
   }
 
-  let _extFontsLoaded = false;
   function ensureExtendedFonts() {
-    if (_extFontsLoaded) return;
-    const href = document.querySelector('meta[name="radar-ext-fonts"]')?.getAttribute('content');
-    if (!href) return;
-    _extFontsLoaded = true;
-    const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href;
-    document.head.appendChild(link);
+    /* Native system font stack active — zero external webfont requests */
   }
 
   const updateNavHighlight = () => document.querySelectorAll('#primary-nav .nav-link, #mobile-nav .mnav-btn').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.view === state.view));
 
   function triggerViewFetches() {
-    if (state.view !== 'feed') ensureExtendedFonts();
     const rerenderIf = (v) => () => { if (state.view === v) renderView(); };
-    if (state.view === 'tech') {
+    if (state.view === 'feed') {
+      if (state.feedMode === 'watchlist' && !state.fullArchiveLoaded) ensureFullArchive().then(rerenderIf('feed'));
+    } else if (state.view === 'tech') {
       if (!state.frameworkLoaded) ensureFramework().then(rerenderIf('tech'));
       if (!state.thesesLoaded) ensureTheses().then(rerenderIf('tech'));
       if (!state.videosLoaded) ensureVideos().then(rerenderIf('tech'));
-    } else if (state.view === 'industry' || state.view === 'policy') {
-      const v = state.view;
-      if (!state.frameworkLoaded) ensureFramework().then(rerenderIf(v));
-      if (!state.fullArchiveLoaded) ensureFullArchive().then(rerenderIf(v));
+    } else if (state.view === 'industry') {
+      if (!state.frameworkLoaded) ensureFramework().then(rerenderIf('industry'));
+    } else if (state.view === 'policy') {
+      if (!state.frameworkLoaded) ensureFramework().then(rerenderIf('policy'));
+      if (!state.publicStandardsLoaded) ensurePublicStandards().then(rerenderIf('policy'));
+      if (state.policySub === 'news' && !state.fullArchiveLoaded) ensureFullArchive().then(rerenderIf('policy'));
     } else if (state.view === 'reports') {
       if (!state.digestsLoaded) ensureDigests().then(rerenderIf('reports'));
       ensureSessionChecked();
@@ -4129,7 +4153,6 @@ function bootApp() {
       if (!state.publicStandardsLoaded) ensurePublicStandards().then(rerenderIf('standards'));
       if (!state.frameworkLoaded) ensureFramework().then(rerenderIf('standards'));
       if (!state.taxonomyLoaded) ensureTaxonomy().then(rerenderIf('standards'));
-      if (!state.fullArchiveLoaded) ensureFullArchive().then(rerenderIf('standards'));
     } else if (state.view === 'agent') {
       ensureSessionChecked();
       if (state.isPro) { ensurePublicStandards(); ensureFramework(); ensureTaxonomy(); ensureTheses(); }
@@ -4360,23 +4383,7 @@ function bootApp() {
   }
 
   function scheduleIdlePrefetch() {
-    const start = () => setTimeout(() => {
-      const run = () => {
-        ensureExtendedFonts(); ensurePublicStandards();
-        ensureFullArchive().then(() => {
-          const isDefaultSsrFeed = state.view === 'feed' && state.track === 'all' && state.feedMode === 'incremental' && state.relevance === 'core' && !state.query && state.limit <= 24;
-          if (state.view === 'feed' && !isDefaultSsrFeed) {
-            const prevY = window.scrollY;
-            renderView();
-            if (prevY > 0) window.scrollTo({ top: prevY, behavior: 'instant' });
-          }
-        });
-      };
-      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 4000 });
-      else run();
-    }, 2500);
-    if (document.readyState === 'complete') start();
-    else window.addEventListener('load', start, { once: true });
+    /* Disabled eager 2.2MB radar.json/standards.json background prefetch to keep Mainland China bandwidth unblocked */
   }
 
   function hydrateSsrFeed(canvas) {
@@ -4400,6 +4407,7 @@ function bootApp() {
       const id = btn.dataset.ssrDeadlineId || '';
       const found = getStandardsPool().find((x) => x.id === id) || state.items.find((x) => x.id === id);
       if (found) openItemSheet(found);
+      else if (id && !state.publicStandardsLoaded) resolveDeepLinkedItem(id);
       else { const dUrl = safeExternalUrl(btn.dataset.ssrDeadlineUrl || ''); if (dUrl) window.open(dUrl, '_blank', 'noopener,noreferrer'); }
     }));
     canvas.querySelectorAll('[data-ssr-featured-video]').forEach((box) => box.addEventListener('click', () => {

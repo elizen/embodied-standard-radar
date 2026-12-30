@@ -637,6 +637,9 @@ test('production frontend has ZERO forbidden DOM APIs, ZERO 23 banned AI-jargon 
   assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(htmlSrc), false);
   assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(cssSrc), false);
   assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(fontsCssSrc), false);
+  assert.equal(cssSrc.includes('/assets/fonts/'), false, 'app.css must use zero-network native system font stacks for instant Mainland load');
+  assert.equal(jsSrc.includes('youtube-nocookie.com'), false, 'app.js must not inject GFW-blocked YouTube embeds');
+  assert.equal(jsSrc.includes('youtube.com/embed'), false, 'app.js must not inject GFW-blocked YouTube embeds');
   assert.equal(fs.existsSync(path.join(SITE_DIR, 'assets/fonts/noto-serif-sc-ui.woff2')), true);
 
   assert.equal(cssSrc.includes('--ease-out: cubic-bezier(0.23, 1, 0.32, 1)'), true);

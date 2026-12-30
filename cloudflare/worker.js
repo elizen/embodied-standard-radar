@@ -30,6 +30,27 @@ const THUMB_CACHE_CONTROL = "public, max-age=2592000, immutable";
 const FONT_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 const STRIPE_TOLERANCE_SECONDS = 300;
+const RAM_SOFT_TTL_MS = 60 * 1000;
+const RAM_HARD_TTL_MS = 1800 * 1000;
+const _PROD_RAM_CACHE = new Map();
+const _TEST_RAM_MAP = new WeakMap();
+
+function getRamCache(env) {
+  if (typeof process === "undefined") return _PROD_RAM_CACHE;
+  const key = env?.RADAR_KV && typeof env.RADAR_KV === "object" ? env.RADAR_KV : env;
+  if (!key || typeof key !== "object") return new Map();
+  let m = _TEST_RAM_MAP.get(key);
+  if (!m) {
+    m = new Map();
+    _TEST_RAM_MAP.set(key, m);
+  }
+  return m;
+}
+
+function edgeServerTiming(t0) {
+  const dur = Math.max(0.05, performance.now() - t0);
+  return `edge;dur=${dur.toFixed(2)}`;
+}
 const PRO_LICENSE_DAYS = 366;
 const CLAIM_TTL_SECONDS = 86400;
 const ORDER_INTENT_TTL_SECONDS = 604800;
@@ -282,6 +303,69 @@ function ssrFormatDate(raw) {
   return `${cst.getUTCFullYear()}-${pad(cst.getUTCMonth() + 1)}-${pad(cst.getUTCDate())}`;
 }
 
+function ssrSliceLines(title, maxUnits = 34, maxLines = 3) {
+  const raw = String(title || "访谈与真机演示纪要").trim();
+  const lines = [];
+  let cur = "", units = 0;
+  for (const ch of raw) {
+    const w = ch.charCodeAt(0) > 255 ? 2 : 1;
+    if (units + w > maxUnits) {
+      lines.push(cur.trim());
+      cur = ch;
+      units = w;
+      if (lines.length >= maxLines) break;
+    } else {
+      cur += ch;
+      units += w;
+    }
+  }
+  if (cur.trim() && lines.length < maxLines) lines.push(cur.trim());
+  else if (cur.trim() && lines.length === maxLines) lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, -1)}…`;
+  return lines;
+}
+
+function ssrVideoPosterSvg(fv) {
+  const org = escHtml(fv?.org || fv?.source_name || "具身纪要");
+  const status = escHtml(fv?.status || "精选访谈");
+  const date = escHtml(ssrFormatDate(fv?.effective_date || fv?.published_at || ""));
+  const eyebrow = [org, status, date].filter(Boolean).join(" · ");
+  const lines = ssrSliceLines(fv?.title || "");
+  const startY = lines.length === 1 ? 182 : (lines.length === 2 ? 162 : 144);
+  const tspans = lines.map((ln, idx) => `<text x="44" y="${startY + idx * 40}" fill="#F4F3EF" font-size="25" font-weight="500" font-family="-apple-system,PingFang SC,Microsoft YaHei,sans-serif">${escHtml(ln)}</text>`).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#121210"/><rect x="18" y="18" width="604" height="324" rx="8" fill="none" stroke="#FFFFFF" stroke-opacity="0.12"/><line x1="44" y1="82" x2="596" y2="82" stroke="#FFFFFF" stroke-opacity="0.08"/><line x1="44" y1="286" x2="596" y2="286" stroke="#FFFFFF" stroke-opacity="0.08"/><circle cx="50" cy="54" r="4.5" fill="#E28B5B"/><text x="64" y="59" fill="#A3A19A" font-size="13" font-family="ui-monospace,SF Mono,Menlo,monospace">${eyebrow}</text>${tspans}<text x="44" y="316" fill="#8E8C85" font-size="12.5" font-family="-apple-system,PingFang SC,Microsoft YaHei,sans-serif">图文摘要卡片 · 点击查阅中文核心要点</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function buildSlimInlineBootJson(boot, fallbackRaw) {
+  if (!boot || typeof boot !== "object" || !Array.isArray(boot.items)) return fallbackRaw;
+  try {
+    const slimItems = boot.items.slice(0, 36).map((it) => {
+      if (!it || typeof it !== "object") return it;
+      const copy = { ...it };
+      delete copy.events;
+      if (Array.isArray(copy.drafting_orgs) && copy.drafting_orgs.length > 4) {
+        copy.drafting_orgs_count = copy.drafting_orgs_count || copy.drafting_orgs.length;
+        copy.drafting_orgs_preview = copy.drafting_orgs.slice(0, 3);
+        delete copy.drafting_orgs;
+      }
+      return copy;
+    });
+    const slim = {
+      generated_at: boot.generated_at || "",
+      counts: boot.counts || null,
+      frontpage: boot.frontpage || null,
+      has_weekly_digest: Boolean(boot.has_weekly_digest),
+      standards_summary: boot.standards_summary || null,
+      hourly_pulse: boot.hourly_pulse ? { synced_at: boot.hourly_pulse.synced_at || "", window_24h: boot.hourly_pulse.window_24h || null } : null,
+      wire: Array.isArray(boot.wire) ? boot.wire.slice(0, 8) : [],
+      items: slimItems,
+    };
+    return JSON.stringify(slim);
+  } catch {
+    return fallbackRaw;
+  }
+}
+
 function ssrTagRow(tracks, extraLabel) {
   const seen = new Set(), chips = [];
   for (const t of tracks || []) {
@@ -350,7 +434,7 @@ function renderSsrHome(boot) {
     let vidHtml = "";
     if (fp.featured_video?.video_id) {
       const fv = fp.featured_video, vid = String(fv.video_id), takeaway = fv.takeaway || fv.summary || "";
-      vidHtml = `<article class="fp-video" data-ssr-featured-video="${escHtml(vid)}"><div class="fp-video-thumb"><img src="/thumb/${escHtml(vid)}.jpg?q=max" alt="${escHtml(fv.title || "")}" decoding="async" /><div class="vf-play-veil"><div class="fp-play-btn"><span class="vg-mini-tri"></span></div><span class="vf-corner-tag">${escHtml(`${fv.status || "精选访谈"} · ${fv.org || ""}`)}</span></div></div><div class="fp-video-title">${escHtml(fv.title || "")}</div>${takeaway ? `<p class="fp-video-takeaway">${escHtml(takeaway)}</p>` : ""}</article>`;
+      vidHtml = `<article class="fp-video" data-ssr-featured-video="${escHtml(vid)}"><div class="fp-video-thumb"><img src="${escHtml(ssrVideoPosterSvg(fv))}" alt="${escHtml(fv.title || "")}" decoding="async" /><div class="vf-play-veil"><span class="vf-corner-tag">${escHtml(`${fv.status || "精选访谈"} · ${fv.org || ""}`)}</span></div></div><div class="fp-video-title">${escHtml(fv.title || "")}</div>${takeaway ? `<p class="fp-video-takeaway">${escHtml(takeaway)}</p>` : ""}</article>`;
     }
     const lensesHtml = Array.isArray(fp.pillars) && fp.pillars.length
       ? `<section class="fp-lenses">${fp.pillars.slice(0, 4).map((p, idx) => {
@@ -389,40 +473,45 @@ function renderSsrHome(boot) {
   return `${topHtml}<div class="track-strip"><div class="track-tabs">${tabBtns}</div><div class="feed-controls"><input type="search" class="inline-search" placeholder="筛选当前列表…" /><div class="rel-toggle"><button type="button" class="rel-opt is-active" data-ssr-rel="core">核心</button><button type="button" class="rel-opt" data-ssr-rel="all">全部</button></div></div></div><div class="dual-grid${wireCards.length === 0 ? " is-single" : ""}"><section class="dual-main"><div class="clean-list" id="home-feed-list">${rowsHtml}</div><div class="load-more-wrap" id="home-more-wrap">${moreHtml}</div></section>${railHtml}</div>`;
 }
 
-async function handleRootHtml(request, env, ctx, url) {
-  if (request.method !== "GET" && request.method !== "HEAD") return fetch(request);
-  const cache = caches.default;
-  const cacheKey = new Request(`${url.origin}/`, { method: "GET" });
-  const cached = await cache.match(cacheKey);
-  if (cached) {
-    const hitHeaders = new Headers(cached.headers);
-    hitHeaders.set("X-Radar-Cache", "HIT");
-    return new Response(request.method === "HEAD" ? null : cached.body, { status: cached.status, headers: hitHeaders });
-  }
+async function buildRootHtmlEntry(request, env, ctx, url, ram) {
+  const now = Date.now();
+  const tplEntry = ram.get("__tpl__");
+  const tplPromise = (tplEntry && now < tplEntry.hardExp)
+    ? Promise.resolve({ ok: true, html: tplEntry.body, baseHeaders: tplEntry.headersObj })
+    : fetch(new Request(`${url.origin}/index.html`, { method: "GET" }), { cf: { cacheTtl: 300, cacheEverything: true } })
+      .catch(() => fetch(request))
+      .then(async (resp) => {
+        if (!resp?.ok) return { ok: false, resp };
+        const text = await resp.text();
+        const hObj = {};
+        resp.headers.forEach((v, k) => { hObj[k] = v; });
+        ram.set("__tpl__", { body: text, headersObj: hObj, softExp: now + 120_000, hardExp: now + 600_000 });
+        return { ok: true, html: text, baseHeaders: hObj };
+      });
 
-  const [originResp, bootText] = await Promise.all([
-    fetch(new Request(`${url.origin}/index.html`, { method: "GET" }), { cf: { cacheTtl: 120, cacheEverything: true } }).catch(() => fetch(request)),
-    env.RADAR_KV.get("bootstrap.json", { type: "text", cacheTtl: 120 }).catch(() => null),
+  const [tplRes, bootText] = await Promise.all([
+    tplPromise,
+    env.RADAR_KV.get("bootstrap.json", { type: "text", cacheTtl: 60 }).catch(() => null),
   ]);
-  if (!originResp?.ok) return originResp || fetch(request);
+  if (!tplRes?.ok) return { ok: false, resp: tplRes?.resp || fetch(request) };
 
-  let html = await originResp.text();
-  const headers = new Headers(originResp.headers);
-  for (const h of ["Content-Length", "Content-Encoding", "ETag"]) headers.delete(h);
+  let html = tplRes.html;
+  const headers = new Headers(tplRes.baseHeaders || {});
+  for (const h of ["Content-Length", "Content-Encoding", "ETag", "Link"]) headers.delete(h);
   headers.set("Content-Type", "text/html; charset=utf-8");
   headers.set("Cache-Control", HTML_CACHE_CONTROL);
-  headers.set("X-Radar-Cache", "MISS");
   Object.entries(COMMON_SECURITY_HEADERS).forEach(([k, v]) => headers.set(k, v));
 
   const jsMatch = html.match(/src="(\.\/assets\/app\.js\?v=[0-9a-f]+)"/);
   if (jsMatch) headers.append("Link", `<${jsMatch[1].slice(1)}>; rel=modulepreload; as=script`);
-  headers.append("Link", "</assets/fonts/inter-latin-var.woff2>; rel=preload; as=font; type=font/woff2; crossorigin");
-  headers.append("Link", "</assets/fonts/noto-serif-sc-ui.woff2>; rel=preload; as=font; type=font/woff2; crossorigin");
 
   let ssrRendered = false;
+  let inlineJson = bootText;
   if (bootText && bootText.startsWith("{")) {
     try {
-      const ssrHtml = renderSsrHome(JSON.parse(bootText));
+      const parsedBoot = JSON.parse(bootText);
+      inlineJson = buildSlimInlineBootJson(parsedBoot, bootText);
+      const ssrHtml = renderSsrHome(parsedBoot);
       const mainRe = /<main\s+class="container page-canvas"\s+id="page-canvas">\s*<div class="loading-state">[\s\S]*?<\/div>\s*<\/main>/;
       if (ssrHtml && mainRe.test(html)) {
         html = html.replace(mainRe, `<main class="container page-canvas" id="page-canvas" data-ssr="1">${ssrHtml}</main>`);
@@ -430,62 +519,146 @@ async function handleRootHtml(request, env, ctx, url) {
       }
     } catch { ssrRendered = false; }
     if (html.includes("</body>")) {
-      html = html.replace("</body>", `<script id="__RADAR_BOOT__" type="application/json">${bootText.replace(/<\//g, "<\\/")}</script>\n</body>`);
+      html = html.replace("</body>", `<script id="__RADAR_BOOT__" type="application/json">${String(inlineJson).replace(/<\//g, "<\\/")}</script>\n</body>`);
       headers.set("X-Radar-Boot", "injected");
     }
   } else {
     headers.set("X-Radar-Boot", "none");
   }
   headers.set("X-Radar-SSR", ssrRendered ? "rendered" : "none");
-  const response = new Response(html, { status: 200, headers });
-  scheduleBackground(ctx, cache.put(cacheKey, response.clone()));
-  return request.method === "HEAD" ? new Response(null, { status: 200, headers }) : response;
+
+  const headersObj = {};
+  headers.forEach((v, k) => { headersObj[k] = v; });
+  const entry = { body: html, headersObj, softExp: now + RAM_SOFT_TTL_MS, hardExp: now + RAM_HARD_TTL_MS, refreshing: false };
+  ram.set("/", entry);
+  const cacheKey = new Request(`${url.origin}/`, { method: "GET" });
+  const cacheHeaders = new Headers(headersObj);
+  cacheHeaders.set("X-Radar-Cache", "HIT");
+  scheduleBackground(ctx, caches.default.put(cacheKey, new Response(html, { status: 200, headers: cacheHeaders })));
+  return { ok: true, entry };
+}
+
+async function handleRootHtml(request, env, ctx, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") return fetch(request);
+  const t0 = performance.now();
+  const ram = getRamCache(env);
+  const now = Date.now();
+  const mem = ram.get("/");
+  if (mem && now < mem.hardExp) {
+    if (now >= mem.softExp && !mem.refreshing) {
+      mem.refreshing = true;
+      scheduleBackground(ctx, buildRootHtmlEntry(request, env, ctx, url, ram).finally(() => { mem.refreshing = false; }));
+    }
+    const hitHeaders = new Headers(mem.headersObj);
+    hitHeaders.set("X-Radar-Cache", "HIT");
+    hitHeaders.set("X-Radar-Tier", "RAM");
+    hitHeaders.set("Server-Timing", edgeServerTiming(t0));
+    return new Response(request.method === "HEAD" ? null : mem.body, { status: 200, headers: hitHeaders });
+  }
+
+  const cache = caches.default;
+  const cacheKey = new Request(`${url.origin}/`, { method: "GET" });
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    const bodyText = await cached.text();
+    const headersObj = {};
+    cached.headers.forEach((v, k) => { headersObj[k] = v; });
+    ram.set("/", { body: bodyText, headersObj, softExp: now + RAM_SOFT_TTL_MS, hardExp: now + RAM_HARD_TTL_MS, refreshing: false });
+    const hitHeaders = new Headers(headersObj);
+    hitHeaders.set("X-Radar-Cache", "HIT");
+    hitHeaders.set("X-Radar-Tier", "POP");
+    hitHeaders.set("Server-Timing", edgeServerTiming(t0));
+    return new Response(request.method === "HEAD" ? null : bodyText, { status: cached.status, headers: hitHeaders });
+  }
+
+  const built = await buildRootHtmlEntry(request, env, ctx, url, ram);
+  if (!built.ok) return built.resp;
+  const missHeaders = new Headers(built.entry.headersObj);
+  missHeaders.set("X-Radar-Cache", "MISS");
+  missHeaders.set("Server-Timing", edgeServerTiming(t0));
+  return new Response(request.method === "HEAD" ? null : built.entry.body, { status: 200, headers: missHeaders });
 }
 
 async function serveKvCachedResource(request, env, ctx, url, { kvKey, cachePath, contentType, coldJson = null }) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "GET, HEAD, OPTIONS", "Access-Control-Allow-Origin": "*" });
   }
+  const t0 = performance.now();
+  const ram = getRamCache(env);
+  const now = Date.now();
   const cache = caches.default;
   const cacheKey = new Request(`${url.origin}${cachePath}`, { method: "GET" });
   const ifNoneMatch = request.headers.get("If-None-Match") || "";
-  const notMod = (etag, cacheHit, source = "") => new Response(null, {
+  const notMod = (etag, cacheHit, source = "", tier = "") => new Response(null, {
     status: 304,
     headers: {
       ETag: etag, "Cache-Control": source === "pages-fallback" ? "public, max-age=60, s-maxage=120" : DATA_CACHE_CONTROL,
       "X-Radar-Cache": cacheHit, "Access-Control-Allow-Origin": "*",
+      ...(tier ? { "X-Radar-Tier": tier } : {}),
+      "Server-Timing": edgeServerTiming(t0),
       ...(source ? { "X-Radar-Data-Source": source } : {}), ...COMMON_SECURITY_HEADERS,
     },
   });
 
+  const refreshFromKv = async () => {
+    const { value, metadata } = await env.RADAR_KV.getWithMetadata(kvKey, { type: "arrayBuffer", cacheTtl: 60 });
+    if (value === null) return null;
+    const updatedAt = typeof metadata?.updatedAt === "string" ? metadata.updatedAt : "";
+    const etag = `"kv-${kvKey}-${updatedAt || (await sha256Hex(value)).slice(0, 16)}"`;
+    const headersObj = {
+      "Content-Type": contentType, "Cache-Control": DATA_CACHE_CONTROL, "X-Radar-Data-Source": "cloudflare-kv",
+      "Access-Control-Allow-Origin": "*", ETag: etag,
+      ...(updatedAt ? { "X-Radar-Updated-At": updatedAt } : {}), ...COMMON_SECURITY_HEADERS,
+    };
+    const bytes = new Uint8Array(value);
+    const entry = { bytes, etag, headersObj, softExp: Date.now() + RAM_SOFT_TTL_MS, hardExp: Date.now() + RAM_HARD_TTL_MS, refreshing: false };
+    ram.set(cachePath, entry);
+    scheduleBackground(ctx, cache.put(cacheKey, new Response(bytes, { status: 200, headers: { ...headersObj, "X-Radar-Cache": "HIT" } })));
+    return entry;
+  };
+
+  const mem = ram.get(cachePath);
+  if (mem && now < mem.hardExp) {
+    if (now >= mem.softExp && !mem.refreshing) {
+      mem.refreshing = true;
+      scheduleBackground(ctx, refreshFromKv().finally(() => { mem.refreshing = false; }));
+    }
+    if (etagMatches(ifNoneMatch, mem.etag)) return notMod(mem.etag, "HIT", "cloudflare-kv", "RAM");
+    const hitHeaders = new Headers(mem.headersObj);
+    hitHeaders.set("X-Radar-Cache", "HIT");
+    hitHeaders.set("X-Radar-Tier", "RAM");
+    hitHeaders.set("Server-Timing", edgeServerTiming(t0));
+    return new Response(request.method === "HEAD" ? null : mem.bytes, { status: 200, headers: hitHeaders });
+  }
+
   const cached = await cache.match(cacheKey);
   if (cached) {
     const cEtag = cached.headers.get("ETag") || "";
-    if (etagMatches(ifNoneMatch, cEtag)) return notMod(cEtag, "HIT");
-    const hitHeaders = new Headers(cached.headers);
-    hitHeaders.set("Content-Type", contentType);
+    const bytes = new Uint8Array(await cached.arrayBuffer());
+    const headersObj = {};
+    cached.headers.forEach((v, k) => { headersObj[k] = v; });
+    headersObj["Content-Type"] = contentType;
+    headersObj["Access-Control-Allow-Origin"] = "*";
+    ram.set(cachePath, { bytes, etag: cEtag, headersObj, softExp: now + RAM_SOFT_TTL_MS, hardExp: now + RAM_HARD_TTL_MS, refreshing: false });
+    if (etagMatches(ifNoneMatch, cEtag)) return notMod(cEtag, "HIT", "", "POP");
+    const hitHeaders = new Headers(headersObj);
     hitHeaders.set("X-Radar-Cache", "HIT");
-    hitHeaders.set("Access-Control-Allow-Origin", "*");
-    return new Response(request.method === "HEAD" ? null : cached.body, { status: cached.status, headers: hitHeaders });
+    hitHeaders.set("X-Radar-Tier", "POP");
+    hitHeaders.set("Server-Timing", edgeServerTiming(t0));
+    return new Response(request.method === "HEAD" ? null : bytes, { status: cached.status, headers: hitHeaders });
   }
 
-  const { value, metadata } = await env.RADAR_KV.getWithMetadata(kvKey, { type: "arrayBuffer", cacheTtl: 120 });
-  if (value !== null) {
-    const updatedAt = typeof metadata?.updatedAt === "string" ? metadata.updatedAt : "";
-    const etag = `"kv-${kvKey}-${updatedAt || (await sha256Hex(value)).slice(0, 16)}"`;
-    if (etagMatches(ifNoneMatch, etag)) return notMod(etag, "MISS");
-    const headers = {
-      "Content-Type": contentType, "Cache-Control": DATA_CACHE_CONTROL, "X-Radar-Data-Source": "cloudflare-kv",
-      "X-Radar-Cache": "MISS", "Access-Control-Allow-Origin": "*", ETag: etag,
-      ...(updatedAt ? { "X-Radar-Updated-At": updatedAt } : {}), ...COMMON_SECURITY_HEADERS,
-    };
-    const resp = new Response(value, { status: 200, headers });
-    scheduleBackground(ctx, cache.put(cacheKey, resp.clone()));
-    return request.method === "HEAD" ? new Response(null, { status: 200, headers }) : resp;
+  const fresh = await refreshFromKv();
+  if (fresh) {
+    if (etagMatches(ifNoneMatch, fresh.etag)) return notMod(fresh.etag, "MISS", "cloudflare-kv");
+    const missHeaders = new Headers(fresh.headersObj);
+    missHeaders.set("X-Radar-Cache", "MISS");
+    missHeaders.set("Server-Timing", edgeServerTiming(t0));
+    return new Response(request.method === "HEAD" ? null : fresh.bytes, { status: 200, headers: missHeaders });
   }
 
   if (coldJson !== null) {
-    const coldResp = jsonResponse(coldJson, 200, { "Cache-Control": "public, max-age=60, s-maxage=120", "X-Radar-Cache": "MISS", "Access-Control-Allow-Origin": "*" });
+    const coldResp = jsonResponse(coldJson, 200, { "Cache-Control": "public, max-age=60, s-maxage=120", "X-Radar-Cache": "MISS", "Access-Control-Allow-Origin": "*", "Server-Timing": edgeServerTiming(t0) });
     scheduleBackground(ctx, cache.put(cacheKey, coldResp.clone()));
     return coldResp;
   }
@@ -498,6 +671,7 @@ async function serveKvCachedResource(request, env, ctx, url, { kvKey, cachePath,
   fbHeaders.set("X-Radar-Data-Source", "pages-fallback");
   fbHeaders.set("Cache-Control", "public, max-age=60, s-maxage=120");
   fbHeaders.set("Access-Control-Allow-Origin", "*");
+  fbHeaders.set("Server-Timing", edgeServerTiming(t0));
   Object.entries(COMMON_SECURITY_HEADERS).forEach(([k, v]) => fbHeaders.set(k, v));
   return new Response(request.method === "HEAD" ? null : originResp.body, { status: originResp.status, headers: fbHeaders });
 }
@@ -514,7 +688,8 @@ async function serveBinaryProxy(request, ctx, cacheUrl, upstreamUrls, defaultTyp
   let upstream = null;
   for (const target of upstreamUrls) {
     try {
-      const r = await fetch(target, { headers: { "User-Agent": "Mozilla/5.0" }, cf: { cacheTtl: cfTtl, cacheEverything: true } });
+      const sig = typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(2500) : undefined;
+      const r = await fetch(target, { headers: { "User-Agent": "Mozilla/5.0" }, ...(sig ? { signal: sig } : {}), cf: { cacheTtl: cfTtl, cacheEverything: true } });
       if (r.ok && r.status === 200) { upstream = r; break; }
     } catch { /* try next */ }
   }
@@ -1203,9 +1378,19 @@ export default {
         const updatedAt = new Date().toISOString();
         await env.RADAR_KV.put(filename, buf, { metadata: { updatedAt, bytes: buf.byteLength } });
         const cache = caches.default;
-        if (Object.prototype.hasOwnProperty.call(ROOT_ARTIFACT_CONTENT_TYPES, filename)) scheduleBackground(ctx, cache.delete(new Request(`${url.origin}/${filename}`, { method: "GET" })));
-        if (PUBLIC_FILES.has(filename)) scheduleBackground(ctx, cache.delete(new Request(`${url.origin}/data/${filename}`, { method: "GET" })));
-        if (filename === "bootstrap.json" || filename === "meta.json") scheduleBackground(ctx, cache.delete(new Request(`${url.origin}/`, { method: "GET" })));
+        const ram = getRamCache(env);
+        if (Object.prototype.hasOwnProperty.call(ROOT_ARTIFACT_CONTENT_TYPES, filename)) {
+          ram.delete(`/${filename}`);
+          scheduleBackground(ctx, cache.delete(new Request(`${url.origin}/${filename}`, { method: "GET" })));
+        }
+        if (PUBLIC_FILES.has(filename)) {
+          ram.delete(`/data/${filename}`);
+          scheduleBackground(ctx, cache.delete(new Request(`${url.origin}/data/${filename}`, { method: "GET" })));
+        }
+        if (filename === "bootstrap.json" || filename === "meta.json") {
+          ram.delete("/");
+          scheduleBackground(ctx, cache.delete(new Request(`${url.origin}/`, { method: "GET" })));
+        }
         console.log(JSON.stringify({ event: "sync_updated", file: filename, bytes: buf.byteLength, updatedAt }));
         return jsonResponse({ ok: true, file: filename, bytes: buf.byteLength, updated_at: updatedAt });
       }

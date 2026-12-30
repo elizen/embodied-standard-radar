@@ -151,7 +151,7 @@ class PublicSiteExportTests(unittest.TestCase):
             self.assertRegex(pub_html, r"\./assets/fonts\.css\?v=[0-9a-f]{10}")
             self.assertTrue((out / "assets" / "fonts" / "inter.woff2").is_file())
             sw_out = (out / "sw.js").read_text(encoding="utf-8")
-            self.assertIn("/assets/fonts/inter.woff2", sw_out)
+            self.assertNotIn("/assets/fonts/inter.woff2", sw_out)
             self.assertNotIn("/assets/fonts.css", sw_out)
             self.assertNotIn("/*__SW_PRECACHE__*/", sw_out)
             self.assertNotIn("// js", (out / "assets" / "app.js").read_text(encoding="utf-8"))
