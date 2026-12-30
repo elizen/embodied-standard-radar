@@ -25,12 +25,7 @@
 <body>
   <header class="topbar" id="topbar">
     <div class="container topbar-inner">
-      <button type="button" class="brand" id="brand-home">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <span class="brand-name">具身纪要</span>
-        <span class="brand-host">robotics.elizen.me</span>
-      </button>
-
+      <button type="button" class="brand" id="brand-home"><span class="brand-dot" aria-hidden="true"></span><span class="brand-name">具身纪要</span><span class="brand-host">robotics.elizen.me</span></button>
       <nav class="nav" id="primary-nav" aria-label="主导航">
         <button type="button" class="nav-link is-active" data-view="feed">首页</button>
         <button type="button" class="nav-link" data-view="tech">前沿技术</button>
@@ -40,30 +35,18 @@
         <button type="button" class="nav-link" data-view="reports">深度研报 <span class="pro-dot" aria-label="订阅专栏"></span></button>
         <button type="button" class="nav-link" data-view="agent">数据接口 <span class="pro-dot" aria-label="订阅专享"></span></button>
       </nav>
-
       <div class="top-actions">
         <button type="button" class="ghost-btn" id="btn-search" title="检索全站内容与标准 (⌘K)">
-          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-            <circle cx="9" cy="9" r="5.6" />
-            <path d="M13.3 13.3L16.8 16.8" />
-          </svg>
-          <span class="top-search-lbl">检索</span>
-          <kbd>⌘K</kbd>
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.6" /><path d="M13.3 13.3L16.8 16.8" /></svg>
+          <span class="top-search-lbl">检索</span><kbd>⌘K</kbd>
         </button>
-        <button type="button" class="ghost-btn watchlist-top-btn" id="btn-watchlist" title="查看我的盯防清单与公示截止提醒">
-          <span class="watchlist-star-icon" id="watchlist-top-star" aria-hidden="true">☆</span>
-          <span>盯防</span>
-          <span class="watchlist-count-pill" id="watchlist-count">0</span>
-        </button>
+        <button type="button" class="ghost-btn watchlist-top-btn" id="btn-watchlist" title="查看我的盯防清单与公示截止提醒"><span class="watchlist-star-icon" id="watchlist-top-star" aria-hidden="true">☆</span><span>盯防</span><span class="watchlist-count-pill" id="watchlist-count">0</span></button>
         <button type="button" class="sub-cta-btn" id="btn-subscribe">订阅</button>
-        <button type="button" class="theme-toggle" id="btn-theme" title="切换白昼 / 暗夜" aria-label="切换主题">
-          <span id="theme-label">暗夜</span>
-        </button>
+        <button type="button" class="theme-toggle" id="btn-theme" title="切换白昼 / 暗夜" aria-label="切换主题"><span id="theme-label">暗夜</span></button>
       </div>
     </div>
   </header>
 
-  <!-- Mobile compact 7-pill horizontal nav -->
   <nav class="mobile-nav container" id="mobile-nav" aria-label="移动导航">
     <button type="button" class="mnav-btn is-active" data-view="feed">首页</button>
     <button type="button" class="mnav-btn" data-view="tech">前沿技术</button>
@@ -74,74 +57,45 @@
     <button type="button" class="mnav-btn" data-view="agent">数据接口 <span class="pro-dot" aria-label="订阅专享"></span></button>
   </nav>
 
-  <main class="container page-canvas" id="page-canvas">
-    <div class="loading-state">载入中…</div>
-  </main>
+  <main class="container page-canvas" id="page-canvas"><div class="loading-state">载入中…</div></main>
 
   <footer class="container colophon" id="colophon">
-    <div class="colophon-left">
-      <span>具身纪要 · 前沿技术、产业与资本、政策法规与标准体系 · robotics.elizen.me</span>
-    </div>
+    <div class="colophon-left"><span>具身纪要 · 前沿技术、产业与资本、政策法规与标准体系 · robotics.elizen.me</span></div>
     <div class="colophon-right">
-      <button type="button" class="col-link" data-jump="tech">前沿技术</button>
-      <span class="col-sep">·</span>
-      <button type="button" class="col-link" data-jump="industry">产业与资本</button>
-      <span class="col-sep">·</span>
-      <button type="button" class="col-link" data-jump="policy">政策法规</button>
-      <span class="col-sep">·</span>
-      <button type="button" class="col-link" data-jump="standards">标准体系</button>
-      <span class="col-sep">·</span>
-      <button type="button" class="col-link" data-jump="reports">深度研报</button>
-      <span class="col-sep">·</span>
+      <button type="button" class="col-link" data-jump="tech">前沿技术</button><span class="col-sep">·</span>
+      <button type="button" class="col-link" data-jump="industry">产业与资本</button><span class="col-sep">·</span>
+      <button type="button" class="col-link" data-jump="policy">政策法规</button><span class="col-sep">·</span>
+      <button type="button" class="col-link" data-jump="standards">标准体系</button><span class="col-sep">·</span>
+      <button type="button" class="col-link" data-jump="reports">深度研报</button><span class="col-sep">·</span>
       <button type="button" class="col-link" data-jump="agent">数据接口</button>
     </div>
   </footer>
 
-  <!-- Minimal Command Palette (Zero animation per Emil Kowalski high-frequency rule) -->
   <div class="overlay is-instant" id="cmd-overlay" hidden></div>
   <div class="cmd-dialog" id="cmd-dialog" role="dialog" aria-modal="true" aria-label="全局检索" hidden>
     <div class="cmd-head">
-      <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-        <circle cx="9" cy="9" r="5.6" />
-        <path d="M13.3 13.3L16.8 16.8" />
-      </svg>
+      <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.6" /><path d="M13.3 13.3L16.8 16.8" /></svg>
       <input type="search" id="cmd-input" class="cmd-input" placeholder="搜索厂商、论文、访谈嘉宾、政策法规或标准…" autocomplete="off" />
       <kbd class="cmd-kbd">ESC</kbd>
     </div>
     <div class="cmd-list" id="cmd-list"></div>
   </div>
 
-  <!-- Calm Reading & Theater Sheet Drawer -->
   <div class="overlay" id="sheet-overlay" hidden></div>
   <aside class="reading-sheet" id="reading-sheet" aria-hidden="true">
-    <div class="sheet-bar">
-      <span class="sheet-meta" id="sheet-meta"></span>
-      <div class="sheet-bar-actions" id="sheet-bar-actions">
-        <button type="button" class="sheet-close" id="sheet-close" aria-label="关闭">✕</button>
-      </div>
-    </div>
+    <div class="sheet-bar"><span class="sheet-meta" id="sheet-meta"></span><div class="sheet-bar-actions" id="sheet-bar-actions"><button type="button" class="sheet-close" id="sheet-close" aria-label="关闭">✕</button></div></div>
     <div class="sheet-scroll" id="sheet-scroll"></div>
   </aside>
 
-  <!-- Commercial 3-Tier Subscription & Access Key Modal -->
   <div class="overlay" id="sub-overlay" hidden></div>
   <div class="sub-modal" id="sub-modal" role="dialog" aria-modal="true" aria-label="具身纪要订阅与会员激活" hidden>
-    <div class="sub-modal-head">
-      <span class="sub-eyebrow">SUBSCRIPTION · 具身纪要订阅与团队方案</span>
-      <button type="button" class="sheet-close" id="sub-close" aria-label="关闭">✕</button>
-    </div>
+    <div class="sub-modal-head"><span class="sub-eyebrow">SUBSCRIPTION · 具身纪要订阅与团队方案</span><button type="button" class="sheet-close" id="sub-close" aria-label="关闭">✕</button></div>
     <h2 class="sub-title">订阅具身纪要，获取完整深度研报与数据接口</h2>
     <p class="sub-desc">涵盖全部深度专题、周期周报、月度复盘完整正文，以及 REST API 与 MCP 工具调用权限。</p>
-
-    <!-- One-time issued key banner after ?claim_session=<id> -->
     <div class="sub-claim-box" id="sub-claim-box" hidden></div>
-
     <div class="sub-tiers" id="sub-tiers">
       <div class="tier-box">
-        <div class="tier-top">
-          <div class="tier-name">免费浏览</div>
-          <span class="tier-badge">FREE</span>
-        </div>
+        <div class="tier-top"><div class="tier-name">免费浏览</div><span class="tier-badge">FREE</span></div>
         <div class="tier-price">¥0 <span>/ 永久</span></div>
         <ul class="tier-list">
           <li>首页动态与我的盯防清单（按四大领域统一筛选）</li>
@@ -150,16 +104,10 @@
           <li>政策法规与标准体系（189 项标准、50 子门类、合规自检与倒计时）</li>
           <li>精选封面专题全文阅读</li>
         </ul>
-        <div class="tier-foot">
-          <span class="tier-current-pill">默认开放 · 无需注册</span>
-        </div>
+        <div class="tier-foot"><span class="tier-current-pill">默认开放 · 无需注册</span></div>
       </div>
-
       <div class="tier-box is-pro">
-        <div class="tier-top">
-          <div class="tier-name">个人订阅</div>
-          <span class="tier-badge is-accent">PRO · 单席位</span>
-        </div>
+        <div class="tier-top"><div class="tier-name">个人订阅</div><span class="tier-badge is-accent">PRO · 单席位</span></div>
         <div class="tier-price">¥299 <span>/ 年</span></div>
         <ul class="tier-list">
           <li>解锁全部深度研报全文（所有深度专题、周期周报、月度复盘）</li>
@@ -167,16 +115,10 @@
           <li>配套对比数据表与完整调研归档长期查阅</li>
           <li>凭 <code>rbt_live_...</code> 订阅码随时激活个人浏览器</li>
         </ul>
-        <div class="tier-foot">
-          <button type="button" class="tier-cta-btn is-primary" id="btn-checkout-pro" data-plan="pro_annual">¥299/年 立即订阅</button>
-        </div>
+        <div class="tier-foot"><button type="button" class="tier-cta-btn is-primary" id="btn-checkout-pro" data-plan="pro_annual">¥299/年 立即订阅</button></div>
       </div>
-
       <div class="tier-box is-team">
-        <div class="tier-top">
-          <div class="tier-name">团队订阅</div>
-          <span class="tier-badge">10 席位 · 增票</span>
-        </div>
+        <div class="tier-top"><div class="tier-name">团队订阅</div><span class="tier-badge">10 席位 · 增票</span></div>
         <div class="tier-price">¥2,999 <span>/ 年</span></div>
         <ul class="tier-list">
           <li>包含个人订阅全部深度研报全文与历史归档</li>
@@ -184,32 +126,19 @@
           <li>支持重点课题资料核对与结构化数据对接</li>
           <li>支持对公转账、企业采购合同与增值税专用发票</li>
         </ul>
-        <div class="tier-foot">
-          <button type="button" class="tier-cta-btn" id="btn-checkout-team" data-plan="team_enterprise">申请团队版</button>
-        </div>
+        <div class="tier-foot"><button type="button" class="tier-cta-btn" id="btn-checkout-team" data-plan="team_enterprise">申请团队版</button></div>
       </div>
     </div>
-
-    <!-- Self-serve Concierge / Order Reference Brief -->
     <div class="sub-order-box" id="sub-order-box" hidden></div>
-
     <div class="sub-key-box" id="sub-key-box">
       <label class="sub-key-label" for="sub-key-input">已有订阅码？输入后即时解锁全部研报全文与数据接口</label>
-      <div class="sub-key-row">
-        <input type="text" id="sub-key-input" class="sub-key-input" placeholder="输入 rbt_live_... 订阅码" autocomplete="off" />
-        <button type="button" class="sub-key-btn" id="btn-activate-key">激活权限</button>
-      </div>
+      <div class="sub-key-row"><input type="text" id="sub-key-input" class="sub-key-input" placeholder="输入 rbt_live_... 订阅码" autocomplete="off" /><button type="button" class="sub-key-btn" id="btn-activate-key">激活权限</button></div>
       <div class="sub-key-msg" id="sub-key-msg"></div>
     </div>
-
-    <div class="sub-member-box" id="sub-member-box" hidden>
-      <div class="sub-member-status" id="sub-member-status">当前浏览器已激活具身纪要订阅权限。</div>
-      <button type="button" class="sub-key-btn" id="btn-logout-pro">退出当前会员态</button>
-    </div>
+    <div class="sub-member-box" id="sub-member-box" hidden><div class="sub-member-status" id="sub-member-status">当前浏览器已激活具身纪要订阅权限。</div><button type="button" class="sub-key-btn" id="btn-logout-pro">退出当前会员态</button></div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-
   <script type="module" src="./assets/app.js"></script>
 </body>
 </html>

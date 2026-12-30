@@ -1,91 +1,52 @@
-/* 具身纪要 (robotics.elizen.me) — Lightweight Cache Service Worker
- * - /assets/*, /thumb/* and /fonts/*: Cache-First (immutable / long-lived)
- * - /, /data/*.json (public snapshots), /llms.txt, /llms-full.txt, /feed.xml, /openapi.json: Stale-While-Revalidate
- * - /api/* (authenticated REST API v1, billing, auth) and non-GET requests:
- *   Always bypass SW (network-only; never cache dynamic/authenticated traffic)
- */
-
-const SW_VERSION = '__SW_VERSION__';
-const CACHE_NAME = `radar-sw-${SW_VERSION}`;
+/* 具身纪要 (robotics.elizen.me) — Lightweight Cache Service Worker */
+const CACHE_NAME = 'radar-sw-__SW_VERSION__';
 const PRECACHE_URLS = /*__SW_PRECACHE__*/[];
-const SWR_ROOT_PATHS = new Set([
-  '/',
-  '/index.html',
-  '/llms.txt',
-  '/llms-full.txt',
-  '/feed.xml',
-  '/openapi.json',
-]);
+const SWR_ROOTS = new Set(['/', '/index.html', '/llms.txt', '/llms-full.txt', '/feed.xml', '/openapi.json']);
+let _cacheP;
+const getCache = () => (_cacheP ||= caches.open(CACHE_NAME));
 
-let _cachePromise;
-const getCache = () => (_cachePromise ||= caches.open(CACHE_NAME));
-
-self.addEventListener('install', (event) => {
+self.addEventListener('install', (e) => {
   self.skipWaiting();
-  event.waitUntil(
-    getCache().then((cache) =>
-      Promise.all(PRECACHE_URLS.map((u) => cache.add(u).catch(() => {})))
-    )
-  );
+  e.waitUntil(getCache().then((c) => Promise.all(PRECACHE_URLS.map((u) => c.add(u).catch(() => {})))));
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('radar-sw-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((ks) => Promise.all(ks.filter((k) => k.startsWith('radar-sw-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
   if (req.method !== 'GET') return;
-
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-
   const p = url.pathname;
-  // Network-only bypass for all live API (/api/v1/*, /api/leads/*, /api/billing/*, /api/auth/*) routes
   if (p.startsWith('/api/') || p.startsWith('/cdn-cgi/') || p === '/sw.js') return;
 
-  // Immutable hashed static assets, proxied video thumbnails & webfonts: Cache-First
   if (p.startsWith('/assets/') || p.startsWith('/thumb/') || p.startsWith('/fonts/')) {
-    event.respondWith(
-      getCache().then(async (cache) => {
-        const cached = await cache.match(req);
-        if (cached) return cached;
-        const fresh = await fetch(req);
-        if (fresh && fresh.ok && fresh.status === 200) {
-          cache.put(req, fresh.clone()).catch(() => {});
-        }
-        return fresh;
-      })
-    );
+    e.respondWith(getCache().then(async (c) => {
+      const hit = await c.match(req);
+      if (hit) return hit;
+      const fresh = await fetch(req);
+      if (fresh?.ok && fresh.status === 200) c.put(req, fresh.clone()).catch(() => {});
+      return fresh;
+    }));
     return;
   }
 
-  // HTML shell, public JSON snapshots (/data/standards.json, /data/framework.json, /data/theses.json, /data/taxonomy.json, etc.) & feeds
-  if (SWR_ROOT_PATHS.has(p) || p.startsWith('/data/')) {
-    const cacheKey = (p === '/' || p === '/index.html') ? new Request(`${url.origin}/`) : req;
-    event.respondWith(
-      getCache().then(async (cache) => {
-        const cached = await cache.match(cacheKey);
-        const networkPromise = fetch(req)
-          .then((fresh) => {
-            if (fresh && fresh.ok && fresh.status === 200) {
-              cache.put(cacheKey, fresh.clone()).catch(() => {});
-            }
-            return fresh;
-          })
-          .catch(() => null);
-
-        if (cached) {
-          event.waitUntil(networkPromise);
-          return cached;
-        }
-        const fresh = await networkPromise;
-        return fresh || new Response('Offline', { status: 503 });
-      })
-    );
+  if (SWR_ROOTS.has(p) || p.startsWith('/data/')) {
+    const key = (p === '/' || p === '/index.html') ? new Request(`${url.origin}/`) : req;
+    e.respondWith(getCache().then(async (c) => {
+      const hit = await c.match(key);
+      const net = fetch(req).then((r) => {
+        if (r?.ok && r.status === 200) c.put(key, r.clone()).catch(() => {});
+        return r;
+      }).catch(() => null);
+      if (hit) { e.waitUntil(net); return hit; }
+      return (await net) || new Response('Offline', { status: 503 });
+    }));
   }
 });

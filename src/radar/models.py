@@ -1,402 +1,156 @@
 """Domain models, URL validation, date/code parsing, and project identity helpers."""
-
 from __future__ import annotations
-
-import email.utils
-import functools
-import hashlib
-import html
-import re
-import unicodedata
-import urllib.parse
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
+import contextlib, email.utils, functools, hashlib, html, re, unicodedata, urllib.parse
+from dataclasses import field, make_dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
-TRACKS = ("committee", "standard", "policy", "industry", "tech")
-
-STAGE_RANK: dict[str, int] = {
-    "": 0, "前沿动态": 1, "动态": 1, "标委会动态": 1, "标准动态": 1, "政策发布": 1,
-    "产业动态": 1, "融资动态": 1, "商业化": 1, "新品发布": 1, "论文": 1, "预印本": 1, "版本发布": 1,
-    "立项申报": 2, "拟立项": 3, "立项": 4, "正在起草": 5, "起草": 5, "征求意见": 6,
-    "正在审查": 7, "报批公示": 8, "正在审批": 8, "正在批准": 8, "已发布": 9,
-    "即将实施": 10, "现行": 11, "废止": 12,
-}
-
-STATUS_NORMALIZATION: dict[str, str] = {
-    "现行有效": "现行", "现行": "现行", "有效": "现行", "即将实施": "即将实施",
-    "已发布": "已发布", "批准发布": "已发布",
-    "正在批准": "正在审批", "正在审批": "正在审批", "报批": "正在审批", "报批公示": "正在审批",
-    "正在审查": "正在审查", "审查": "正在审查",
-    "公开征求意见": "征求意见", "征求意见": "征求意见", "正在征求意见": "征求意见",
-    "正在起草": "正在起草", "起草": "正在起草",
-    "拟立项": "拟立项", "立项公示": "拟立项", "下达计划": "拟立项", "立项申报": "立项申报",
-    "已立项": "立项", "立项": "立项", "废止": "废止", "已废止": "废止", "被代替": "废止",
-}
-_STATUS_SUBSTR_ORDER: tuple[tuple[str, str], ...] = tuple(
-    sorted(STATUS_NORMALIZATION.items(), key=lambda kv: len(kv[0]), reverse=True)
-)
-
-_ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff\u00a0]")
-_HTML_TAG_RE = re.compile(r"<[^>]+>")
-_WHITESPACE_RE = re.compile(r"\s+")
-_PUNCT_STRIP_RE = re.compile(
-    r"[\s《》〈〉「」『』【】\[\]()（）{}<>\"'‘’“”,，。、.;；:：!！?？·—–\-_/\\|]+"
-)
-_UNSAFE_URL_CHARS_RE = re.compile(r"[\x00-\x20\x7f-\xa0\u200b-\u200d\ufeff\\<>\"`]")
-
+TRACKS, _CST = ("committee", "standard", "policy", "industry", "tech"), timezone(timedelta(hours=8)); STAGE_RANK: dict[str, int] = {
+    lb: r for r, g in (
+        (0, ""), (1, "前沿动态|动态|标委会动态|标准动态|政策发布|产业动态|融资动态|商业化|新品发布|论文|预印本|版本发布"),
+        (2, "立项申报"), (3, "拟立项"), (4, "立项"), (5, "正在起草|起草"), (6, "征求意见"), (7, "正在审查"),
+        (8, "报批公示|正在审批|正在批准"), (9, "已发布"), (10, "即将实施"), (11, "现行"), (12, "废止"),
+    ) for lb in g.split("|")
+}; STATUS_NORMALIZATION: dict[str, str] = {
+    a: c for sp in (
+        "现行:现行有效|有效", "即将实施", "已发布:批准发布", "正在审批:正在批准|报批|报批公示", "正在审查:审查",
+        "征求意见:公开征求意见|正在征求意见", "正在起草:起草", "拟立项:立项公示|下达计划",
+        "立项申报", "立项:已立项", "废止:已废止|被代替",
+    ) for c, _, rs in [sp.partition(":")] for a in (c, *(rs.split("|") if rs else ()))
+}; _STATUS_ORDER = tuple(sorted(STATUS_NORMALIZATION.items(), key=lambda kv: len(kv[0]), reverse=True))
+_ZW_RE, _TAG_RE, _WS_RE = re.compile(r"[\u200b\u200c\u200d\ufeff\u00a0]"), re.compile(r"<[^>]+>"), re.compile(r"\s+")
+_PUNCT_RE = re.compile(r"[\s《》〈〉「」『』【】\[\]()（）{}<>\"'‘’“”,，。、.;；:：!！?？·—–\-_/\\|]+"); _BAD_URL_RE = re.compile(r"[\x00-\x20\x7f-\xa0\u200b-\u200d\ufeff\\<>\"`]")
 _STD_CODE_RE = re.compile(
-    r"(?<![A-Za-z0-9])("
-    r"GB(?:/[TZ])?\s*\d{3,6}(?:\.\d+)?-\d{4}"
-    r"|DB\d{2}(?:/[TZ])?\s*\d{2,6}(?:\.\d+)?-\d{4}"
-    r"|[A-Z]{2,3}(?:/[TZ])?\s*\d{3,6}(?:\.\d+)?-\d{4}"
-    r"|T/[A-Z0-9]{2,12}\s*\d{1,6}(?:\.\d+)?-\d{4}"
-    r"|ISO(?:/IEC)?(?:\s+(?:TR|TS|PAS)|/TR|/TS)?\s*\d{3,6}(?:-\d+)?(?::\d{4})?"
-    r"|IEC\s*\d{4,6}(?:-\d+)?(?::\d{4})?"
-    r"|IEEE(?:\s+Std)?\s*\d{3,5}(?:\.\d+)?(?:-\d{4})?"
-    r"|ITU-T\s+[A-Z]\.\d+(?:\.\d+)*"
-    r")(?![A-Za-z0-9])",
-    re.IGNORECASE,
-)
-_PLAN_CODE_RE = re.compile(
-    r"(?<![A-Za-z0-9])(20\d{2}\d{4}-[A-Z]-\d{3}|20\d{2}-\d{3,5}[A-Z]?-[A-Z]{2,4})(?![A-Za-z0-9])",
-    re.IGNORECASE,
-)
+    r"(?<![A-Za-z0-9])(GB(?:/[TZ])?\s*\d{3,6}(?:\.\d+)?-\d{4}|DB\d{2,4}(?:/[TZ])?\s*\d{2,6}(?:\.\d+)?-\d{4}"
+    r"|(?:CNCA|[A-Z]{2,3})(?:/[TZ])?\s*\d{3,6}(?:\.\d+)?-\d{4}|T/[A-Z0-9]{2,12}\s*\d{1,6}(?:\.\d+)?-\d{4}"
+    r"|ISO(?:/IEC)?(?:\s+(?:TR|TS|PAS)|/TR|/TS|/PAS)?\s*\d{3,6}(?:-\d+)?(?::\d{4})?"
+    r"|IEC\s*\d{4,6}(?:-\d+)?(?::\d{4})?|IEEE(?:\s+Std)?\s*\d{3,5}(?:\.\d+)?(?:-\d{4})?"
+    r"|ITU-T\s+[A-Z]\.\d+(?:\.\d+)*)(?![A-Za-z0-9])", re.I,
+); _PLAN_CODE_RE = re.compile(
+    r"(?<![A-Za-z0-9])(20\d{2}\d{4}-[A-Z]-\d{3}|20\d{2}-\d{3,5}[A-Z]?-[A-Z]{2,4})(?![A-Za-z0-9])", re.I
+); _EN_MONTHS = dict(zip("jan feb mar apr may jun jul aug sep oct nov dec".split(), range(1, 13))); _EN_ALT = (
+    r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?"
+    r"|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+); _DATE_RES: tuple[tuple[re.Pattern[str], int, int, int, bool], ...] = (
+    (re.compile(r"(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})"), 1, 2, 3, False),
+    (re.compile(r"(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?"), 1, 2, 3, False),
+    (re.compile(rf"\b({_EN_ALT})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?\s*,?\s*(20\d{{2}})\b", re.I), 3, 1, 2, True),
+    (re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({_EN_ALT})\.?\s*,?\s*(20\d{{2}})\b", re.I), 3, 2, 1, True),
+    (re.compile(r"/(20[123]\d)/(0?[1-9]|1[0-2])/(\d{1,2})/"), 1, 2, 3, False),
+    (re.compile(r"/(20[123]\d)(0[1-9]|1[0-2])/(0?[1-9]|[12]\d|3[01])(?:/|$)"), 1, 2, 3, False),
+    (re.compile(r"(?:^|[/_\-t])(20[123]\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?=[/_\-.]|$)"), 1, 2, 3, False),
+    (re.compile(r"(?<!\d)(0?[1-9]|1[0-2])/(0?[1-9]|[12]\d|3[01])/(20[123]\d)(?!\d)"), 3, 1, 2, False),
+); _DASH_TRANS = str.maketrans({"—": "-", "–": "-", "－": "-", "−": "-"}); _CODE_PREFIX_SPACE_RE = re.compile(
+    r"^(GB(?:/[TZ])?|DB\d{2,4}/[TZ]|ISO(?:/IEC)?(?:[\s/](?:TR|TS|PAS))?|IEC|IEEE(?:\s+STD)?|(?:CNCA|[A-Z]{2,3})/[TZ]"
+    r"|DB\d{2}(?=\d{2,6}(?:\.\d+)?-\d{4}$)|T/[A-Z]{2,12}(?=\d{1,6}(?:\.\d+)?-\d{4}$)"
+    r"|(?:CNCA|(?!DB\d|TC\d)[A-Z]{2,3})(?=\d{3,6}(?:\.\d+)?-\d{4}$))(\d)"
+); _lf, _df = lambda: field(default_factory=list), lambda: field(default_factory=dict)
 
-_ISO_DATE_RE = re.compile(r"(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})")
-_CN_DATE_RE = re.compile(r"(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?")
-_EN_MONTHS: dict[str, int] = {
-    "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
-    "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7,
-    "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
-    "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
-}
-_EN_MONTH_ALT = "|".join(sorted(_EN_MONTHS.keys(), key=len, reverse=True))
-_EN_MDY_RE = re.compile(rf"\b({_EN_MONTH_ALT})\.?\s+(\d{{1,2}})(?:st|nd|rd|th)?\s*,?\s*(20\d{{2}})\b", re.I)
-_EN_DMY_RE = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({_EN_MONTH_ALT})\.?\s*,?\s*(20\d{{2}})\b", re.I)
-_COMPACT_URL_DATE_RE = re.compile(r"(?:^|[/_\-t])(20[123]\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?=[/_\-.]|$)")
-_SLASH_YEAR_MONTH_RE = re.compile(r"/(20[123]\d)/(0?[1-9]|1[0-2])/(\d{1,2})/")
-_URL_YM_D_RE = re.compile(r"/(20[123]\d)(0[1-9]|1[0-2])/(0?[1-9]|[12]\d|3[01])(?:/|$)")
-_US_MDY_RE = re.compile(r"(?<!\d)(0?[1-9]|1[0-2])/(0?[1-9]|[12]\d|3[01])/(20[123]\d)(?!\d)")
-_DASH_TRANS = str.maketrans({"—": "-", "–": "-", "－": "-", "−": "-"})
-_CODE_PREFIX_SPACE_RE = re.compile(r"^(GB(?:/[TZ])?|ISO(?:/IEC)?(?:/TR|/TS)?|IEC|[A-Z]{2,3}/[TZ])(\d)")
+def _src_from_dict(cls: Any, d: dict[str, Any]) -> Any:
+    s = lambda k, df="": str(d.get(k) or df).strip()
+    return cls(str(d["id"]).strip(), str(d["name"]).strip(), s("track", "standard").lower(), s("adapter", "html_list"),
+               s("url"), s("homepage", s("url")), s("level"), bool(d.get("enabled", True)),
+               bool(d.get("require_domain_match", True)), dict(d.get("params") or {}), s("cadence", "daily"), s("notes"))
 
+SourceConfig = make_dataclass("SourceConfig", [
+    "id", "name", "track", "adapter", "url", ("homepage", str, ""), ("level", str, ""), ("enabled", bool, True),
+    ("require_domain_match", bool, True), ("params", dict[str, Any], _df()), ("cadence", str, "daily"), ("notes", str, ""),
+], namespace={"from_dict": classmethod(_src_from_dict)}, module=__name__); RawItem = make_dataclass("RawItem", [
+    "source_id", "source_name", "track", "title", "url", ("level", str, ""), ("summary", str, ""),
+    ("published_at", str | None, None), ("std_code", str, ""), ("plan_code", str, ""), ("status", str, ""),
+    ("org", str, ""), ("drafting_orgs", list[str], _lf()), ("attachments", list[dict[str, str]], _lf()),
+    ("tags", list[str], _lf()), ("raw_payload", dict[str, Any], _df()), ("extra_text", str, ""),
+], module=__name__); AdapterResult = make_dataclass("AdapterResult", [
+    ("items", list[Any], _lf()), ("http_status", int | None, None), ("latency_ms", int, 0),
+    ("error", str | None, None), ("fetched_count", int | None, None),
+], namespace={"raw_count": property(lambda s: s.fetched_count if s.fetched_count is not None else len(s.items))}, module=__name__); NormalizedItem = make_dataclass("NormalizedItem", [
+    "project_key", "source_id", "source_name", "track", "relevance", "level", "std_code", "plan_code", "status",
+    "title", "title_norm", "summary", "org", "drafting_orgs", "published_at", "url", "attachments", "tags",
+    ("raw_payload", dict[str, Any], _df()),
+], module=__name__); StatusChange = make_dataclass("StatusChange", ["project_key", "title", "old_status", "new_status", "changed_at", "url"],
+                              module=__name__)
+SourceRunReport = make_dataclass("SourceRunReport", [
+    "source_id", "source_name", "track", "adapter", "url", "homepage", "status", "http_status", "latency_ms",
+    "fetched_count", "kept_count", "new_count", "consecutive_failures", "checked_at", "last_success", ("error", str | None, None),
+], module=__name__); UpdateReport = make_dataclass("UpdateReport", [
+    "run_id", "generated_at", "source_reports", "new_items_count", "status_changes_count",
+    "status_changes", "total_projects", "total_items", ("output_dir", str | None, None),
+], namespace={
+    "healthy_sources": property(lambda s: sum(1 for r in s.source_reports if r.status == "ok")),
+    "degraded_sources": property(lambda s: sum(1 for r in s.source_reports if r.status == "degraded")),
+    "error_sources": property(lambda s: sum(1 for r in s.source_reports if r.status == "error")),
+}, module=__name__); now_iso = lambda: datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
-@dataclass
-class SourceConfig:
-    id: str
-    name: str
-    track: str
-    adapter: str
-    url: str
-    homepage: str = ""
-    level: str = ""
-    enabled: bool = True
-    require_domain_match: bool = True
-    params: dict[str, Any] = field(default_factory=dict)
-    cadence: str = "daily"
-    notes: str = ""
+def _scache(n: int = 8192, trim: bool = False) -> Any:
+    def _d(fn: Any) -> Any:
+        c = functools.lru_cache(maxsize=n)(fn)
+        return lambda v: c(str(v).strip() if trim else str(v)) if v else ""
+    return _d
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> SourceConfig:
-        url = str(data.get("url") or "").strip()
-        return cls(
-            id=str(data["id"]).strip(),
-            name=str(data["name"]).strip(),
-            track=str(data.get("track") or "standard").strip().lower(),
-            adapter=str(data.get("adapter") or "html_list").strip(),
-            url=url,
-            homepage=str(data.get("homepage") or url).strip(),
-            level=str(data.get("level") or "").strip(),
-            enabled=bool(data.get("enabled", True)),
-            require_domain_match=bool(data.get("require_domain_match", True)),
-            params=dict(data.get("params") or {}),
-            cadence=str(data.get("cadence") or "daily").strip(),
-            notes=str(data.get("notes") or "").strip(),
-        )
-
-
-@dataclass
-class RawItem:
-    source_id: str
-    source_name: str
-    track: str
-    title: str
-    url: str
-    level: str = ""
-    summary: str = ""
-    published_at: str | None = None
-    std_code: str = ""
-    plan_code: str = ""
-    status: str = ""
-    org: str = ""
-    drafting_orgs: list[str] = field(default_factory=list)
-    attachments: list[dict[str, str]] = field(default_factory=list)
-    tags: list[str] = field(default_factory=list)
-    raw_payload: dict[str, Any] = field(default_factory=dict)
-    extra_text: str = ""
-
-
-@dataclass
-class AdapterResult:
-    items: list[RawItem] = field(default_factory=list)
-    http_status: int | None = None
-    latency_ms: int = 0
-    error: str | None = None
-    fetched_count: int | None = None
-
-    @property
-    def raw_count(self) -> int:
-        return self.fetched_count if self.fetched_count is not None else len(self.items)
-
-
-@dataclass
-class NormalizedItem:
-    project_key: str
-    source_id: str
-    source_name: str
-    track: str
-    relevance: str
-    level: str
-    std_code: str
-    plan_code: str
-    status: str
-    title: str
-    title_norm: str
-    summary: str
-    org: str
-    drafting_orgs: list[str]
-    published_at: str | None
-    url: str
-    attachments: list[dict[str, str]]
-    tags: list[str]
-    raw_payload: dict[str, Any] = field(default_factory=dict)
-
-
-@dataclass
-class StatusChange:
-    project_key: str
-    title: str
-    old_status: str
-    new_status: str
-    changed_at: str
-    url: str
-
-
-@dataclass
-class SourceRunReport:
-    source_id: str
-    source_name: str
-    track: str
-    adapter: str
-    url: str
-    homepage: str
-    status: str
-    http_status: int | None
-    latency_ms: int
-    fetched_count: int
-    kept_count: int
-    new_count: int
-    consecutive_failures: int
-    checked_at: str
-    last_success: str | None
-    error: str | None = None
-
-
-@dataclass
-class UpdateReport:
-    run_id: int
-    generated_at: str
-    source_reports: list[SourceRunReport]
-    new_items_count: int
-    status_changes_count: int
-    status_changes: list[StatusChange]
-    total_projects: int
-    total_items: int
-    output_dir: str | None = None
-
-    @property
-    def healthy_sources(self) -> int:
-        return sum(1 for r in self.source_reports if r.status == "ok")
-
-    @property
-    def degraded_sources(self) -> int:
-        return sum(1 for r in self.source_reports if r.status == "degraded")
-
-    @property
-    def error_sources(self) -> int:
-        return sum(1 for r in self.source_reports if r.status == "error")
-
-
-def now_iso() -> str:
-    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
-
-
-@functools.lru_cache(maxsize=8192)
-def _strip_html_cached(raw: str) -> str:
-    cleaned = html.unescape(_HTML_TAG_RE.sub(" ", raw))
-    return _WHITESPACE_RE.sub(" ", _ZERO_WIDTH_RE.sub(" ", cleaned)).strip()
-
-
-def strip_html(text: str | None) -> str:
-    return _strip_html_cached(str(text)) if text else ""
-
-
+@_scache(8192)
+def strip_html(raw: str) -> str:
+    return _WS_RE.sub(" ", _ZW_RE.sub(" ", html.unescape(_TAG_RE.sub(" ", raw)))).strip()
 def clean_text(text: str | None, max_len: int | None = None) -> str:
-    cleaned = strip_html(text)
-    if max_len is not None and len(cleaned) > max_len:
-        return cleaned[: max_len - 1].rstrip() + "…"
-    return cleaned
-
-
-@functools.lru_cache(maxsize=8192)
-def _safe_url_cached(candidate: str) -> str:
-    if not candidate or _UNSAFE_URL_CHARS_RE.search(candidate):
+    c = strip_html(text)
+    return (c[: max_len - 1].rstrip() + "…") if (max_len is not None and len(c) > max_len) else c
+@_scache(8192, trim=True)
+def safe_url(cand: str) -> str:
+    if not cand or _BAD_URL_RE.search(cand):
         return ""
     try:
-        parsed = urllib.parse.urlsplit(candidate)
-        port = parsed.port
+        p = urllib.parse.urlsplit(cand); port, sc, h = p.port, p.scheme.lower(), p.hostname
     except ValueError:
         return ""
-    scheme = parsed.scheme.lower()
-    if scheme not in ("http", "https") or not parsed.netloc or "@" in parsed.netloc:
+    if sc not in ("http", "https") or not p.netloc or "@" in p.netloc or not h or (port is not None and not (0 <= port <= 65535)):
         return ""
-    hostname = parsed.hostname
-    if not hostname or (port is not None and not (0 <= port <= 65535)):
-        return ""
-    host_str = f"[{hostname.lower()}]" if ":" in hostname else hostname.lower()
-    default_port = 80 if scheme == "http" else 443
-    netloc = host_str if (port is None or port == default_port) else f"{host_str}:{port}"
-    return urllib.parse.urlunsplit((scheme, netloc, parsed.path or "/", parsed.query, parsed.fragment))
-
-
-def safe_url(url: str | None) -> str:
-    return _safe_url_cached(str(url).strip()) if url else ""
-
-
-@functools.lru_cache(maxsize=4096)
-def _normalize_code_cached(raw: str) -> str:
-    text = unicodedata.normalize("NFKC", _strip_html_cached(raw)).translate(_DASH_TRANS)
-    text = _WHITESPACE_RE.sub(" ", text).strip().upper()
-    text = re.sub(r"\s*/\s*", "/", text)
-    text = re.sub(r"\s*-\s*", "-", text)
-    text = re.sub(r"\s*:\s*", ":", text)
-    return _CODE_PREFIX_SPACE_RE.sub(r"\1 \2", text)
-
-
-def normalize_code(code: str | None) -> str:
-    return _normalize_code_cached(str(code)) if code else ""
-
-
-def normalize_title_key(title: str | None) -> str:
-    return _PUNCT_STRIP_RE.sub("", strip_html(title).lower())
-
-
-@functools.lru_cache(maxsize=2048)
-def _normalize_status_cached(raw: str) -> str:
-    text = _strip_html_cached(raw)
-    if not text or text.isdigit():
-        return ""
-    if text in STATUS_NORMALIZATION:
-        return STATUS_NORMALIZATION[text]
-    for key, canonical in _STATUS_SUBSTR_ORDER:
-        if key in text:
-            return canonical
-    return text
-
-
-def normalize_status(status: str | None) -> str:
-    return _normalize_status_cached(str(status)) if status else ""
-
-
-def stage_rank(status: str | None) -> int:
-    return STAGE_RANK.get(normalize_status(status), 1 if status else 0)
-
-
+    hs = f"[{h.lower()}]" if ":" in h else h.lower(); netloc = hs if (port in (None, 80 if sc == "http" else 443)) else f"{hs}:{port}"
+    return urllib.parse.urlunsplit((sc, netloc, p.path or "/", p.query, p.fragment))
+@_scache(4096)
+def normalize_code(raw: str) -> str:
+    t = _WS_RE.sub(" ", unicodedata.normalize("NFKC", strip_html(raw)).translate(_DASH_TRANS)).strip().upper()
+    return _CODE_PREFIX_SPACE_RE.sub(r"\1 \2", re.sub(r"^IEEESTD(?=\s|\d)", "IEEE STD", re.sub(r"\s*([/:-])\s*", r"\1", t)))
+normalize_title_key = lambda title=None: _PUNCT_RE.sub("", strip_html(title).lower())
+@_scache(2048)
+def normalize_status(raw: str) -> str:
+    t = strip_html(raw)
+    return "" if (not t or t.isdigit()) else (STATUS_NORMALIZATION.get(t) or next((c for k, c in _STATUS_ORDER if k in t), t))
+stage_rank = lambda status=None: STAGE_RANK.get(normalize_status(status), 1 if status else 0)
 def extract_codes_from_text(text: str | None) -> tuple[str, str]:
-    if not text:
-        return "", ""
-    cleaned = strip_html(text)
-    std_m = _STD_CODE_RE.search(cleaned)
-    plan_m = _PLAN_CODE_RE.search(cleaned)
-    return (normalize_code(std_m.group(1)) if std_m else "", normalize_code(plan_m.group(1)) if plan_m else "")
-
-
+    c = strip_html(text); sm, pm = (_STD_CODE_RE.search(c), _PLAN_CODE_RE.search(c)) if c else (None, None)
+    return (normalize_code(sm.group(1)) if sm else "", normalize_code(pm.group(1)) if pm else "")
 def compute_project_key(std_code: str = "", plan_code: str = "", title: str = "", url: str = "") -> str:
-    norm_std = normalize_code(std_code)
-    if norm_std:
-        return f"std:{norm_std}"
-    norm_plan = normalize_code(plan_code)
-    if norm_plan:
-        return f"plan:{norm_plan}"
-    title_key = normalize_title_key(title)
-    if title_key:
-        return f"title:{hashlib.sha1(title_key.encode('utf-8')).hexdigest()[:16]}"
-    return f"url:{hashlib.sha1((url or '').encode('utf-8')).hexdigest()[:16]}"
-
-
-def _valid_ymd(year: int, month: int, day: int) -> str | None:
-    if not (2000 <= year <= 2035 and 1 <= month <= 12 and 1 <= day <= 31):
-        return None
-    try:
-        return datetime(year, month, day).strftime("%Y-%m-%d")
-    except ValueError:
-        return None
-
-
+    ns, np, tk = normalize_code(std_code), normalize_code(plan_code), normalize_title_key(title); h16 = lambda s: hashlib.sha1(s.encode("utf-8")).hexdigest()[:16]
+    return f"std:{ns}" if ns else (f"plan:{np}" if np else (f"title:{h16(tk)}" if tk else f"url:{h16(url or '')}"))
+def _ymd(y: int, m: int, d: int) -> str | None:
+    if 2000 <= y <= 2035 and 1 <= m <= 12 and 1 <= d <= 31:
+        with contextlib.suppress(ValueError):
+            return datetime(y, m, d).strftime("%Y-%m-%d")
+    return None
 def parse_date(value: Any) -> str | None:
-    if value is None:
+    if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
         ts = float(value) / 1000.0 if float(value) > 1e12 else float(value)
-        return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d") if 946684800 <= ts <= 2082758400 else None
-    text = str(value).strip()
-    if not text:
+        return datetime.fromtimestamp(ts, tz=_CST).strftime("%Y-%m-%d") if 946684800 <= ts <= 2082758400 else None
+    if not (t := str(value).strip()):
         return None
-    if text.isdigit() and len(text) in (10, 13):
-        return parse_date(int(text))
-    for rx in (_ISO_DATE_RE, _CN_DATE_RE):
-        m = rx.search(text)
-        if m and (ymd := _valid_ymd(int(m.group(1)), int(m.group(2)), int(m.group(3)))):
-            return ymd
-    if any(ch.isalpha() for ch in text):
-        if len(text) >= 12:
-            try:
-                dt = email.utils.parsedate_to_datetime(text)
-                if dt is not None and (ymd := _valid_ymd(dt.year, dt.month, dt.day)):
-                    return ymd
-            except (TypeError, ValueError, IndexError):
-                pass
-        if (m := _EN_MDY_RE.search(text)) and (mo := _EN_MONTHS.get(m.group(1).lower())):
-            if ymd := _valid_ymd(int(m.group(3)), mo, int(m.group(2))):
-                return ymd
-        if (m := _EN_DMY_RE.search(text)) and (mo := _EN_MONTHS.get(m.group(2).lower())):
-            if ymd := _valid_ymd(int(m.group(3)), mo, int(m.group(1))):
-                return ymd
-    for rx in (_SLASH_YEAR_MONTH_RE, _URL_YM_D_RE, _COMPACT_URL_DATE_RE):
-        m = rx.search(text)
-        if m and (ymd := _valid_ymd(int(m.group(1)), int(m.group(2)), int(m.group(3)))):
-            return ymd
-    if (m := _US_MDY_RE.search(text)) and (ymd := _valid_ymd(int(m.group(3)), int(m.group(1)), int(m.group(2)))):
-        return ymd
+    if t.isdigit() and len(t) in (10, 13):
+        return parse_date(int(t))
+    has_a = any(ch.isalpha() for ch in t)
+    if has_a and len(t) >= 12 and not any("\u4e00" <= ch <= "\u9fff" for ch in t[:24]):
+        with contextlib.suppress(TypeError, ValueError, IndexError):
+            if (dt := email.utils.parsedate_to_datetime(t)) and (v := _ymd(dt.year, dt.month, dt.day)):
+                return v
+    for rx, yi, mi, di, en_m in _DATE_RES:
+        if (not en_m or has_a) and (m := rx.search(t)):
+            mo = _EN_MONTHS[m.group(mi)[:3].lower()] if en_m else int(m.group(mi))
+            if v := _ymd(int(m.group(yi)), mo, int(m.group(di))):
+                return v
     return None
-
-
-def dedupe_str_list(values: list[str]) -> list[str]:
-    seen: set[str] = set()
-    out: list[str] = []
-    for v in values:
-        if (c := clean_text(v)) and c not in seen:
-            seen.add(c)
-            out.append(c)
-    return out
-
-
+dedupe_str_list = lambda values: list(dict.fromkeys(c for v in values if (c := clean_text(v))))
 def dedupe_attachments(attachments: list[dict[str, str]]) -> list[dict[str, str]]:
-    seen: set[str] = set()
-    out: list[dict[str, str]] = []
-    for att in attachments:
-        if (u := safe_url(att.get("url"))) and u not in seen:
-            seen.add(u)
-            out.append({"label": clean_text(att.get("label")) or "相关附件", "url": u})
+    seen, out = set(), []
+    for a in attachments:
+        if (u := safe_url(a.get("url"))) and u not in seen:
+            seen.add(u); out.append({"label": clean_text(a.get("label")) or "相关附件", "url": u})
     return out

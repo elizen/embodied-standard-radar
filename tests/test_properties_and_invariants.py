@@ -871,6 +871,251 @@ class TestFormalInvariantsAndHistoricalBugs(unittest.TestCase):
 
         forall(gen_paper_text, check_paper, examples=100)
 
+    # ------------------------------------------------------------------
+    # Invariants I16c, I17, I19, I20, I22 & Remaining Historical Commits
+    # (6169fb0, 031a27c, 4e07127, 90859e6, 549d13b, Storage Transaction Atomicity)
+    # ------------------------------------------------------------------
+
+    def test_invariant_i16c_exporter_standards_analytics_excludes_expired_deadlines(self) -> None:
+        from radar.exporter import _build_standards_analytics, _collect_open_deadlines
+
+        ref_ts = "2026-12-29T12:00:00+08:00"
+        dates_pool = [
+            ("2024-05-01", False),
+            ("2025-12-31", False),
+            ("2026-12-28", False),
+            ("2026-02-31", False),
+            ("2026-99-99", False),
+            ("2026-12-29", True),
+            ("2026-12-30", True),
+            ("2027-01-15", True),
+            ("2027-03-01", True),
+        ]
+
+        def gen_std_pool(rng: random.Random) -> list[dict[str, Any]]:
+            n = rng.randint(1, 25)
+            out = []
+            for i in range(n):
+                dl_str, is_open = rng.choice(dates_pool)
+                out.append(
+                    {
+                        "id": f"std-{i}",
+                        "project_key": f"std-{i}",
+                        "track": "standard",
+                        "relevance": "core",
+                        "status": "征求意见",
+                        "title": f"人形机器人安全规范 第{i}部分",
+                        "plan_code": f"2026-{1000 + i}T-SJ",
+                        "org": "SAC/TC591",
+                        "summary": f"公开征求意见（截止 {dl_str}）",
+                        "_expect_open": is_open,
+                    }
+                )
+            return out
+
+        def check_deadlines(pool: list[dict[str, Any]]) -> None:
+            expected_count = sum(1 for x in pool if x["_expect_open"])
+            an = _build_standards_analytics(pool, ref_ts)
+            col = _collect_open_deadlines(pool, ref_ts)
+            self.assertEqual(len(an["deadlines"]), expected_count)
+            self.assertEqual(len(col), expected_count)
+            for seq in (an["deadlines"], col):
+                prev_key = (-1, "")
+                for d in seq:
+                    self.assertGreaterEqual(d["days_left"], 0)
+                    self.assertGreaterEqual(d["deadline"], "2026-12-29")
+                    cur_key = (d["days_left"], d["deadline"])
+                    self.assertGreaterEqual(cur_key, prev_key)
+                    prev_key = cur_key
+
+        forall(gen_std_pool, check_deadlines, examples=80)
+
+    def test_invariant_i17_python_gfm_table_column_arity_conservation(self) -> None:
+        from radar.framework import build_framework_payload, format_framework_markdown
+        from radar.taxonomy import _md_tbl, build_taxonomy_payload, evaluate_compliance
+
+        nasty_cells = [
+            "A | B | C",
+            "第一行\n第二行\r\n第三行",
+            "|首尾竖线|",
+            "[链接](https://std.samr.gov.cn/a|b)",
+            "正常单元格",
+        ]
+
+        def assert_gfm_arity(md: str) -> None:
+            expected_cols: int | None = None
+            tables_seen = 0
+            for ln in md.splitlines():
+                t = ln.strip()
+                if t.startswith("|") and t.endswith("|"):
+                    cols = len(t[1:-1].split("|"))
+                    if expected_cols is None:
+                        expected_cols = cols
+                        tables_seen += 1
+                    else:
+                        self.assertEqual(cols, expected_cols, f"GFM arity broken on line: {t!r}")
+                else:
+                    expected_cols = None
+            self.assertGreaterEqual(tables_seen, 1)
+
+        def gen_rows(rng: random.Random) -> list[tuple[str, str, str, str]]:
+            return [tuple(rng.choice(nasty_cells) for _ in range(4)) for _ in range(rng.randint(1, 8))]  # type: ignore[misc]
+
+        forall(
+            gen_rows,
+            lambda rows: assert_gfm_arity("\n".join(_md_tbl(("C1", "C2", "C3", "C4"), rows))),
+            examples=80,
+        )
+
+        # Verify evaluate_compliance & format_framework_markdown preserve GFM arity with adversarial items
+        adv_items = [
+            {
+                "id": "adv-1",
+                "track": "standard",
+                "relevance": "core",
+                "std_code": "ISO 10218-1:2025",
+                "status": "拟立项|公示\n换行",
+                "title": "人形机器人 | 电气安全\n测试要求",
+                "summary": "截止 2027-01-20 | 重点核查",
+                "org": "TC591 | WG1\n分组",
+            }
+        ]
+        tax = build_taxonomy_payload(adv_items, "2026-12-29")
+        comp = evaluate_compliance(tax, morphology="biped_humanoid", market="eu")
+        assert_gfm_arity(comp["markdown"])
+        fw = build_framework_payload(adv_items, generated_at="2026-12-29T12:00:00+08:00")
+        assert_gfm_arity(format_framework_markdown(fw, section="overview"))
+
+    def test_invariant_i19_parse_date_cst_epoch_consistency(self) -> None:
+        from datetime import datetime, timedelta, timezone
+        from radar.models import parse_date
+
+        cst = timezone(timedelta(hours=8))
+        # Explicit regression for Counterexample I19: 2026-12-29 00:00:00+08:00 == 1798473600s
+        self.assertEqual(parse_date(1798473600), "2026-12-29")
+        self.assertEqual(parse_date(1798473600000), "2026-12-29")
+        self.assertEqual(parse_date("1798473600000"), "2026-12-29")
+
+        base = datetime(2028, 1, 1, 0, 0, 0, tzinfo=cst)
+        for day_offset in range(366):
+            for hour, minute, sec in ((0, 0, 0), (7, 59, 59), (23, 59, 59)):
+                dt = base + timedelta(days=day_offset, hours=hour, minutes=minute, seconds=sec)
+                ymd = dt.strftime("%Y-%m-%d")
+                ts_sec = int(dt.timestamp())
+                ts_ms = ts_sec * 1000
+                self.assertEqual(parse_date(ts_sec), ymd)
+                self.assertEqual(parse_date(ts_ms), ymd)
+                self.assertEqual(parse_date(str(ts_sec)), ymd)
+                self.assertEqual(parse_date(str(ts_ms)), ymd)
+
+    def test_invariant_i20_normalize_code_equivalence_classes(self) -> None:
+        prefixes = [
+            "GB", "GB/T", "GB/Z", "SJ/T", "JB/T", "YD/T", "QB/T",
+            "JB", "SJ", "YD", "QB", "CNCA",
+            "DB11/T", "DB31/T", "DB4403/T", "DB11",
+            "T/CESA", "T/CECS", "T/CIE",
+            "ISO", "ISO/IEC", "IEC", "IEEE", "IEEE STD",
+        ]
+
+        def gen_code_pair(rng: random.Random) -> tuple[str, str]:
+            pfx = rng.choice(prefixes)
+            num = rng.randint(100, 59999)
+            part = f".{rng.randint(1, 9)}" if rng.random() < 0.35 else ""
+            yr = rng.randint(2018, 2027)
+            sep = ":" if pfx in ("ISO", "ISO/IEC", "IEC") and rng.random() < 0.5 else "-"
+            spaced = f"{pfx} {num}{part}{sep}{yr}"
+            compact_pfx = pfx.replace("IEEE STD", "IEEESTD")
+            compact = f"{compact_pfx}{num}{part}{sep}{yr}"
+            # Inject random fullwidth digits / em-dash on compact variant
+            fw_compact = compact.replace("-", "—")
+            return spaced, fw_compact
+
+        def check_equiv(pair: tuple[str, str]) -> None:
+            spaced, compact = pair
+            self.assertEqual(
+                normalize_code(compact),
+                normalize_code(spaced),
+                f"Code equivalence split: {compact!r} -> {normalize_code(compact)!r} != {normalize_code(spaced)!r}",
+            )
+            self.assertEqual(
+                compute_project_key(std_code=compact),
+                compute_project_key(std_code=spaced),
+            )
+
+        forall(gen_code_pair, check_equiv, examples=220)
+
+    def test_invariant_i22_billing_source_hygiene_stage_isolation_and_tx_atomicity(self) -> None:
+        from radar.adapters import ADAPTER_REGISTRY
+        from radar.cli import _BILLING_TIERS
+
+        # 1. Counterexample I22 & 549d13b: CLI _BILLING_TIERS matches free/299/2999 & never leaks free weekly/API
+        self.assertEqual([(t["id"], t["price_cny"], t["seats"]) for t in _BILLING_TIERS], [
+            ("free", 0, 1),
+            ("pro_annual", 299, 1),
+            ("team_enterprise", 2999, 10),
+        ])
+        free_features_str = " ".join(_BILLING_TIERS[0]["features"])
+        self.assertNotIn("周报", free_features_str)
+        self.assertNotIn("开放数据接口", free_features_str)
+
+        # 2. Historical commits 6169fb0 / e1b86e7: source registry & WAF-blocked import-ai guard
+        cfg = load_config()
+        by_id = {s.id: s for s in cfg.sources}
+        if "import-ai" in by_id:
+            self.assertFalse(by_id["import-ai"].enabled, "WAF-blocked import-ai must stay disabled (6169fb0)")
+        for s in cfg.sources:
+            self.assertIn(s.adapter, ADAPTER_REGISTRY, f"Unknown adapter on {s.id}: {s.adapter}")
+            if s.enabled:
+                self.assertTrue(bool(safe_url(s.url)), f"Enabled source {s.id} has unsafe/invalid URL: {s.url}")
+
+        # 3. Historical commit 90859e6: industry/tech items never infer standard lifecycle stages from prose
+        non_std_src_ind = SourceConfig(id="s-ind", name="IndustrySrc", track="industry", adapter="atom_rss", url="https://example.com/rss")
+        non_std_src_tech = SourceConfig(id="s-tech", name="TechSrc", track="tech", adapter="arxiv_api", url="https://arxiv.org/api/query")
+        std_stages = {"立项申报", "拟立项", "立项", "正在起草", "征求意见", "正在审查", "正在审批", "即将实施", "现行", "废止"}
+        for src in (non_std_src_ind, non_std_src_tech):
+            raw = RawItem(
+                source_id=src.id,
+                source_name=src.name,
+                track=src.track,
+                title="人形机器人端到端VLA大模型产线立项与公开征求意见现行方案报批",
+                url=f"https://example.com/{src.track}/1",
+                summary="包含立项公示、征求意见、正在审批、批准发布与现行有效等词汇",
+            )
+            norm = classify_item(raw, src, cfg.filtering)
+            self.assertIsNotNone(norm)
+            assert norm is not None
+            self.assertNotIn(norm.status, std_stages, f"Track {src.track} falsely inferred standard stage {norm.status!r}")
+
+        # 4. RadarStorage.transaction() ACID atomicity & cache coherence on rollback vs commit
+        with tempfile.TemporaryDirectory() as td:
+            with RadarStorage(Path(td) / "tx.db") as st:
+                st.sync_sources([non_std_src_tech])
+                rid = st.start_run(1)
+                self.assertEqual(st.count_projects(), 0)
+                with self.assertRaises(RuntimeError):
+                    with st.transaction():
+                        for i in range(15):
+                            it = NormalizedItem(
+                                f"title:tx{i:04d}", "s-tech", "TechSrc", "tech", "core", "论文",
+                                "", "", "论文", f"具身智能测试论文 #{i}", f"具身智能测试论文{i}",
+                                "", "Lab", [], "2026-12-29", f"https://example.com/tx/{i}", [], [],
+                            )
+                            st.upsert_item(it, run_id=rid)
+                        raise RuntimeError("simulated mid-batch crash")
+                self.assertEqual(st.count_projects(), 0, "Failed transaction must roll back 100% of batch writes")
+                self.assertEqual(len(st.list_projects()), 0)
+
+                with st.transaction():
+                    for i in range(15):
+                        it = NormalizedItem(
+                            f"title:ok{i:04d}", "s-tech", "TechSrc", "tech", "core", "论文",
+                            "", "", "论文", f"具身智能提交论文 #{i}", f"具身智能提交论文{i}",
+                            "", "Lab", [], "2026-12-29", f"https://example.com/ok/{i}", [], [],
+                        )
+                        st.upsert_item(it, run_id=rid)
+                self.assertEqual(st.count_projects(), 15)
+                self.assertEqual(len(st.list_projects()), 15)
+
 
 if __name__ == "__main__":
     unittest.main()
