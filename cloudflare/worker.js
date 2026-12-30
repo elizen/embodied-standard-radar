@@ -9,7 +9,8 @@ const API_V1_PRO = { "/api/v1/pro/standards": "pro-standards.json", "/api/v1/pro
 const FONT_RE = /^\/fonts\/s\/(notoserifsc|inter|newsreader|ibmplexmono)\/v[0-9]+\/[A-Za-z0-9._-]+\.woff2$/; const DEADLINE_RE = /截止\s*(\d{4}-\d{2}-\d{2})/;
 const MAX_BYTES = 16 * 1024 * 1024, SESSION_COOKIE = "radar_pro_session", PRO_UPGRADE_URL = "https://robotics.elizen.me/?subscribe=1";
 const DATA_CC = "public, max-age=120, s-maxage=1800, stale-while-revalidate=3600"; const API1_CC = "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
-const HTML_CC = "public, max-age=30, s-maxage=1800, stale-while-revalidate=3600";
+const HTML_CC = "public, max-age=30, s-maxage=120, stale-while-revalidate=300", SSR_CACHE_PATH = "/__ssr_v4";
+const rootCacheReq = (origin) => new Request(`${origin}${SSR_CACHE_PATH}`, { method: "GET" });
 const STRIPE_TOL = 300, LICENSE_DAYS = 366, CLAIM_TTL = 86400, ORDER_TTL = 604800, WH_DONE_TTL = 90 * 86400; const SOFT_TTL = 60_000, HARD_TTL = 1_800_000, AUTH_TTL = 30_000;
 const GUIDELINE_FB = "工信部联科〔2026〕285号《国家人形机器人产业标准体系建设指南（2026版）》"; const SEC_HDRS = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin" };
 const API1_HDRS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": API1_CC, "Access-Control-Allow-Origin": "*", ...SEC_HDRS };
@@ -215,11 +216,11 @@ function renderSsrHome(boot) {
 }
 async function buildRootHtml(request, env, ctx, url, ram) {
   const now = Date.now(), tpl = ram.get("__tpl__");
-  const tplP = (tpl && now < tpl.hardExp)
+  const tplP = (tpl && now < tpl.softExp)
     ? Promise.resolve({ ok: true, html: tpl.body, baseHeaders: tpl.headersObj })
-    : fetch(new Request(`${url.origin}/index.html`, { method: "GET" }), { cf: { cacheTtl: 120, cacheEverything: true } }).catch(() => fetch(request)).then(async (r) => {
+    : fetch(new Request(`${url.origin}/index.html`, { method: "GET" }), { cf: { cacheTtl: 30, cacheEverything: true } }).catch(() => fetch(request)).then(async (r) => {
         if (!r?.ok) return { ok: false, resp: r }; const text = await r.text(), hObj = {}; r.headers.forEach((v, k) => { hObj[k] = v; });
-        ram.set("__tpl__", { body: text, headersObj: hObj, softExp: now + 60_000, hardExp: now + 300_000 });
+        ram.set("__tpl__", { body: text, headersObj: hObj, softExp: now + SOFT_TTL, hardExp: now + 300_000 });
         return { ok: true, html: text, baseHeaders: hObj }; });
   const [tplRes, bootText] = await Promise.all([tplP, env.RADAR_KV.get("bootstrap.json", { type: "text", cacheTtl: 60 }).catch(() => null)]);
   if (!tplRes?.ok) return { ok: false, resp: tplRes?.resp || fetch(request) }; let html = tplRes.html, ssrRendered = false, inlineJson = bootText;
@@ -235,7 +236,7 @@ async function buildRootHtml(request, env, ctx, url, ram) {
     if (html.includes("</body>")) { html = html.replace("</body>", `<script id="__RADAR_BOOT__" type="application/json">${String(inlineJson).replace(/<\//g, "<\\/")}</script>\n</body>`); headers.set("X-Radar-Boot", "injected"); }
   } else headers.set("X-Radar-Boot", "none"); headers.set("X-Radar-SSR", ssrRendered ? "rendered" : "none"); const headersObj = {}; headers.forEach((v, k) => { headersObj[k] = v; });
   const entry = { body: html, headersObj, softExp: now + SOFT_TTL, hardExp: now + HARD_TTL, refreshing: false }; ram.set("/", entry);
-  bg(ctx, caches.default.put(new Request(`${url.origin}/`, { method: "GET" }), new Response(html, { status: 200, headers: { ...headersObj, "X-Radar-Cache": "HIT" } })));
+  bg(ctx, caches.default.put(rootCacheReq(url.origin), new Response(html, { status: 200, headers: { ...headersObj, "X-Radar-Cache": "HIT" } })));
   return { ok: true, entry };
 }
 async function handleRootHtml(request, env, ctx, url) {
@@ -244,10 +245,10 @@ async function handleRootHtml(request, env, ctx, url) {
     if (now >= mem.softExp && !mem.refreshing) { mem.refreshing = true; bg(ctx, buildRootHtml(request, env, ctx, url, ram).finally(() => { mem.refreshing = false; })); }
     return new Response(request.method === "HEAD" ? null : mem.body, { status: 200, headers: { ...mem.headersObj, "X-Radar-Cache": "HIT", "X-Radar-Tier": "RAM", "Server-Timing": edgeTiming(t0) } });
   }
-  const cached = await caches.default.match(new Request(`${url.origin}/`, { method: "GET" }));
+  const cached = await caches.default.match(rootCacheReq(url.origin));
   if (cached) {
     const body = await cached.text(), headersObj = {}; cached.headers.forEach((v, k) => { headersObj[k] = v; });
-    ram.set("/", { body, headersObj, softExp: now + SOFT_TTL, hardExp: now + HARD_TTL, refreshing: false });
+    ram.set("/", { body, headersObj, softExp: now + 15_000, hardExp: now + HARD_TTL, refreshing: false });
     return new Response(request.method === "HEAD" ? null : body, { status: cached.status, headers: { ...headersObj, "X-Radar-Cache": "HIT", "X-Radar-Tier": "POP", "Server-Timing": edgeTiming(t0) } });
   }
   const built = await buildRootHtml(request, env, ctx, url, ram);
@@ -605,7 +606,7 @@ export default {
         const cache = caches.default, ram = getRam(env); ram.delete(`snap:${fn}`); purgeApiRam(ram);
         if (Object.prototype.hasOwnProperty.call(ROOT_TYPES, fn)) { ram.delete(`/${fn}`); bg(ctx, cache.delete(new Request(`${url.origin}/${fn}`, { method: "GET" }))); }
         if (PUBLIC_FILES.has(fn)) { ram.delete(`/data/${fn}`); bg(ctx, cache.delete(new Request(`${url.origin}/data/${fn}`, { method: "GET" }))); }
-        if (fn === "bootstrap.json" || fn === "meta.json") { ram.delete("/"); ram.delete("__tpl__"); bg(ctx, cache.delete(new Request(`${url.origin}/`, { method: "GET" }))); }
+        if (fn === "bootstrap.json" || fn === "meta.json") { ram.delete("/"); ram.delete("__tpl__"); bg(ctx, cache.delete(rootCacheReq(url.origin))); }
         console.log(JSON.stringify({ event: "sync_updated", file: fn, bytes: buf.byteLength, updatedAt }));
         return jsonResp({ ok: true, file: fn, bytes: buf.byteLength, updated_at: updatedAt });
       }
