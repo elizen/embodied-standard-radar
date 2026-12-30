@@ -15,6 +15,7 @@ import {
   FRAMEWORK_DIAGNOSES,
   safeExternalUrl,
   getYouTubeThumbFallbackChain,
+  buildYouTubeEmbedUrl,
   buildVideoPosterSvg,
   formatDateShort,
   daysUntilDeadline,
@@ -587,12 +588,17 @@ test('Property Proof I13, c8f3b80 & 1b2e3ae: appendInlineRichText XSS immunity, 
     }
   }
 
-  // Mainland China zero-YouTube & XML-well-formed inline SVG video poster property (1b2e3ae / 33343ef)
+  // Mainland China zero-YouTube default chain + overseas direct fallback + XML-well-formed word-safe SVG poster
   const chain = getYouTubeThumbFallbackChain('sGZ0QzPAPuw', { highRes: true });
   assert.equal(chain.some((u) => u.includes('ytimg.com') || u.includes('youtube.com')), false);
+  const overseasChain = getYouTubeThumbFallbackChain('sGZ0QzPAPuw', { highRes: true, allowDirect: true });
+  assert.equal(overseasChain.includes('https://i.ytimg.com/vi/sGZ0QzPAPuw/hqdefault.jpg'), true);
+  assert.equal(buildYouTubeEmbedUrl('sGZ0QzPAPuw'), 'https://www.youtube-nocookie.com/embed/sGZ0QzPAPuw?autoplay=1&rel=0');
+  assert.equal(buildYouTubeEmbedUrl('<script>alert(1)</script>'), '');
 
   const svgPayloads = [
     { title: '<script>alert("xss")</script> & "人形机器人" \'真机测试\'', org: 'A&B <Lab>', status: '精选"访谈"', effective_date: '2026-12-29' },
+    { title: 'Are the big labs about to eat robotics? — Sergey Levine', org: 'Dwarkesh Podcast', status: '大佬访谈', effective_date: '2026-12-22' },
     { title: '超长标题'.repeat(30), org: '', status: '', effective_date: '' },
     {},
   ];
@@ -608,6 +614,17 @@ test('Property Proof I13, c8f3b80 & 1b2e3ae: appendInlineRichText XSS immunity, 
       .replace(/&(?:amp|lt|gt|quot|#39);/g, '');
     assert.equal(stripped.includes('<'), false);
     assert.equal(stripped.includes('&'), false);
+  }
+  const wordPool = ['robotics', 'embodied', 'intelligence', 'humanoid', 'manipulation', 'foundation', 'teleoperation', 'locomotion'];
+  for (let t = 0; t < 40; t++) {
+    const words = Array.from({ length: 8 }, () => rng.pick(wordPool));
+    const decoded = decodeURIComponent(buildVideoPosterSvg({ title: words.join(' ') }).slice('data:image/svg+xml;charset=utf-8,'.length));
+    const textLines = [...decoded.matchAll(/<text\b[^>]*>([^<]*)<\/text>/g)].slice(1).map((m) => m[1].replace(/…$/, ''));
+    for (const ln of textLines) {
+      for (const tok of ln.split(/\s+/).filter(Boolean)) {
+        assert.equal(wordPool.some((w) => w === tok || w.startsWith(tok)), true, `Word split mid-token in SVG poster: "${tok}" in lines ${JSON.stringify(textLines)}`);
+      }
+    }
   }
 
   // CST epoch date consistency (I19 JS side)

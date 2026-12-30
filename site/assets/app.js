@@ -166,22 +166,44 @@ export function getYouTubeThumbUrl(vid, { highRes = false } = {}) {
   const c = String(vid || '').trim();
   return /^[A-Za-z0-9_-]{11}$/.test(c) ? `/thumb/${c}.jpg${highRes ? '?q=max' : ''}` : '';
 }
-export function getYouTubeThumbFallbackChain(vid, { highRes = false } = {}) {
+export function getYouTubeThumbFallbackChain(vid, { highRes = false, allowDirect = false } = {}) {
   const c = String(vid || '').trim(), s = highRes ? '?q=max' : '';
-  return /^[A-Za-z0-9_-]{11}$/.test(c) ? [`/thumb/${c}.jpg${s}`, `https://robotics.elizen.me/thumb/${c}.jpg${s}`, EDITORIAL_POSTER_FALLBACK_SVG] : [EDITORIAL_POSTER_FALLBACK_SVG];
+  if (!/^[A-Za-z0-9_-]{11}$/.test(c)) return [EDITORIAL_POSTER_FALLBACK_SVG];
+  const out = [`/thumb/${c}.jpg${s}`, `https://robotics.elizen.me/thumb/${c}.jpg${s}`];
+  if (allowDirect) out.push(`https://i.ytimg.com/vi/${c}/${highRes ? 'hqdefault' : 'mqdefault'}.jpg`);
+  out.push(EDITORIAL_POSTER_FALLBACK_SVG);
+  return out;
+}
+export function buildYouTubeEmbedUrl(vid, { autoplay = true } = {}) {
+  const c = String(vid || '').trim();
+  return /^[A-Za-z0-9_-]{11}$/.test(c) ? `https://www.youtube-nocookie.com/embed/${c}?${autoplay ? 'autoplay=1&' : ''}rel=0` : '';
+}
+function slicePosterLines(rawTitle, maxUnits = 34, maxLines = 3) {
+  const raw = String(rawTitle || '访谈与真机演示纪要').trim(), toks = raw.match(/[A-Za-z0-9_'-]+|\s+|./gu) || [], lines = []; let cur = '', units = 0;
+  for (let tok of toks) {
+    if (/^\s+$/.test(tok)) { if (cur && units + 1 <= maxUnits) { cur += ' '; units += 1; } continue; }
+    let tw = 0; for (const c of tok) tw += c.charCodeAt(0) > 255 ? 2 : 1;
+    while (tw > maxUnits) {
+      if (cur.trim()) { lines.push(cur.trim()); cur = ''; units = 0; if (lines.length >= maxLines) return lines; }
+      let part = '', pw = 0; for (const c of tok) { const cw = c.charCodeAt(0) > 255 ? 2 : 1; if (pw + cw > maxUnits) break; part += c; pw += cw; }
+      lines.push(part); tok = tok.slice(part.length); tw -= pw;
+      if (lines.length >= maxLines) { if (tok) lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, -1)}…`; return lines; }
+    }
+    if (!tok) continue;
+    if (units + tw > maxUnits && cur.trim()) {
+      lines.push(cur.trim()); if (lines.length >= maxLines) { lines[maxLines - 1] = `${lines[maxLines - 1].replace(/…$/, '').slice(0, -1)}…`; return lines; }
+      cur = tok; units = tw;
+    } else { cur += tok; units += tw; }
+  }
+  if (cur.trim() && lines.length < maxLines) lines.push(cur.trim());
+  return lines.length ? lines : ['访谈与真机演示纪要'];
 }
 export function buildVideoPosterSvg(v) {
   const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  const raw = String(v?.title || '访谈与真机演示纪要').trim(), lines = []; let cur = '', units = 0;
-  for (const ch of raw) {
-    const w = ch.charCodeAt(0) > 255 ? 2 : 1;
-    if (units + w > 34) { lines.push(cur.trim()); cur = ch; units = w; if (lines.length >= 3) break; } else { cur += ch; units += w; }
-  }
-  if (cur.trim() && lines.length < 3) lines.push(cur.trim()); else if (cur.trim() && lines.length === 3) lines[2] = `${lines[2].slice(0, -1)}…`;
-  const eyebrow = [esc(v?.org || v?.source_name || '具身纪要'), esc(v?.status || '精选访谈'), esc(formatDateShort(v?.effective_date || v?.published_at || ''))].filter(Boolean).join(' · ');
-  const startY = lines.length === 1 ? 182 : (lines.length === 2 ? 162 : 144);
+  const lines = slicePosterLines(v?.title), eyebrow = [esc(v?.org || v?.source_name || '具身纪要'), esc(v?.status || '精选访谈'), esc(formatDateShort(v?.effective_date || v?.published_at || ''))].filter(Boolean).join(' · ');
+  const startY = lines.length === 1 ? 186 : (lines.length === 2 ? 166 : 146);
   const tspans = lines.map((ln, i) => `<text x="44" y="${startY + i * 40}" fill="#F4F3EF" font-size="25" font-weight="500" font-family="-apple-system,PingFang SC,Microsoft YaHei,sans-serif">${esc(ln)}</text>`).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#121210"/><rect x="18" y="18" width="604" height="324" rx="8" fill="none" stroke="#FFFFFF" stroke-opacity="0.12"/><line x1="44" y1="82" x2="596" y2="82" stroke="#FFFFFF" stroke-opacity="0.08"/><line x1="44" y1="286" x2="596" y2="286" stroke="#FFFFFF" stroke-opacity="0.08"/><circle cx="50" cy="54" r="4.5" fill="#E28B5B"/><text x="64" y="59" fill="#A3A19A" font-size="13" font-family="ui-monospace,SF Mono,Menlo,monospace">${eyebrow}</text>${tspans}<text x="44" y="316" fill="#8E8C85" font-size="12.5" font-family="-apple-system,PingFang SC,Microsoft YaHei,sans-serif">图文摘要卡片 · 点击查阅中文核心要点</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#121210"/><rect x="18" y="18" width="604" height="324" rx="8" fill="none" stroke="#FFFFFF" stroke-opacity="0.12"/><line x1="44" y1="82" x2="596" y2="82" stroke="#FFFFFF" stroke-opacity="0.08"/><circle cx="50" cy="54" r="4.5" fill="#E28B5B"/><text x="64" y="59" fill="#A3A19A" font-size="13" font-family="ui-monospace,SF Mono,Menlo,monospace">${eyebrow}</text>${tspans}</svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 export function formatDateShort(raw) {
@@ -961,7 +983,62 @@ function bootApp() {
     h('div', { cls: 'gate-overlay-wrap' }, h('div', { cls: 'gate-card' }, el('div', 'gate-kicker', kicker), el('h3', 'gate-title', title), el('p', 'gate-desc', desc), h('div', { cls: 'gate-actions' },
         h('button', { cls: 'gate-primary', onclick: () => openSubModal() }, '¥299/年 立即订阅解锁 →'),
         h('button', { cls: 'gate-secondary', onclick: () => { openSubModal(); setTimeout(() => document.getElementById('sub-key-input')?.focus(), 60); } }, '输入已有订阅码'),),)),);
-  const makeStaticVideoPosterImg = (v, lazy = false) => h('img', { src: buildVideoPosterSvg(v), alt: v?.title || '访谈与真机视频卡片', decoding: 'async', ...(lazy ? { loading: 'lazy' } : {}) });
+  let _ytState = null, _ytCheckedAt = 0, _ytProbeP = null;
+  try {
+    const c = JSON.parse(sessionStorage.getItem('radar_yt_reach_v1') || 'null');
+    if (c && typeof c.ok === 'boolean' && Date.now() - Number(c.ts || 0) < (c.ok ? 1800_000 : 30_000)) { _ytState = c.ok; _ytCheckedAt = Number(c.ts); }
+  } catch { /* ignore */ }
+  function probeYouTubeAccess(force = false) {
+    const now = Date.now();
+    if (!force && _ytState !== null && now - _ytCheckedAt < (_ytState ? 1800_000 : 30_000)) return Promise.resolve(_ytState);
+    if (_ytProbeP) return _ytProbeP;
+    if (typeof Image !== 'function') return Promise.resolve(false);
+    _ytProbeP = new Promise((resolve) => {
+      let done = false; const img = new Image();
+      const finish = (ok) => {
+        if (done) return; done = true; img.onload = null; img.onerror = null; if (!ok) { try { img.src = ''; } catch { /* ignore */ } }
+        _ytState = ok; _ytCheckedAt = Date.now(); _ytProbeP = null;
+        try { sessionStorage.setItem('radar_yt_reach_v1', JSON.stringify({ ok, ts: _ytCheckedAt })); } catch { /* ignore */ }
+        resolve(ok);
+      };
+      const timer = setTimeout(() => finish(false), 1600);
+      img.onload = () => { clearTimeout(timer); finish(img.naturalWidth > 0); };
+      img.onerror = () => { clearTimeout(timer); finish(false); };
+      img.referrerPolicy = 'no-referrer'; img.src = `https://www.youtube.com/favicon.ico?_=${now.toString(36)}`;
+    });
+    return _ytProbeP;
+  }
+  function bindVideoThumbFallback(img, v, highRes = false) {
+    const vid = String(v?.video_id || parseYouTubeId(v?.url || '') || '').trim();
+    const applyPoster = () => { img.closest?.('.fp-video-thumb, .vf-player-box, .vg-thumb')?.classList.add('is-poster-fb'); img.src = buildVideoPosterSvg(v); };
+    if (!/^[A-Za-z0-9_-]{11}$/.test(vid)) { applyPoster(); return img; }
+    const s = highRes ? '?q=max' : '', cands = window.location.hostname !== 'robotics.elizen.me' ? [`https://robotics.elizen.me/thumb/${vid}.jpg${s}`] : [];
+    let idx = 0, directTried = false, settled = false;
+    const onErr = () => {
+      if (settled) return; if (idx < cands.length) { img.src = cands[idx++]; return; }
+      if (!directTried) {
+        directTried = true;
+        probeYouTubeAccess().then((ok) => {
+          if (settled) return;
+          if (ok) { cands.push(`https://i.ytimg.com/vi/${vid}/${highRes ? 'hqdefault' : 'mqdefault'}.jpg`); if (idx < cands.length) { img.src = cands[idx++]; return; } }
+          settled = true; applyPoster();
+        }); return;
+      }
+      settled = true; applyPoster();
+    };
+    img.addEventListener('error', onErr);
+    if (img.complete && img.naturalWidth === 0 && !String(img.getAttribute('src') || '').startsWith('data:')) onErr();
+    return img;
+  }
+  function makeVideoThumbImg(v, { highRes = false, lazy = false } = {}) {
+    const vid = String(v?.video_id || parseYouTubeId(v?.url || '') || '').trim(), primary = getYouTubeThumbUrl(vid, { highRes });
+    const img = h('img', { src: primary || buildVideoPosterSvg(v), alt: v?.title || '访谈与真机视频封面', decoding: 'async', ...(lazy ? { loading: 'lazy' } : {}) });
+    return primary ? bindVideoThumbFallback(img, v, highRes) : img;
+  }
+  function makeYouTubeIframe(v) {
+    const src = buildYouTubeEmbedUrl(v?.video_id || parseYouTubeId(v?.url || ''));
+    return src ? h('iframe', { src, title: v?.title || '视频播放', allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share', allowFullscreen: true, referrerPolicy: 'strict-origin-when-cross-origin' }) : makeVideoThumbImg(v, { highRes: true });
+  }
   function makeLiveFeedRow(it, edNotes = {}, deltaMap = null) {
     const delta = deltaMap ? (deltaMap.get(it.id) || deltaMap.get(it.project_key)) : null;
     const noteText = edNotes[it.project_key] || edNotes[it.id] || '', dl = extractItemDeadline(it); const kind = it.track === 'standard' ? 'standard' : 'item';
@@ -996,7 +1073,7 @@ function bootApp() {
               if (found) openItemSheet(found); else if (d.id && !state.publicStandardsLoaded) resolveDeepLinkedItem(d.id); else openMatchedStandardRecord(d); },
           }, el('span', `fp-dl-days${d.days_left <= 10 ? ' is-urgent' : ''}`, `剩 ${d.days_left} 天`), h('div', { cls: 'fp-dl-body' }, el('div', 'fp-dl-title', d.title), el('div', 'fp-dl-meta', [d.code, d.org, d.drafting_orgs_count ? `${d.drafting_orgs_count} 家起草` : ''].filter(Boolean).join(' · '))))),
         ) : null, fv?.video_id ? h('article', { cls: 'fp-video', onclick: () => openVideoSheet(state.videos.find((x) => x.video_id === fv.video_id) || normalizeItem(fv)) },
-          h('div', { cls: 'fp-video-thumb' }, makeStaticVideoPosterImg(fv, false), h('div', { cls: 'vf-play-veil' }, el('span', 'vf-corner-tag', `${fv.status || '精选访谈'} · ${fv.org || ''}`))),
+          h('div', { cls: 'fp-video-thumb' }, makeVideoThumbImg(fv, { highRes: true }), h('div', { cls: 'vf-play-veil' }, h('div', { cls: 'fp-play-btn' }, el('span', 'vg-mini-tri')), el('span', 'vf-corner-tag', `${fv.status || '精选访谈'} · ${fv.org || ''}`))),
           el('div', 'fp-video-title', fv.title), (fv.takeaway || fv.summary) ? el('p', 'fp-video-takeaway', fv.takeaway || fv.summary) : null,) : null,
       ); canvas.appendChild(h('section', { cls: 'frontpage-grid' }, coverCol, aside)); const pillarsList = normalizeFrontpagePillars(fp.pillars, state.framework);
       if (pillarsList.length) {
@@ -1416,19 +1493,24 @@ function bootApp() {
     if (state.focusThesis) requestAnimationFrame(() => document.getElementById(`thesis-${state.focusThesis}`)?.scrollIntoView?.({ block: 'start', behavior: 'instant' }));
   }
   function renderVideos(canvas, opts = {}) {
-    if (!opts.hideChrome) appendHero(canvas, 'INTERVIEWS & DEMOS · 研究者与创始人长访谈及真机实测', '访谈与真机视频', '持续收录全球人工智能、具身智能与机器人核心创始人、研究者的深度访谈与重点真机演示，点击卡片即可查阅中文核心摘要。');
+    if (!opts.hideChrome) appendHero(canvas, 'INTERVIEWS & DEMOS · 研究者与创始人长访谈及真机实测', '访谈与真机视频', '持续收录全球人工智能、具身智能与机器人核心创始人、研究者的深度访谈与重点真机演示，点击封面即可播放原视频或查阅中文核心摘要。');
     canvas.appendChild(h('div', { cls: 'track-strip' }, h('div', { cls: 'track-tabs' }, VIDEO_CATS.map((c) => h('button', { cls: `track-tab${state.videoCat === c.id ? ' is-active' : ''}`, onclick: () => { state.videoCat = c.id; state.videoLimit = 13; syncUrlWithState(); renderView(); } }, c.label, el('span', '', String(c.id === 'all' ? state.videos.length : state.videos.filter((v) => v.video_category === c.id).length)))))));
     const pool = state.videoCat === 'all' ? state.videos : state.videos.filter((v) => v.video_category === state.videoCat);
     if (!pool.length) { canvas.appendChild(el('div', 'loading-state', state.videosLoaded ? '暂无该分类视频记录。' : '视频档案载入中…')); return; }
     const lead = state.videoCat === 'all' ? (pool.find((v) => v.video_category === 'interview') || pool[0]) : pool[0], rest = pool.filter((v) => v.id !== lead.id);
-    canvas.appendChild(h('section', { cls: 'video-featured' },
-      h('div', { cls: 'vf-player-box', onclick: () => openVideoSheet(lead) }, makeStaticVideoPosterImg(lead, false), h('div', { cls: 'vf-play-veil' }, el('span', 'vf-corner-tag', `${lead.status || '精选视频'} · ${lead.org || lead.source_name}`))),
+    const playerBox = h('div', { cls: 'vf-player-box' }, makeVideoThumbImg(lead, { highRes: true }), h('div', { cls: 'vf-play-veil' }, h('div', { cls: 'vf-play-btn' }, el('span', 'vf-play-tri')), el('span', 'vf-corner-tag', `${lead.status || '精选视频'} · ${lead.org || lead.source_name}`)));
+    playerBox.addEventListener('click', () => {
+      if (_ytState === true && buildYouTubeEmbedUrl(lead.video_id)) { playerBox.replaceChildren(makeYouTubeIframe(lead)); return; }
+      if (_ytState === false || !buildYouTubeEmbedUrl(lead.video_id)) { openVideoSheet(lead); return; }
+      probeYouTubeAccess().then((ok) => { if (ok && playerBox.isConnected) playerBox.replaceChildren(makeYouTubeIframe(lead)); else openVideoSheet(lead); });
+    });
+    canvas.appendChild(h('section', { cls: 'video-featured' }, playerBox,
       h('div', null,
         el('div', 'vf-kicker', `精选访谈 · ${lead.org || lead.source_name} · ${lead.effective_date}`), el('h2', 'vf-title', lead.title), lead.summary ? el('p', 'vf-summary', lead.summary) : null, makeTagRow(lead.tracks),
-        h('div', { cls: 'vf-actions' }, h('button', { cls: 'text-btn', onclick: () => openVideoSheet(lead) }, '展开摘要详情 →'), lead.url ? h('a', { cls: 'text-btn is-muted', href: lead.url, target: '_blank', rel: 'noopener noreferrer', style: 'text-decoration:none' }, 'YouTube 原视频（需海外网络）↗') : null, makeCitationButtons('video', lead)),
+        h('div', { cls: 'vf-actions' }, h('button', { cls: 'text-btn', onclick: () => openVideoSheet(lead) }, '展开视频详情 →'), lead.url ? h('a', { cls: 'text-btn is-muted', href: lead.url, target: '_blank', rel: 'noopener noreferrer', style: 'text-decoration:none' }, '前往 YouTube 原视频 ↗') : null, makeCitationButtons('video', lead)),
       ),));
     canvas.appendChild(h('section', { cls: 'video-grid' }, rest.slice(0, state.videoLimit - 1).map((v) => h('article', { cls: 'vg-card', onclick: () => openVideoSheet(v) },
-      h('div', { cls: 'vg-thumb' }, makeStaticVideoPosterImg(v, true), h('div', { cls: 'vg-thumb-veil' }, el('span', 'vg-cat-pill', v.status || '视频'))),
+      h('div', { cls: 'vg-thumb' }, makeVideoThumbImg(v, { lazy: true }), h('div', { cls: 'vg-thumb-veil' }, h('span', { cls: 'vg-mini-play' }, el('span', 'vg-mini-tri')), el('span', 'vg-cat-pill', v.status || '视频'))),
       el('div', 'vg-meta', `${v.org || v.source_name} · ${v.effective_date}`), el('h3', 'vg-title', v.title), v.summary ? el('p', 'vg-desc', v.summary) : null, makeTagRow(v.tracks),))));
     if (rest.length > state.videoLimit - 1) canvas.appendChild(h('div', { cls: 'load-more-wrap' }, h('button', { cls: 'text-btn is-muted', onclick: () => { state.videoLimit += 12; renderView(); } }, `载入更多视频（剩余 ${rest.length - (state.videoLimit - 1)} 条）`)));
   }
@@ -1558,10 +1640,17 @@ function bootApp() {
   }
   function openVideoSheet(v) {
     state.openItemId = v.id || v.video_id || ''; syncUrlWithState(); document.getElementById('sheet-meta').textContent = `${v.org || v.source_name} · ${v.effective_date}`;
-    setSheetBarCitation('video', v); const body = document.getElementById('sheet-scroll');
-    body.replaceChildren(h('div', { cls: 'theater-embed' }, makeStaticVideoPosterImg(v, false)), el('h2', 'sh-title', v.title), makeTagRow(v.tracks, v.status || '视频', closeSheet),
+    setSheetBarCitation('video', v); const body = document.getElementById('sheet-scroll'), canEmbed = Boolean(buildYouTubeEmbedUrl(v.video_id));
+    const embedWrap = h('div', { cls: 'theater-embed' }, (_ytState === true && canEmbed) ? makeYouTubeIframe(v) : makeVideoThumbImg(v, { highRes: true }));
+    if (canEmbed && _ytState !== true) {
+      const mountIfOk = (ok) => { if (ok && embedWrap.isConnected) embedWrap.replaceChildren(makeYouTubeIframe(v)); };
+      if (_ytState === null) probeYouTubeAccess().then(mountIfOk);
+      embedWrap.style.cursor = 'pointer';
+      embedWrap.addEventListener('click', () => probeYouTubeAccess(true).then((ok) => { if (ok) mountIfOk(true); else if (v.url) window.open(v.url, '_blank', 'noopener,noreferrer'); }));
+    }
+    body.replaceChildren(embedWrap, el('h2', 'sh-title', v.title), makeTagRow(v.tracks, v.status || '视频', closeSheet),
       (v.summary || v.takeaway) ? h('div', { cls: 'sh-block' }, el('div', 'sh-block-k', '内容简介'), el('p', 'sh-copy', v.summary || v.takeaway)) : null,
-      h('div', { cls: 'sh-actions-row' }, v.url ? h('a', { cls: 'sh-ext', href: v.url, target: '_blank', rel: 'noopener noreferrer' }, 'YouTube 原视频（需海外网络）↗') : null, makeWatchButton({ key: `item:${v.id || v.video_id}`, kind: 'video', id: v.id || v.video_id, label: v.title, sub: `${v.org || v.source_name || ''} · ${v.effective_date || ''}`, url: v.url || '' }, { onToggled: (w, b) => { b.textContent = w ? '★ 已加入盯防' : '☆ 盯防'; b.classList.toggle('is-watched', w); } }), makeCitationButtons('video', v)),
+      h('div', { cls: 'sh-actions-row' }, v.url ? h('a', { cls: 'sh-ext', href: v.url, target: '_blank', rel: 'noopener noreferrer' }, '前往 YouTube 原视频 ↗') : null, makeWatchButton({ key: `item:${v.id || v.video_id}`, kind: 'video', id: v.id || v.video_id, label: v.title, sub: `${v.org || v.source_name || ''} · ${v.effective_date || ''}`, url: v.url || '' }, { onToggled: (w, b) => { b.textContent = w ? '★ 已加入盯防' : '☆ 盯防'; b.classList.toggle('is-watched', w); } }), makeCitationButtons('video', v)),
     ); showSheet();
   }
   function openWireSheet(w) {
@@ -1755,7 +1844,16 @@ function bootApp() {
       if (found) openItemSheet(found); else if (id && !state.publicStandardsLoaded) resolveDeepLinkedItem(id);
       else { const dUrl = safeExternalUrl(btn.dataset.ssrDeadlineUrl || ''); if (dUrl) window.open(dUrl, '_blank', 'noopener,noreferrer'); }
     }));
-    canvas.querySelectorAll('[data-ssr-featured-video]').forEach((box) => box.addEventListener('click', () => { const vid = box.dataset.ssrFeaturedVideo || '', fv = state.frontpage?.featured_video, full = state.videos.find((x) => x.video_id === vid) || (fv ? normalizeItem(fv) : null); if (full) openVideoSheet(full); }));
+    canvas.querySelectorAll('[data-ssr-featured-video]').forEach((box) => {
+      const vid = box.dataset.ssrFeaturedVideo || '', fv = state.frontpage?.featured_video, full = state.videos.find((x) => x.video_id === vid) || (fv ? normalizeItem(fv) : null);
+      const ssrImg = box.querySelector('img');
+      if (ssrImg && full) {
+        const primary = getYouTubeThumbUrl(vid, { highRes: true });
+        if (primary && String(ssrImg.getAttribute('src') || '').startsWith('data:image/svg+xml')) ssrImg.src = primary;
+        bindVideoThumbFallback(ssrImg, full, true);
+      }
+      box.addEventListener('click', () => { if (full) openVideoSheet(full); });
+    });
     const inp = canvas.querySelector('.inline-search');
     if (inp) inp.addEventListener('input', (e) => {
       state.query = e.target.value; state.limit = 24; syncUrlWithState(); const pos = e.target.selectionStart ?? state.query.length; renderView();
@@ -1852,6 +1950,8 @@ function bootApp() {
     if (initialRoute.item) resolveDeepLinkedItem(initialRoute.item);
     let proHint = false; try { proHint = localStorage.getItem('radar_pro_hint') === '1'; } catch { /* ignore */ }
     if (!state.isLocal && (proHint || state.view === 'reports' || state.view === 'agent')) ensureSessionChecked();
+    const warmYt = () => setTimeout(() => { probeYouTubeAccess(); }, 900);
+    if (document.readyState === 'complete') warmYt(); else window.addEventListener('load', warmYt, { once: true });
   }
   init().catch(() => { const c = document.getElementById('page-canvas'); if (c) c.replaceChildren(el('div', 'loading-state', '数据加载暂缓，请稍后刷新重试。')); });
 }

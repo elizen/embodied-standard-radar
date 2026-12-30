@@ -545,9 +545,9 @@ test("Edge SSR injects __RADAR_BOOT__, renders frontpage DOM, caches at PoP, and
   assert.match(html1, /data-ssr-view="standards">标准体系 →<\/button>/);
   assert.equal(/fp-dossiers/.test(html1), false, "SSR front page must NOT render redundant fp-dossiers strip");
   assert.match(html1, /<script id="__RADAR_BOOT__" type="application\/json">/);
-  assert.match(html1, /data:image\/svg\+xml;charset=utf-8,/);
-  assert.equal(html1.includes("/thumb/"), false, "SSR front page must use zero-network static SVG poster instead of /thumb/");
-  assert.equal(html1.includes("youtube-nocookie.com"), false, "SSR front page must never embed blocked YouTube iframes");
+  assert.match(html1, /\/thumb\/[A-Za-z0-9_-]{11}\.jpg\?q=max/, "SSR front page must render real video cover via same-origin edge-cached /thumb/");
+  assert.match(html1, /<div class="fp-play-btn"><span class="vg-mini-tri"><\/span><\/div>/);
+  assert.equal(/<(?:img|iframe)\b[^>]+(?:ytimg\.com|youtube\.com|youtube-nocookie\.com)/i.test(html1), false, "SSR front page DOM must never block on external YouTube/ytimg hosts");
   assert.equal((res1.headers.get("Link") || "").includes("as=font"), false, "Root HTML must not push heavy font preloads");
   assert.match(res1.headers.get("Server-Timing") || "", /edge;dur=/);
 

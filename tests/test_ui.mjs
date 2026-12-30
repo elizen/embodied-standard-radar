@@ -35,6 +35,8 @@ import {
   parseYouTubeId,
   getYouTubeThumbUrl,
   getYouTubeThumbFallbackChain,
+  buildYouTubeEmbedUrl,
+  buildVideoPosterSvg,
   formatDateShort,
   formatTimeHHMM,
   shortOrgName,
@@ -175,6 +177,25 @@ test('getYouTubeThumbUrl and getYouTubeThumbFallbackChain route via /thumb/, edg
     'https://robotics.elizen.me/thumb/sGZ0QzPAPuw.jpg?q=max',
     EDITORIAL_POSTER_FALLBACK_SVG,
   ]);
+
+  const chainOverseas = getYouTubeThumbFallbackChain('sGZ0QzPAPuw', { highRes: true, allowDirect: true });
+  assert.deepEqual(chainOverseas, [
+    '/thumb/sGZ0QzPAPuw.jpg?q=max',
+    'https://robotics.elizen.me/thumb/sGZ0QzPAPuw.jpg?q=max',
+    'https://i.ytimg.com/vi/sGZ0QzPAPuw/hqdefault.jpg',
+    EDITORIAL_POSTER_FALLBACK_SVG,
+  ]);
+
+  assert.equal(buildYouTubeEmbedUrl('ZEheHVY89Iw'), 'https://www.youtube-nocookie.com/embed/ZEheHVY89Iw?autoplay=1&rel=0');
+  assert.equal(buildYouTubeEmbedUrl('ZEheHVY89Iw', { autoplay: false }), 'https://www.youtube-nocookie.com/embed/ZEheHVY89Iw?rel=0');
+  assert.equal(buildYouTubeEmbedUrl('bad-id" onload="alert(1)'), '');
+
+  const posterDecoded = decodeURIComponent(
+    buildVideoPosterSvg({ title: 'Are the big labs about to eat robotics? — Sergey Levine', org: 'Dwarkesh Podcast', status: '大佬访谈' })
+      .slice('data:image/svg+xml;charset=utf-8,'.length),
+  );
+  assert.ok(posterDecoded.includes('robotics?'), 'Fallback SVG poster must keep English words intact across line breaks');
+  assert.equal(posterDecoded.includes('robo</text>'), false, 'Fallback SVG poster must never split robotics mid-word');
 
   assert.ok(EDITORIAL_POSTER_FALLBACK_SVG.startsWith('data:image/svg+xml,'));
   assert.ok(EDITORIAL_POSTER_FALLBACK_SVG.includes('VIDEO INTERVIEW'));
@@ -638,8 +659,9 @@ test('production frontend has ZERO forbidden DOM APIs, ZERO 23 banned AI-jargon 
   assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(cssSrc), false);
   assert.equal(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(fontsCssSrc), false);
   assert.equal(cssSrc.includes('/assets/fonts/'), false, 'app.css must use zero-network native system font stacks for instant Mainland load');
-  assert.equal(jsSrc.includes('youtube-nocookie.com'), false, 'app.js must not inject GFW-blocked YouTube embeds');
-  assert.equal(jsSrc.includes('youtube.com/embed'), false, 'app.js must not inject GFW-blocked YouTube embeds');
+  assert.equal(/youtube\.com|youtube-nocookie\.com|ytimg\.com/.test(htmlSrc), false, 'index.html must have zero external YouTube blocking subresources on initial load');
+  assert.equal(jsSrc.includes('youtube.com/embed'), false, 'app.js must only use privacy-enhanced youtube-nocookie.com gated by probeYouTubeAccess');
+  assert.equal(jsSrc.includes('probeYouTubeAccess'), true, 'app.js must gate overseas YouTube embeds behind reachability probe');
   assert.equal(fs.existsSync(path.join(SITE_DIR, 'assets/fonts/noto-serif-sc-ui.woff2')), true);
 
   assert.equal(cssSrc.includes('--ease-out: cubic-bezier(0.23, 1, 0.32, 1)'), true);
