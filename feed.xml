@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="zh-CN">
+  <title>具身纪要 · robotics.elizen.me</title>
+  <subtitle>前沿技术 · 产业与资本 · 政策法规 · 标准体系 · 深度研报</subtitle>
+  <id>https://robotics.elizen.me/</id>
+  <updated>2026-12-30T07:01:50+00:00</updated>
+  <link href="https://robotics.elizen.me/" rel="alternate" type="text/html" />
+  <link href="https://robotics.elizen.me/feed.xml" rel="self" type="application/atom+xml" />
+  <author>
+    <name>具身纪要</name>
+    <uri>https://robotics.elizen.me/</uri>
+  </author>
+  <entry>
+    <id>urn:robotics-elizen-me:report:special:2027-01-four-dimensional-essence</id>
+    <title>2027 具身智能行业判断：大模型能力边界、量产卡点、实际出货与政策标准</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://robotics.elizen.me/?view=reports&amp;tab=special&amp;key=2027-01-four-dimensional-essence" rel="alternate" type="text/html" />
+    <category term="report:special" />
+    <summary type="text">标准只是行业拼图的一部分。面对刷榜论文、发布会翻跟头视频、动辄上万台的合作意向和一年近两百项新标准，做研发、投资和采购真正需要算清四笔实账：通用大模型能替代哪些软件模块、还差在哪；延迟功耗与零部件寿命允许哪种形态先进厂；17 家主要厂商实际交付了多少、钱投向了哪；以及密集出台的标准背后支持什么、淘汰什么。</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:33ad0f645245594c</id>
+    <title>原力灵机临界点签约共研，回应大模型冲击</title>
+    <updated>2026-12-30T08:00:00+08:00</updated>
+    <link href="https://www.tmtpost.com/8257564.html" rel="alternate" />
+    <category term="industry" />
+    <summary type="text">科技异端 · 产业动态 — 12月29日的签约仪式后，两位创始人用30多分钟回答了同一个问题，通用大模型冲到面前之后，模型加灵巧手的组合还剩多少空间。</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:89f843a8e9767117</id>
+    <title>国际舞台又一中国品牌出圈！灵颜科技超仿生机器人将首登 CES 2027</title>
+    <updated>2026-12-30T08:00:00+08:00</updated>
+    <link href="https://www.robot-china.com/news/202612/30/97899.html" rel="alternate" />
+    <category term="industry" />
+    <summary type="text">中国机器人网 · 产业动态</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:ffa3ddf771f11a73</id>
+    <title>优艾智合上市“急刹停”背后，具身智能正被价值重估</title>
+    <updated>2026-12-30T08:00:00+08:00</updated>
+    <link href="https://www.tmtpost.com/8256934.html" rel="alternate" />
+    <category term="industry" />
+    <summary type="text">趣解商业 · 产业动态 — 2026年，具身智能“冰火两重天”。</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:a99653ca01eacb80</id>
+    <title>宇树机器人汽配产线多工种落地实践</title>
+    <updated>2026-12-30T08:00:00+08:00</updated>
+    <link href="https://www.unitree.com/cn/news/55" rel="alternate" />
+    <category term="industry" />
+    <summary type="text">宇树科技 Unitree · 产业动态</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:0f058798c327adc0</id>
+    <title>Unlocking reliable dexterous manipulation from real-world online learning through a soft hand</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.47051v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Longyan Wu, Jieji Ren, Jun Jiang et al. · 预印本 — Reliable dexterous manipulation remains challenging given mechanical complexity and the difficulty of learning to coordinate many degrees of freedom with limited demonstration coverage and costly real-world reinforcement learning. Inspired by the joint synergies and soft…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:4e8834b54ae962f0</id>
+    <title>A Hydraulic Robotic Catheter with Embodied Contact Sensing for Endoluminal Navigation</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.45861v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Tinghua Zhang, Zihan Jia, Zhiying Li et al. · 预印本 — Dexterous navigation in narrow and tortuous anatomical pathways requires both active steering and the perception of mechanical interactions with surrounding tissues. However, integrating these capabilities within slender robotic catheters remains challenging due to t…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:818f21649d6ccea4</id>
+    <title>DuoFrame: Steering Vision-Language-Action Models Towards Robust Spatial Grounding</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.46521v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Yanyan Zhang, Xinpeng Li, Wang Yang et al. · 预印本 — Vision-Language-Action (VLA) models offer flexible robotic manipulation, yet struggle with altered or missing spatial cues including viewpoint shifts and occlusions. Existing approaches based on visual augmentation or 3D-aware representation learning require policy ad…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:8f4e67465b149057</id>
+    <title>OmniTree: Overcoming Cross-Motion Optimization Conflicts in Humanoid Motion Tracking via Conflict-Driven Expert Tree</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.46645v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Ziming Wang, Wei Sui, Chuanchen Luo et al. · 预印本 — General-purpose humanoid robots require motion-tracking policies capable of executing a broad repertoire of whole-body behaviors. However, jointly training a single policy on heterogeneous motions often leads to compromise solutions, where compatible motions are learn…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:9a3a0e1d4fbc9e88</id>
+    <title>LongcheerVLA-1: Gaze-Regularized Cross-Tower Conditioning for Vision-Language-Action Pretraining</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.45830v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Guozhong Luo, Jun Zhang, Cheng Ge et al. · 预印本 — A robot following a single instruction may need to track different spatial relations as it grasps, transports, and places an object. We present LongcheerVLA-1, a vision-language-action model that combines layerwise cross-tower conditioning with gaze supervision guided b…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:a2891ea91ddb5363</id>
+    <title>Which Parts of a Dance Must Change? Event-Preserving Whole-Body Control for Humanoid Dancing</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.45721v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Zheng Pan, Peilin Li, Xinxiang Huang et al. · 预印本 — A humanoid may complete a dance without performing its intended jump, or finish a turn and lose balance on the next step. We investigate how the choice of contact forces and local changes to a reference motion affect both event fidelity and balance. A centroidal mode…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:a28bcbb4b900ad1b</id>
+    <title>Where and When to Steer: Training-Free Dual-Space Guidance for Vision-Language-Action Policies</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.45862v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Tong Wang, Qiang Wang, Fangyi Jiang et al. · 预印本 — Vision-language-action (VLA) policies may mistakenly reach for a familiar object even when instructed to manipulate a different one. This can happen when learned visual shortcuts link familiar scenes to demonstrated actions. Existing counterfactual action guidance (CA…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:b49f7aabd5705fd0</id>
+    <title>Keep What You Know, Fix As You Go: Evolving Vision-Language-Action Models Beyond Demonstrations</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.46774v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Mingxi Jiang, Zikang Chen, Xinran Yu et al. · 预印本 — Self-training from verifiable outcome rewards has substantially improved the reasoning capabilities of large language models, yet directly applying this paradigm to recursive self-improvement (RSI) of generalist Vision-Language-Action (VLA) policies often induces per…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:b59fc80c241b5a55</id>
+    <title>Idle-Frame Removal Can Erase Gripper Events: A Data-Export Pitfall in Vision-Language-Action Fine-Tuning</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.46019v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Xinlei Li, Jing Du, Xian Li · 预印本 — Fine-tuning vision-language-action (VLA) policies on teleoperated demonstrations usually starts by removing idle frames, where the arm barely moves. We show that this step can delete what a policy needs to learn when to close or open the gripper. Operators stop the arm before a grip…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:b809421e9051eefd</id>
+    <title>RoSTA-0.1: Embodying an AI Agent in a Surgical Robot -- Needle Driving in Simulated Suturing Without Task Training</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.46256v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Yechan Seo, Dongho Yee, Seong Jeong et al. · 预印本 — Can a general-purpose AI agent, given a surgical robot as its body, take the role of the surgeon without being trained to suture? We gave a multimodal model with frozen weights the controls of a surgical console and command of both arms of a simulated surgical robot,…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:c0b158bcc2090a3b</id>
+    <title>ChangeJEPA: Learning and Planning in the Space of Changes</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://huggingface.co/papers/2612.32781" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Liang Yao · 预印本 — A world model for planning should focus its predictive capacity on the changes that determine whether an agent reaches its goal. Joint-embedding predictive architectures (JEPAs) abstract away pixel-level detail, yet predicting future embeddings can still reward a model for reproducing static scene fe…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:c84824a4670a1d98</id>
+    <title>Energy-based modelling of a coupled tendon-driven robot finger with locking friction: identification from built-in sensors and prediction of contact behaviour on the Shadow Dexterous Hand</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.46347v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Rajmeet Singh, Manveen Kaur, Shahpour Alirezaee · 预印本 — The article addresses a general modelling and simulation problem: simulators of dexterous robot hands use ideal joint actuators and omit the tendon transmission and dry friction that govern slow, contact-rich motion, which widens the gap between simulation and ha…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:cbc61ac85b878670</id>
+    <title>Do Humanoid Motion Trackers Execute the Flights They Are Asked For? A Flight-Event Audit</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.46197v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Zihao Lian, Junjie Qiao, Chenxu Zhao et al. · 预印本 — A humanoid can complete a jump without falling yet land before its reference. Early landing can decide whether a robot clears a gap or reaches a target. We score takeoff, touchdown, airtime, and landing support for flights in the BONES-SEED G1 library. Many reference…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:e3891e093b6699e0</id>
+    <title>When and How to Apply Visual Instructions for Vision-Language-Action Models</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.46896v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Aleksander Wojsz, Franciszek Sobota, Marek Cygan et al. · 预印本 — Vision-Language-Action (VLA) models require precise task instructions to reliably control robots. Visual instructions can reduce the ambiguity of language inputs and improve steerability by marking targets directly in camera images, but their effectivenes…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:e75465839d6b5beb</id>
+    <title>Can Embodied Agents Proactively Take Socially Appropriate Actions?</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.46056v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Yuto Shibata, Ryo Hachiuma, Liwei Jiang et al. · 预印本 — General-purpose robots in homes share space with people whose behavior may call for a response, so the robots should act in a socially appropriate way while carrying out their tasks. For example, a robot should stop its task when a person collapses and check on th…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:f967a11897630b17</id>
+    <title>Aligned by Default, Divergent on Request:Human LLM Judgments of Social Touch for Embodied AI</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.46877v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Hiroki Ishizuka, Chiaki Ishiguro · 预印本 — Embodied AI agents must decide when and how to touch people. An explicit request for touch expresses a person's preference but does not make every form of touch appropriate. We investigated whether large language models (LLMs) adjust their social touch judgments in response to…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:f9cbf78679212164</id>
+    <title>V2W: Vision-Guided Precision Dexterous Manipulation via Weight-Space Programming</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://arxiv.org/abs/2612.46069v1" rel="alternate" />
+    <category term="tech" />
+    <summary type="text">Haochen Liu, Xing Liu, Yaowen Hu et al. · 预印本 — Vision-guided precision dexterous manipulation demands tight coupling between open-world visual perception and geometrically accurate closed-loop control. Recent weight-space programming methods enable foundation models to synthesize neural controllers without gradient t…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:312760fa53822574</id>
+    <title>Schaeffler to demonstrate solid-state batteries powering Noble Machines’ Moby humanoid</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://roboticsandautomationnews.com/2026/12/29/schaeffler-to-demonstrate-solid-state-batteries-powering-noble-machines-moby-humanoid/109432/" rel="alternate" />
+    <category term="industry" />
+    <summary type="text">David Edwards · 产业动态 — Schaeffler will demonstrate its proprietary all-solid-state battery technology powering Noble Machines’ Moby humanoid robot at CES 2027, taking its energy storage development from the laboratory into a working robotic platform. The company says the demonstration will be the first time its solid-…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:37e9aa4f888cfc88</id>
+    <title>Humanoid reports more than 222,000 task runs in wheeled robot development</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://roboticsandautomationnews.com/2026/12/29/humanoid-reports-more-than-222000-task-runs-in-wheeled-robot-development/109431/" rel="alternate" />
+    <category term="industry" />
+    <summary type="text">David Edwards · 产业动态 — British robotics company Humanoid says its Alpha Wheeled research fleet has carried out more than 222,000 task runs in real-world settings as it prepares to introduce a new generation of industrial robots in early 2027. In a company video published on December 22, Humanoid reported that its rese…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:5ce0ac00f85cb90c</id>
+    <title>Archon Robotics develops whole-body teleoperation and wearable robot training system</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://roboticsandautomationnews.com/2026/12/29/archon-robotics-develops-whole-body-teleoperation-and-wearable-robot-training-system/109494/" rel="alternate" />
+    <category term="industry" />
+    <summary type="text">David Edwards · 产业动态 — Archon Robotics will introduce two technologies for humanoid robot development at CES 2027 – Horizon, a whole-body teleoperation system, and Capture, a wearable system for collecting human demonstrations as training data. The Shanghai-based company is developing a method for teaching robots phys…</summary>
+  </entry>
+  <entry>
+    <id>urn:robotics-elizen-me:item:title:5ef7b0c278c80359</id>
+    <title>Interview: Where factory automation offers the strongest returns in 2027</title>
+    <updated>2026-12-29T08:00:00+08:00</updated>
+    <link href="https://roboticsandautomationnews.com/2026/12/29/interview-where-factory-automation-offers-the-strongest-returns-in-2027/109498/" rel="alternate" />
+    <category term="industry" />
+    <summary type="text">David Edwards · 产业动态 — Manufacturers assessing automation investments for 2027 face a choice between emerging technologies such as humanoid robots and more established systems that can increase factory capacity and workforce productivity immediately. For businesses facing limited access to skilled labor and increasing…</summary>
+  </entry>
+</feed>

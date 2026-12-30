@@ -1,0 +1,58 @@
+# 具身纪要 (robotics.elizen.me)
+
+> 面向具身智能与人形机器人领域的行业观察、厂商核实、政策法规与标准体系平台（https://robotics.elizen.me/）。围绕**前沿技术**、**产业与资本**、**政策法规**、**标准体系**持续更新。
+
+更新日期：2026-12-30 | 公开动态：1249 条 | 细分方向评估：9 项 | 厂商进展台账：17 家 | 重点融资样本：21 笔 | 路线辩题：12 项 | 标准体系映射：416 项（正在公示 78 项）
+
+## 数据接口与订阅说明
+
+- **订阅专享 REST API 与 MCP**：全部 `/api/v1/*` 接口及深度研报往期全文均需订阅凭证（`Authorization: Bearer rbt_live_...`）访问。
+- [OpenAPI 3.1 接口规范 (openapi.json)](https://robotics.elizen.me/openapi.json): `/api/v1/*` 订阅接口契约。
+- [Atom 1.0 订阅源 (feed.xml)](https://robotics.elizen.me/feed.xml): 核心动态与精选公开专题更新。
+
+## 四大领域
+
+- [01 · 通用大模型能解决什么、还差在哪: AI 与大模型](https://robotics.elizen.me/?view=industry&sub=matrix): 通用多模态与代码推理模型正在直接替代“高层任务拆解、开放场景视觉定位与一次性工具胶水代码”；但单靠互联网图文语料跨不过“接触受力突变与毫米级力控恢复”——真正的算法壁垒集中在“训练期物理过程视频监督 + 大规模在岗机器持续传回的失败纠正轨迹”。（`agi_to_ceiling`）
+- [02 · 成功率、延迟功耗与零部件寿命能不能进厂: 技术与量产](https://robotics.elizen.me/?view=industry&sub=matrix): 散热电耗、P99 控制稳定性与机台公差直接决定了谁能进厂量产：2027 年车间干活的主力形态是“轮式升降双臂 + 可动腰部 + 快换专用夹具”而非纯双足表演机型；在整机格局尚未定型前，上游高精度加工机床、自研关节、大倍率全极耳电芯与耐弯折连接器率先拿到确定订单。（`tech_to_industry`）
+- [03 · 实际交付了多少、客户有没有复购、钱投向哪: 出货与融资](https://robotics.elizen.me/?view=industry&sub=matrix): 裸机降价不等于客户买回去能算平账：眼下最早赚到真金白银的是科研开发平台、文旅商演和重型工程机械无人化（如上百台无人矿卡与专用卸货机）；通用机器人要在制造业跑进 24 个月回本线，必须同时做到“每周有效运行 ≥68–80 小时（两班倒）、出勤率 ≥95%、远程异常处理人机比 ≥1…（`market_to_reality`）
+- [04 · 谁在牵头定规则、强制门槛在哪、政策支持什么: 政策与标准](https://robotics.elizen.me/?view=industry&sub=matrix): 标准本身只是行业的一小部分，但它是产业政策的落地细则与市场准入门槛：统一训练场与采数标准是为了刹住地方分散重复建设并让合格数据入表流通；单列“异构肢体”是明确非双足实用机型同样纳入政策支持；连发 9 项强标则是为了在规模放量前用安全与数据记录红线淘汰低质组装厂。（`standard_to_policy`）
+
+## 精选公开专题
+
+- [2027 具身智能行业判断：大模型能力边界、量产卡点、实际出货与政策标准](https://robotics.elizen.me/?view=reports&tab=special&key=2027-01-four-dimensional-essence): 标准只是行业拼图的一部分。面对刷榜论文、发布会翻跟头视频、动辄上万台的合作意向和一年近两百项新标准，做研发、投资和采购真正需要算清四笔实账：通用大模型能替代哪些软件模块、还差在哪；延迟功耗与零部件寿命允许哪种形态先进厂；17 家主要厂商实际交付了多少、钱投向了哪；以及密集出台的…
+
+## 长期关键分歧与正反实证 (Core Route Questions)
+
+- [通用大模型是否会直接替代专用具身模型（VLA / WAM）？](https://robotics.elizen.me/?view=reports&tab=theses&thesis=llm-vs-dedicated-vla): [模型路线] 短期内不会互相取代，正在形成分工：通用大模型负责复杂长流程拆解和新任务冷启动，经过视频与动作训练的专用模型负责高频抗干扰和低延迟执行；但只靠静态图文模型简单外挂动作头的中间路线，生存空间正在迅速变小。
+- [视频扩散底座本身更强，还是“训练期预测未来帧”的视频监督更关键？](https://robotics.elizen.me/?view=reports&tab=theses&thesis=video-supervision-world-models): [世界模型] 证据明确指向后者：单纯换用视频扩散主干并不自动优于 VLM；训练期预测未来帧的视频监督才是拉开抗干扰与数据扩展性差距的核心变量，且推理期无需付出视频生成开销。
+- [通用智能时代，必然需要通用双足人形本体吗？](https://robotics.elizen.me/?view=reports&tab=theses&thesis=humanoid-vs-heterogeneous-form): [硬件形态] 学术领军者、工业装备龙头与国家标准体系三线一致：2027 年商业部署的主战场不是“为像人而像人”，而是按任务族分化出轮式升降双臂、异构肢体与专用高效末端。
+- [端侧部署的真正卡点，是算力峰值（TOPS）还是共享干扰与能耗确定性？](https://robotics.elizen.me/?view=reports&tab=theses&thesis=on-device-compute-energy-bottleneck): [端侧算力] EmbodiedPerf 实测推翻了只看纸面延迟与峰值 TOPS 的选型习惯：真实任务耗时 90% 以上常花在动作执行期，驻留模型空载功耗占总能耗 59%–95%，无隔离共享 GPU 会直接击穿 50 Hz 控制周期。
+- [真机数据采集重资产建设，会不会被仿真与在岗机队经验迅速摊薄？](https://robotics.elizen.me/?view=reports&tab=theses&thesis=real-data-vs-simulation-flywheel): [数据与仿真] 三者正在走向明确分工：纯示教数采解决冷启动与基准对齐，新一代闭链 GPU 仿真承担低成本策略筛选与回归验证，真正构成长期壁垒的是大规模在岗机队持续回流的失败纠正轨迹。
+- [高维灵巧操作必须依赖高密度触觉阵列，还是“双腕视觉 + 关节力矩”已够用？](https://robotics.elizen.me/?view=reports&tab=theses&thesis=tactile-sensing-vs-vision-proprioception): [触觉与灵巧手] 几何对位与空抓检测可由高帧率双腕相机覆盖，但双臂盲区交接、防滑微调与易变形物体限力存在纯视觉死角；工程收敛方向是“双腕近距视觉定几何 + 低延迟专用触觉环路控接触力”。
+- [灵巧手与高动态关节的量产良率瓶颈，卡在算法还是母机、腱绳、线束与盲插连接器？](https://robotics.elizen.me/?view=reports&tab=theses&thesis=component-standardization-tendon-connector): [部组件与供应链] 样机比拼自由度，量产比拼微米级公差与疲劳寿命：齿轮加工精度、高分子腱绳高温蠕变、腕部高密度线束断线与关节回差漂移，是导致策略跨机失效和售后停机的最大物理病灶；核心制造母机与部件接口正先于整机形态兑现红利。
+- [分钟级集群 OTA 自进化与功能安全准入（物理熔断 / 算法审计）如何调和？](https://robotics.elizen.me/?view=reports&tab=theses&thesis=safety-shield-and-ota-audit): [安全与OTA审计] 靠端到端模型自律在工程与法规上均不可接受：2027 年唯一可过审的架构是“独立于 AI 芯片的硬件级物理熔断与力限层 + 无网沙箱与仿真回归门禁 + 绑定黑匣子日志的可回滚 OTA 审计链”。
+- [国内“50 个标准子门类”全面铺开后，怎么从密集标准里看清真实的政策支持方向与准入门槛？](https://robotics.elizen.me/?view=reports&tab=theses&thesis=cross-committee-standard-governance): [标准与政策] 标准本身只是行业的一小部分，但它直接反映政策意图与准入门槛：统一训练场与采数格式是为了避免地方重复建设、让合格数据能够确权流通；单列“CB 异构肢体”是明确轮式与复合实用构型同样享受政策支持；连发 9 项强标则是为了在规模放量前立起安全硬门槛，淘汰缺乏安全设…
+- [人形机器人进厂的真实回本账：硬件低价（BOM 下探）能否单独跑通两年 ROI？](https://robotics.elizen.me/?view=reports&tab=theses&thesis=raas-vs-capex-unit-economics): [商业化ROI账本] 裸机标价已不再是工业甲方拒买的首要障碍；真实回本周期正被“非标治具与系统集成费、双班倒换电与电芯 800 次循环折旧、灵巧手/线束维保、远程接管人机比”四大隐性 TCO 拉长，唯有高工时多班次（周运行 ≥68–80 小时、出勤率 >95%、接管比 ≥1:15…
+- [全球人形机器人前三季出货破 3.8 万台：是工业产线规模替代，还是科研教具、商演与实训先行？](https://robotics.elizen.me/?view=reports&tab=theses&thesis=verified-shipments-vs-pr-order-books): [市场与出货兑现] 出货增长是实情，但买单客户明显分成两类：当前全球近 4 万台交付里，最快回款的客户主要是高校科研与 AI 开发者、景区商场演艺导览，以及地方训练场与车厂物流辅线实训；毫秒级高节拍工业主装线仍在百台级试用阶段，跨越五年的股东合作框架不能当成当期确定的产线订单。
+- [一二级市场资金正在撤出同质化双足整机？为什么高估值集中在“跨本体通用模型”和“上游高精度加工设备”两端？](https://robotics.elizen.me/?view=reports&tab=theses&thesis=capital-rotation-brains-and-shovels): [融资与资金流向] 资金明显向两头集中：一头按软件平台给价，重金投向能适配多种硬件的通用操作模型（如 PI 估值 $20.6B、Skild 超 $14B、Field AI 冲击 $10B）；另一头投向已经证明自身造血能力的量产头部厂商（宇树科创板上市，银河通用、智平方、自变量跨…
+
+## 政策与标准解读及近期公示窗口 (Policy & Open Deadlines)
+
+- [政策解读 · 统一训练场建设与数据采集格式：刹住地方分散重复建设，让合格数据能入表流通](https://robotics.elizen.me/?view=standards&sub=policy-lens): 避免各地一哄而上建起几十个格式互不相通的采数中心造成财政浪费；通过全国统一的场景分级、标定精度与多模态字段要求，把合格的真机采集数据变成可确权、可入表、能跨企业交易的数据资产。
+- [政策解读 · 单列“CB 异构肢体”并拉上四大应用部委：政策支持与示范采购明确覆盖非双足实用机型](https://robotics.elizen.me/?view=standards&sub=policy-lens): 纠正早期部分地方项目“只认两条腿外形”的偏向，明确承认轮式双臂、升降立柱与专用夹具在工厂和服务场景回本更快；同时直接拉上养老（民政）、物流场站（交通）、景区演艺导览（文旅）、医院康复（卫健）四大公共采购主管部门，按标准推进示范应用。
+- [政策解读 · 九项强标配齐事故黑匣子与国密芯片：在规模放量前立起法定安全红线，淘汰低质组装厂](https://robotics.elizen.me/?view=standards&sub=policy-lens): 吸取早年电动车与无人机低价混战的教训，在机器人大批量进工厂和公共场所前，提前立起“硬件独立急停、类似汽车 EDR 的事故黑匣子记录、国密芯片防指令劫持、人脸声纹本地脱敏”四条法律硬线，把没有正向安全研发能力的低价拼装厂挡在准入门外。
+- [政策解读 · 关节、手腕快换接口与关键材料先行定标：扶持独立零部件企业，防止私有接口绑定](https://robotics.elizen.me/?view=standards&sub=policy-lens): 延续国内新能源汽车扶持核心供应链的成熟做法——在整机品牌还没收敛前，先把关节安装尺寸、手腕机械电气通信快换接口、触觉数据格式和耐疲劳材料统一起来，培育能向全球供货的本土零部件企业，降低工厂换件维护成本。
+- [人-系统交互工效学 第971部分：触觉/力触觉交互系统的无障碍](https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=61A23ACC2EB78AF0E06397BE0A0ADC21): 截止 2027-01-01（剩 2 天） · `国标` · 拟立项 · 国家标准化管理委员会（SAC）
+- [人工智能 智能体身份标识码](https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=61A1ACD5953D44D8E06397BE0A0A32AB): 截止 2027-01-01（剩 2 天） · `国标` · 拟立项 · 国家标准化管理委员会（SAC）
+- [工业人工智能功能安全评测规范](https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=61A23ACC2ED18AF0E06397BE0A0ADC21): 截止 2027-01-01（剩 2 天） · `国标` · 拟立项 · 国家标准化管理委员会（SAC）
+- [工业智能模型与系统 世界模型 第1部分：总体框架](https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=61A23ACC2EB18AF0E06397BE0A0ADC21): 截止 2027-01-01（剩 2 天） · `国标` · 拟立项 · 国家标准化管理委员会（SAC）
+- [工业智能模型与系统 世界模型 第2部分：术语和定义](https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=61A23ACC2EB48AF0E06397BE0A0ADC21): 截止 2027-01-01（剩 2 天） · `国标` · 拟立项 · 国家标准化管理委员会（SAC）
+- [工业智能模型与系统 世界模型 第3部分：核心能力与分级要求](https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=61A23ACC2EB28AF0E06397BE0A0ADC21): 截止 2027-01-01（剩 2 天） · `国标` · 拟立项 · 国家标准化管理委员会（SAC）
+- [智能制造 人机协同评测方法](https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=61A23ACC2EBC8AF0E06397BE0A0ADC21): 截止 2027-01-01（剩 2 天） · `国标` · 拟立项 · 国家标准化管理委员会（SAC）
+- [智能模型与系统 云边协同大模型推训一体化技术要求和评估方法](https://std.samr.gov.cn/gb/gbSuggestionPlan?state=0&id=61A23ACC2EAF8AF0E06397BE0A0ADC21): 截止 2027-01-01（剩 2 天） · `国标` · 拟立项 · 国家标准化管理委员会（SAC）
+
+## 本地 MCP Server 接入 (Model Context Protocol)
+
+- 启动命令：`python3 tracker.py mcp`（纯 Python 3 标准库 stdio JSON-RPC 2.0，零第三方依赖）
+- 内置 10 项工具：`radar_framework_diagnose`、`radar_market_ledger`、`radar_search`、`radar_theses`、`radar_latest_digest`、`radar_deadlines`、`radar_standard_detail`、`radar_compliance_check`、`radar_taxonomy_matrix`、`radar_coalition_org`
+- 内置 4 项资源：`radar://framework/4d-essence`、`radar://llms/overview`、`radar://theses/all`、`radar://taxonomy/2026-guidelines`

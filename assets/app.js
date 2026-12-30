@@ -1,0 +1,1950 @@
+const idLabel = (pairs) => pairs.map(([id, label]) => ({ id, label })); export const VALID_VIEWS = ['feed', 'tech', 'industry', 'policy', 'standards', 'reports', 'agent'];
+export const TRACKS = idLabel([['all', '全部动态'], ['tech', '前沿技术'], ['industry', '产业与资本'], ['policy', '政策法规'], ['standard', '标准体系']]);
+export const TRACK_SHORT = { committee: '标准体系', standard: '标准体系', policy: '政策法规', industry: '产业与资本', tech: '前沿技术' };
+export const FEED_MODES = idLabel([['incremental', '最新入库与状态更新'], ['published', '按发布时间'], ['watchlist', '仅看我的盯防']]);
+export const STAGES = [['拟立项', '拟立项', true], ['立项', '立项在研', false], ['正在审批', '报批审批', true], ['已发布', '已发布', false], ['即将实施', '即将实施', false], ['现行', '现行有效', false]].map(([key, label, urgent]) => ({ key, label, urgent }));
+export const VIDEO_CATS = idLabel([['all', '全部精选'], ['interview', '人物访谈'], ['demo', '真机与系统'], ['talk', '技术讨论']]);
+export const REPORT_TABS = idLabel([['special', '深度专题'], ['weekly', '周期周报'], ['monthly', '月度复盘']]);
+export const THESIS_LENSES = idLabel([['all', '全部领域'], ['agi', '01 · 前沿技术'], ['tech_industry', '02 · 产业与资本'], ['market', '03 · 政策法规'], ['standard_policy', '04 · 标准体系']]);
+export const THESIS_LENS_SHORT = { agi: '01 · 前沿技术', tech_industry: '02 · 产业与资本', market: '03 · 政策法规', standard_policy: '04 · 标准体系' };
+export const TECH_SUBVIEWS = idLabel([['agi', '大模型边界'], ['theses', '核心路线辩题'], ['videos', '人物访谈与视频']]);
+export const INDUSTRY_SUBVIEWS = idLabel([['matrix', '方向判断'], ['shipments', '厂商进展'], ['funding', '资本动向'], ['cases', '案例拆解']]);
+export const POLICY_SUBVIEWS = idLabel([['lens', '政策风向解读'], ['news', '部委与海外动态']]);
+export const FRAMEWORK_SUBVIEWS = idLabel([['matrix', '赛道逐项判断'], ['chains', '四条分析主线'], ['cases', '典型问题拆解']]);
+export const DIAGNOSIS_PLAIN_LABELS = { inflection: '开始落地', engineering_gap: '卡在工程关', stack_shift: '路线在变', hype_risk: '宣传过热' };
+export const FRAMEWORK_DIAGNOSES = idLabel([['all', '全部赛道'], ['inflection', '开始落地'], ['engineering_gap', '卡在工程关'], ['stack_shift', '路线在变'], ['hype_risk', '宣传过热']]);
+export const AGI_IMPACT_ZONES = ['通用模型就能做', '需要软硬结合改造', '真机与物理硬门槛']; export const MARKET_SUBVIEWS = idLabel([['shipments', '厂商进展与交付'], ['funding', '资本动向'], ['agi', '大模型能力边界']]);
+export const STD_SUBVIEWS = idLabel([['all', '标准全库'], ['matrix', '50 子门类矩阵'], ['compliance', '合规自检'], ['deadlines', '公示倒计时'], ['coalitions', '起草单位'], ['committees', '归口标委会']]);
+export const FRONTPAGE_PILLARS_FALLBACK = [['tech', '01', '前沿技术', '模型边界 · 路线辩题 · 访谈', '跟进大模型能力边界、12 条核心路线分歧正反实证与一线研究者深度访谈视频。', '前沿技术与访谈', 'tech', 'agi'],
+['industry', '02', '产业与资本', '方向判断 · 厂商进展 · 资本', '评估细分方向落地进度，核实重点厂商实际交付与客户复购，梳理一二级投融资与并购动向。', '17 家厂商 · 21 笔融资', 'industry', 'matrix'],
+['policy', '03', '政策法规', '部委规划 · 海外法规 · 动态', '拆解部委联合发文意图与财政支持导向，持续跟进欧盟及国际 AI/机械法规生效节点。', '政策风向与法规动态', 'policy', 'lens'],
+['standards', '04', '标准体系', '标委会 · 189 项标准 · 合规', '合并标委会动态与全部国标/行标检索，支持起草单位反查、50 子门类分布、合规自检与公示提醒。', '189 项标准免费开放', 'standards', 'all'],
+].map(([id, code, name, support_formula, essence, headline_metric, target_view, target_sub]) => ({ id, code, name, support_formula, essence, headline_metric, target_view, target_sub }));
+const mkMatrixRow = (id, track_name, diagnosis_code, recent_signal_count_7d, agi, tech, mkt, pol, essence_verdict, action_implication) => ({
+id, track_name, diagnosis: DIAGNOSIS_PLAIN_LABELS[diagnosis_code], diagnosis_code, recent_signal_count_7d,
+agi_signal: { level: agi[0], detail: agi[1] }, tech_industry_signal: { level: tech[0], detail: tech[1] },
+market_signal: { level: mkt[0], detail: mkt[1] }, policy_standard_signal: { level: pol[0], detail: pol[1] }, essence_verdict, action_implication, });
+const mkShipment = (company, region, flagship_product, morphology, claimed_narrative, verified_delivery, customer_type, commercial_stage, unit_economics, evidence_tier, essence_note, source_url) => ({
+company, region, flagship_product, morphology, claimed_narrative, verified_delivery, customer_type, commercial_stage, unit_economics, evidence_tier, essence_note, as_of: '2026-12', source_url, });
+const mkChain = (id, order, kicker, title, phenomenon, support_variables, essence_rule, falsification_questions, related_tracks) => ({
+id, order, kicker, title, phenomenon, support_variables, essence_rule, falsification_questions, related_tracks, });
+const mkCase = (id, title, surface_phenomenon, primary_chain, structural_breakdown, cross_check, essence_takeaway, date) => ({
+id, title, surface_phenomenon, primary_chain, structural_breakdown, cross_check, essence_takeaway, date, });
+const mkDeal = (entity, region, layer, round_and_amount, valuation_or_scale, key_backers, essence_note, source_url) => ({
+entity, region, layer, round_and_amount, valuation_or_scale, key_backers, date: '2025—2026', essence_note, source_url, });
+const mkAgi = (milestone, org, date, impact_zone, capability_leap, absorbed_stack, remaining_moat, source_url) => ({
+milestone, org, date, impact_zone, impact_level: impact_zone, capability_leap, absorbed_stack, remaining_moat, source_url, });
+export const FRAMEWORK_FALLBACK = {
+version: 1, updated_at: '2026-12-29', thesis_statement: '看具身智能不能只听发布会口号：把「AI 与大模型能解决什么、技术与量产能不能进厂、实际出货了多少且客户有没有复购、谁在牵头定政策与标准门槛」四件事放在一起交叉核对，才能分清哪些方向开始落地、哪些还卡在工程关。', chains: [
+mkChain('agi_to_ceiling', 1, '01 · AI 与大模型', '通用大模型能解决什么、还差在哪', '不少团队密集演示叠衣服、做咖啡或自建高层任务拆解软件，宣称建起了算法壁垒。', ['通用推理模型升级速度', '训练期未来帧视频监督提升幅度', '云端长耗时思考 vs 端侧 50Hz 实时控制差距', '真机异常恢复与现场接触数据积累'], '只做纯文本或代码任务拆解、不碰底层高频力控的软件层，很容易在通用大模型升级时被直接替代；真正难替代的是「视频物理预测训练 + 大批量在岗机器人的故障恢复数据」。', ['当底层通用模型升级一代时，你的自研软件是跟着变强，还是被模型自带的代码与工具调用直接替代？', '在不暂停时间等云端思考的前提下，遇到零件打滑、遮挡或毫米级插拔，单步响应能不能稳在 100ms 以内？', '你的训练数据来自实验室摆拍示教，还是客户产线每天真实运行中产生的人工接管与纠偏记录？'], ['tech']),
+mkChain('tech_to_industry', 2, '02 · 技术与量产', '成功率、延迟功耗与零部件寿命能不能进厂', '发布会爱比全身自由度数量、芯片峰值算力 TOPS，以及双足跑跳动作的视觉效果。', ['共用端侧芯片下 50Hz 运控 P99 延迟', '空载待机功耗与含失败重试的单件电耗', '腰部俯仰与底盘配合的有效作业范围', '高频弯折线束连接器与关节模组寿命一致性'], '工厂检验技术的标准不是“像不像人”，而是每做完一件合格品的电费、设备折旧和平均无故障运行时间（MTBF）；省去双足平衡开销的轮式升降双臂和智能化工程机械会最先批量进厂。', ['高层视觉动作模型与底层全身运控共用端侧芯片时，控制周期 P99 会不会超过 20ms 红线？待机空载功耗占了电池电量的多少？', '把失败重试和人工复位耽误的时间全算进去后，单件能耗与节拍还能不能算过传统专机或熟练工？', '量产第 1 台和第 1000 台的关节间隙与摩擦差异，是否小到不用逐台重新标定就能直接跑同一套模型权重？'], ['tech', 'industry']),
+mkChain('market_to_reality', 3, '03 · 产业与资本', '实际交付了多少、客户有没有复购、钱投向哪', '行业频繁出现“签下万台战略合作”“百亿园区落户”通稿，一级市场估值起伏很大。', ['已确认收入的实际交付台数 vs 框架合作意向书', '老客户二次增购比例 vs 展厅/高校单次采购', '买断或月租（RaaS）替代两班倒工人的回本周期', '产业资金向上游高可靠零部件与头部基础模型集中的程度'], '不披露交付批次、在岗运行工时和复购比例的“战略签约”只能当宣传参考；真正的商业落地，发生在制造业客户用运营预算复购第 2 批机器、且 18–24 个月能收回成本的时候。', ['公开宣称的订单里，已开票确认收入、并在客户产线连续跑满 1000 小时的真实台数是多少？', '付款方是高校科研、地方展馆、股东关联方试用，还是按良品率和出勤工时考核的外部工厂客户？', '算上驻场工程师调试、远程接管坐席和两年电池衰减更换后，客户真实的回本周期是几个月？'], ['industry']),
+mkChain('standard_to_policy', 4, '04 · 政策与标准', '谁在牵头定规则、强制门槛在哪、政策支持什么', '各类标委会成立、行业标准公示与部委指南密集发布，容易被当成普通公文而忽略其中的准入信号。', ['训练场与数据采集行业标准对数据格式的统一要求', '9 项强制性国标划定的电气、机械与信息安全准入红线', '“CB 异构肢体”写入九部门指南对非双足实用机型的采购支持', '欧盟新机械法规与算法审计带来的出口认证门槛'], '看标准重点看三件事：推荐性分类标准决定哪些机型能进国企招标目录，数据采集标准决定哪些训练场数据能被跨厂复用，强制性国标与海外机械法规决定谁能拿到上市销售与出口准入资格。', ['这项标准由哪几家整机厂和检测院所牵头？测试指标是以哪类技术路线作为验收基准？', '政策把“异构肢体”和“算法迭代审计”写进九部门体系指南，分别给轮式双臂机型和高频 OTA 升级带来了什么具体要求？', '面对 2027 年 1 月生效的欧盟新机械法规与国内 9 项强标立项，产品硬件电路是否预留了独立的物理急停与安全冗余？'], ['policy', 'standard', 'committee']),
+], cross_matrix: [
+mkMatrixRow('wheeled-dual-arm-industrial', '轮式升降双臂 + 工厂固定或半结构化工位（分拣 / 上下料 / 质检）', 'inflection', 4, ['支撑明确', '带未来帧预测的动作模型显著提升了工厂光照变化与背景干扰下的抓取稳定性。'], ['工程过关', '省去双足动态平衡算力与摔倒风险，配合 3 自由度腰部即可覆盖 0–2 米高度，物料成本比双足低 35%–50%。'], ['已有复购', '汽配、3C 电子与夜间零售仓已出现十台至百台级常态在岗机队与续约订单。'], ['目录支持', '九部门体系指南单列 CB 异构肢体，轮式双臂正式纳入国家级标准与政企采购口径。'], '工程稳定性、整机成本与政策采购目录三项条件均已跑通，是 2027 年最容易算清回本账的交付主力。', '优先跟进具备腰部大作业空间、快换夹爪与产线异常数据回流机制的整机及工序集成团队。'),
+mkMatrixRow('shared-brain-heavy-machinery', '通用感知控制模块 + 工程机械与特种作业装备（矿山 / 港口 / 高危巡检）', 'inflection', 3, ['可迁移', '三维空间感知与强化学习控制策略可直接迁移到液压机械臂与重载移动底盘。'], ['可靠性高', '车载供电充足，没有微型关节散热与电池减重难题，车规级传感器供应链成熟。'], ['回款清晰', '露天矿无人矿卡与自动修坡挖机出勤率超 95%，直接替代高危环境高薪司机。'], ['政策鼓励', '矿山安监与高危岗位无人化改造有明确的安全生产专项预算支持。'], '不纠结人形外观，把具身感知控制装进成熟高客单价工程装备，单机回本速度最快。', '重点关注拥有主机厂渠道与现场运维体系的工程装备智能化团队。'),
+mkMatrixRow('high-rate-battery-connectors-actuators', '高倍率脉冲电芯、盲插连接器、力触觉传感与高一致性关节供应链', 'inflection', 5, ['需求刚性', '高频动作控制与精细接触操作对瞬时大电流放电和低回差执行器提出硬要求。'], ['进入量产', '低内阻全极耳高倍率电芯与小型盲插连接器已进入头部整机厂批量验证。'], ['订单确定', '无论下游哪家整机厂跑出来，科研机、商演机和工厂机型都必须采购高可靠核心部件。'], ['标准卡位', '仿生机器人连接器 1–5 部分行标拟立项与 UN 38.3 运输强制测试确立了供应商门槛。'], '下游整机还在竞争，上游高频损耗零部件接口规格已开始统一，现金流兑现更早。', '重点跟踪进入头部本体定点名单的连接器、六维力/触觉传感器与高倍率电池包供应商。'),
+mkMatrixRow('biped-general-factory', '纯双足通用人形进厂（总装线重物搬运与长时连续作业）', 'engineering_gap', 4, ['进展较快', '全身协调与双臂配合进步明显，但精密插拔与突发抗干扰仍需大量真机预训练。'], ['仍有瓶颈', '两班倒工况下的 2 小时续航换电折旧、腕部线束疲劳寿命与控制延迟抖动尚待继续攻关。'], ['小批试用', '车厂目前多为几台到几十台的工位实训，离同节拍替代熟练工人还有成本差距。'], ['强标立项', '工信部首批 9 项强标立项重点约束双足跌倒防护、硬件急停与人机协作安全。'], '长期空间大，但 2027 年核心任务仍是百台级产线实训磨寿命、把电池和维修成本降下来。', '理性看待“万台进厂”预期，重点核查单机连续无故障工时（MTBF）与换电综合成本实测值。'),
+mkMatrixRow('dexterous-hand-tactile', '高自由度灵巧手与高密度触觉电子皮肤模组', 'engineering_gap', 3, ['亟需触觉', '纯视觉方案在毫米级装配和易滑物品抓取上接近瓶颈，必须结合力觉与触觉反馈。'], ['寿命待解', '腱绳长期拉伸蠕变、表层硅胶磨损漂移以及换件免重标定仍是千小时连续作业难点。'], ['采购分化', '高校科研倾向采购 15–22 自由度灵巧手；工厂产线仍优先选低成本高可靠的二指/磁力夹爪。'], ['标准起草中', '属于 CD/CC 核心子门类，抓取性能评测与寿命分级标准正在起草阶段。'], '技术上限高但耐用度尚未过关，短期工业现场仍是专用夹爪与简化灵巧手并行使用。', '关注具备耐磨损免标定结构设计及端侧低延迟触觉处理能力的硬件团队。'),
+mkMatrixRow('thin-llm-planner-wrappers', '不做硬件闭环、仅在大模型外层做任务拆解的纯软件中间商', 'stack_shift', 2, ['易被替代', '新一代通用推理模型凭代码生成即可零样本跑通 94.2% 的双臂仿真操作任务。'], ['缺少抓地力', '不掌握底层 1kHz 力控接口与现场接触数据，解决不了实时延迟和滑移失效问题。'], ['续费承压', '整机厂普遍自研端到端控制或直接调用头部大模型，独立外层规划软件议价空间变窄。'], ['审计趋严', 'FD 模型算法安全要求版本可回滚与事故责任可追溯，黑盒中间层难进大厂供应链。'], '上下两头受挤：往上拼不过通用大模型迭代，往下拿不到在岗机器人的真实故障数据。', '谨慎评估既无自有硬件控制接口、也无独家产线运行数据回流的纯外层软件项目。'),
+mkMatrixRow('isolated-teleop-data-farms', '脱离真实工位部署的纯人工静态遥操作数采外包场', 'stack_shift', 2, ['收益递减', '视频预训练降低了冷启动示教门槛，实际在岗纠错数据比实验室重复摆拍更有价值。'], ['跨机难复用', '不同机器人臂长、关节参数与相机标定不一致，导致跨机型遥操作数据迁移损耗大。'], ['单价下行', '多地同质化数采中心集中建设，普通人工摆拍单条轨迹采购价明显回落。'], ['统一标准', 'SJ/T 12353 训练场规范与 66 家参编的数据采集行标出台，统一元数据与质量验收门槛。'], '人工遥操作只解决起步阶段数据；未对齐国家行标格式或未绑定真实产线的散装数采场价值下降。', '转向带精确力矩/触觉时间戳校准的行业实训场与在岗异常接管数据管线。'),
+mkMatrixRow('unverified-home-butler-orders', 'C 端全能家务保姆人形概念与无交付约束的“万台意向订单”宣传', 'hype_risk', 2, ['长尾未解', '家庭环境杂物、液体、老人儿童与宠物互动容错率极低，开放场景泛化远未成熟。'], ['安全风险高', '50kg 以上大扭矩双足机器人在狭小居室一旦失稳倾倒，极易造成人身伤害。'], ['意向居多', '高调宣传的大额订单多为无定金违约约束的合作框架或展陈试点，真实个人家庭买单极少。'], ['法规严管', '居家隐私采集与大型自主机械人身安全责任认定极其严格，强制准入门槛最高。'], '居家物理安全、单机售价与复杂家务成功率三道关都没过，2027—2028 年难以批量进入普通家庭。', '对主打全能家务概念且主要靠框架协议宣传订单规模的项目保持审慎，逐笔核实开票交付。'),
+], case_decodings: [
+mkCase('case-10k-orders-vs-fleets', '“签下数千至上万台意向订单”频现，为什么上游丝杠与高倍率电芯出货量没有同比例放大？', '多家本体厂商发布数千台乃至上万台战略合作签约消息，表面看行业似乎已进入万台商业放量期。', 'market_to_reality', '拆开合同条款通常分三类：第一类是无定金、无刚性交期的园区或生态伙伴框架意向；第二类是高校科研、训练场与展馆导览采购（单批几台到几十台，不考核产线节拍）；第三类才是工厂按良品率与出勤率验收付款的正式生产批次。', '核对上游高倍率电芯、行星滚柱丝杠与六维力传感器的实际批量供货数可知，目前全球真正留在客户车间连续干活的人形/类人形机队仍在“头部单厂几十台至数百台”规模。', '核实订单只看三个硬数字：已确认营业收入台数、非关联外部工业客户占比、同一客户半年内的二次增购率。', '2026-12-28'),
+mkCase('case-prodigi-vs-edge-loop', '通用推理模型零样本跑通 94.2% 双臂 57 关节仿真任务，具身模型团队会被大模型直接替代吗？', 'ProDigi 调用 GPT-6.3 Astra 在不微调动作网络的情况下完成 113/120 项灵巧操作仿真，引发“通用大模型通吃机器人”的讨论。', 'agi_to_ceiling', '仿真器里可以冻结物理时间等云端模型思考 4 分 30 秒；但在真实重力和摩擦环境下，动作之间停顿几分钟会导致零件滑落、工位节拍作废。而在真机毫米级圆柱插装抗干扰测试中，经过大规模真机预训练的 π0.5（68.3%）仍远高于无具身预训练的模型。', '结合 EmbodiedPerf 1kHz 实测，端侧 50Hz 运控要求 P99 延迟低于 20ms，云端慢思考替代不了端侧高频接触控制。', '容易被替代的是纯文本任务拆解外层；真正有壁垒的是低延迟动作控制与真实工位故障恢复数据。', '2026-12-26'),
+mkCase('case-wheeled-heterogeneous-policy', '为什么宇树汽配试点用轮式双臂 G1-D、丰田焊装线用永磁夹爪，九部门指南同步单列“CB 异构肢体”？', '过去最强调双足五指仿人的国内外厂商与国家标准体系，在 2026 年底同步转向支持轮式双臂与专用夹爪。', 'tech_to_industry', '绝大多数现代化车间地面平整但节拍要求苛刻：双足站立行走持续消耗电池与算力，还会带来机身晃动误差；轮式升降立柱配 3 自由度腰部（锁死腰部会让作业成功率下降 36.7 个百分点）能用近一半成本换来更稳的末端定位精度。', '九部门指南把 CB 异构肢体正式写进国家标准框架，给轮式双臂与复合机型参与央国企招标及首台（套）申报扫清了分类障碍。', '工业落地正在按工位投入产出比快速收敛：“灵巧上肢 + 大范围腰部 + 稳定轮式底盘”是 2027 年工厂主力构型。', '2026-12-25'),
+mkCase('case-training-ground-standards', '工信部接连推进 42 家《训练场构建规范》与 66 家《数据采集技术要求》，想解决什么实际问题？', '几个月内，《人形机器人 训练场构建技术规范》与《人形机器人 数据采集技术要求》集齐 60 余家整机厂与院所快速推进。', 'standard_to_policy', '前两年多地上马具身智能训练场，但各家坐标系定义、多相机帧同步精度、关节力矩记录格式互不兼容，投入不少资金却产出许多无法跨厂复用的数据。统一建场与采数标准，核心是给公共训练场设立统一的数据验收标尺。', '不符合国家行标时间戳与力矩元数据要求的外包遥操作数据，后续很难进入公共数据集采购与合规模型训练库。', '这两项行标实质是给各地训练场建设划定统一验收质量线，避免低质量重复采数浪费预算。', '2026-12-24'),
+mkCase('case-ota-audit-mandatory', '头部机队每几分钟下发一次模型权重，为什么中国指南新增“算法迭代审计”、欧盟机械法规取消过渡期？', '海外产线机队展示高频云端 OTA 更新能力的同时，中欧监管部门同步把“物理急停熔断”与“算法迭代审计”列为核心安全要求。', 'standard_to_policy', '传统工业机械臂固件几年不变，出厂做一次认证即可；而具身机器人每次 OTA 更新神经网络权重，都可能改变动作轨迹与碰撞风险。如果没有独立于 AI 主控芯片的硬件急停回路和每次权重升级的测试回滚台账，一次错误推送就可能导致整批产线停工伤人。', '对照工信部首批 9 项强标立项与 2027-01-20 强制生效的欧盟新机械法规，硬件安全隔离与版本审计日志正成为国内外共同出厂门槛。', '2027 年起“模型能跑通”不等于“产品能合规交付”，硬件级急停保护与可回滚 OTA 台账将成为整机标配。', '2026-12-22'),
+mkCase('case-tops-myth-p99', '端侧芯片纸面算力 TOPS 翻倍、单步推理快 13 倍，为什么机械臂做完一整套动作总耗时只缩短 6%？', '不少硬件选型只盯单帧推理毫秒数和芯片峰值 TOPS，以为换更大算力芯片就能成倍加快作业节拍。', 'tech_to_industry', 'EmbodiedPerf 1kHz 实测揭示了两个工程事实：第一，机械臂物理加减速移动占了总时间的 90% 以上，频繁小步调用抵消了单次低延迟；第二，等待机械臂移动期间芯片显存空载待机耗掉了 60%–81% 的电量，而且不隔离线程会让 50Hz 运控 P99 延迟跳到 21.9ms 引发机身失稳。', '算上抓取失败重试后，成功率偏低的轻量模型每完成一件合格品的总耗电量反而高出 3.84 倍。', '芯片与控制器选型不能只看峰值 TOPS，必须按“运控线程隔离 P99、待机底噪功耗、每件合格品总电耗”三项指标实测。', '2026-12-24'),
+], market_ledgers: {
+shipments: [
+mkShipment('宇树科技 (Unitree)', '中国', 'G1 / G1-D (轮式双臂) / H1', '双足人形 & 轮式升降双臂', '公开宣称全球人形出货量领先，科研教育与工业工位试点同步推进', '年实际交付超千台级（以 G1 科研开发、高校教学与商演为主；轮式双臂 G1-D 已进汽配厂多工位实测）', '全球高校实验室、AI 开发团队、商业展演及汽车零部件试点工厂', '科研与开发机批量销售回款 + 工业轮式双臂产线试用', 'G1 基础版 9.9 万元起，标准化硬件毛利与现金回款清晰', '供应链与公开交付交叉核实', '靠强机电成本控制先占住全球科研开发硬件市场，工业场景务实推出轮式双臂 G1-D。', 'https://www.unitree.com/'),
+mkShipment('优必选 (UBTECH · 9880.HK)', '中国', 'Walker S1 / Walker S2', '双足工业人形 + 自主换电体系', '公开披露累计获多家车企超 500 台意向订单并推进多机协同进厂', '港股财报与公告披露多批次车厂实训与交付，单厂十台至数十台级分拣搬运试点', '比亚迪、吉利、东风柳汽、富士康、顺丰等制造与物流头部企业', '头部车厂多工位实训向小批量产线采购过渡', '高客单价产线定制集成，同时参编 67 项核心国行标建立大客户准入优势', '上市公司公告与车间实训披露', '国内标准参编数量与车厂实训覆盖面居前，2027 年重点观察常规商业复购比例与交付毛利率。', 'https://www.ubtrobot.com/'),
+mkShipment('智元机器人 (AgiBot)', '中国', '远征 A2 / 灵犀 X1 / 精灵 G1', '双足人形 & 轮式双臂数采/作业机', '临港量产工厂累计下线破千台，开源真机数据集 AgiBot World', '临港产线累计下线超千台（含自有大型真机数采训练场装机、政企展厅及制造客户交付批次）', '自有与合作数采训练场、汽车与电子制造客户、政企展厅', '千台级工厂自产组装验证 + 轮式工业机型客户导入', '通过自研核心关节模组降低物料成本，用规模化真机数采场支撑模型迭代', '产线下线实录与开源数据集核实', '评估其 2027 年商业进度时，重点区分“自建训练场内部装机数”与“外部客户买断交付数”。', 'https://www.agibot.com/'),
+mkShipment('银河通用 (Galbot)', '中国', 'Galbot G1 (轮式双臂折叠本体)', '轮式全向底盘 + 折叠升降双臂', '与连锁药店及即时零售仓签署数千家门店分阶段部署合作', '北京等城市多家 24 小时智慧药房常态化夜间值守拣药，车厂料箱搬运同步实测', '连锁药房夜间闪电仓、即时零售前置仓、汽车主机厂', '垂直零售闪电仓夜间替代人工小批量常态运营', '省去双足高成本，轮式双臂在 24 小时药房夜班具备明确的人力替代回本账', '线下在岗门店实测核实', '坚持“合成仿真预训练 + 轮式双臂 + 标准货架药盒拣选”路线，场景边界清晰。', 'https://www.galbot.com/'),
+mkShipment('中联重科 (Zoomlion · 工程装备智能化)', '中国', '智能挖掘机 ZE145GUB / 无人矿卡集群', '通用感知控制模块 + 重载工程装备/工业人形双线', '将具身感知与运动控制模块装入矿山与土方机械实现规模商用', '新疆、内蒙露天矿超百台无人矿卡常态编组运行（出勤率 95%+），自动修坡挖机实现客户交付', '大型露天煤矿、基建施工承包商、自有智能制造车间', '重载特种作业场景批量商业回款', '高危矿区三班倒替代高薪司机，12–18 个月即可收回智能化改装增量投入', '上市公司运营数据核实', '印证了技术进产业的一条务实路径：先把具身控制能力装进能直接产生现金流的成熟工程装备。', 'https://www.zoomlion.com/'),
+mkShipment('Figure AI', '美国', 'Figure 02 / Figure 03 (Helix VLA)', '双足通用人形', '公开提及未来四年十万台量产目标并签约第二家大型企业客户', '宝马斯帕坦堡工厂等车间数十台至百台级机队闭环测试与高频权重更新验证', 'BMW 汽车钣金/焊装车间及北美头部物流与制造大客户', '头部工业大客户驻场机队连续运行爬坡期', '高额融资支撑自建产线与端到端 Helix 模型研发，单机连续无故障工时持续提升', '客户车间实拍与工程披露', '北美软硬一体代表团队，重点跟踪其第 2、第 3 家外部客户的实际扩编台数。', 'https://www.figure.ai/'),
+mkShipment('Agility Robotics', '美国', 'Digit', '反向膝双足移动操作机器人（专用托举末端，无五指手）', 'RoboFab 工厂建成年产万台规划产能', 'GXO Logistics 履约仓正式签署多年期 RaaS 付费合同在岗运行（数十台级常态搬运标准料箱）', 'GXO 第三方物流仓（Spanx 履约产线）、舍弗勒及亚马逊测试仓', '全球较早跑通多年期 RaaS 正式商业合同的双足物流机型', 'RaaS 月租约 $8,500 加部署费，对比北美仓库两班倒高流失率人工具备约 2 年回本潜力', '客户财报与正式 RaaS 商业合同核实', '注意“工厂规划产能万台”不等于“实际出货万台”；务实之处在于砍掉复杂五指手，专注标准料箱搬运。', 'https://agilityrobotics.com/'),
+mkShipment('Tesla', '美国', 'Optimus Gen 2 / Gen 3 (22自由度腱绳灵巧手)', '双足通用人形', '远期目标年产百万台、批量成本压到 2 万美元以内', '特斯拉自有电池与整车工厂内部数十台至百台级在岗分拣测试，尚未向外部客户正式销售交付', 'Tesla 自有超级工厂内部工位自用验证', '内部车间实训与第 3 代灵巧手及执行器工程定型阶段', '依托车规供应链具备很强的远期降本能力，当前工程样机综合成本仍明显高于 2 万美元目标', '股东大会与财报电话会核实', '全球零部件定型重要参考标杆；2027 年重点盯外部首批交付时间表与 22 自由度灵巧手耐用寿命。', 'https://www.tesla.com/'),
+], funding: {
+rotation_summary: [['01 · 跨机型具身基础模型与物理视频预测模型', '资金向头部集中', '单笔 $300M–$1B+ 大额融资集中在极少数核心实验室', '投资机构看清纯外层软件微调缺少壁垒，大额资金集中流向拥有大规模真机预训练能力的头部模型团队。'],
+['02 · 轮式双臂与高投资回报率工序机型', '明显升温', '车企、物流与零售等产业方领投占比超过 55%', '纯财务投资更重回本账，手握真实车间与仓库场景的产业投资方优先支持 18–24 个月能算清账的实用机型。'],
+['03 · 核心零部件（高倍率电芯/触觉传感/连接器/丝杠）', '订单确定性高', '一二级市场衔接最紧，收入与毛利最先兑现', '不赌单一整机厂胜负，符合强制安全标准与高频损耗更换需求的上游零部件厂商订单最稳。'],
+['04 · 同质化跟随型纯双足整机项目', '明显分化', '缺少自有收入或大厂场景绑定的 B 轮后项目融资周期拉长 2 倍以上', '单靠步态展示视频已很难拿到高估值，既无科研机销售现金流又无工厂复购的团队面临洗牌。'],
+['05 · 散装静态人工遥操作数采外包', '快速降温', '各地零散建设收缩，向符合国家行标的训练场集中', '国家数采行标出台加上视频预训练效率提升，脱离产线闭环的纯人工摆拍数采场吸引力明显下降。'],].map(([layer, trend, share_hint, essence]) => ({ layer, trend, share_hint, essence })), deals: [
+mkDeal('Physical Intelligence (π)', '美国', '跨机型具身动作模型', 'Series A/B 累计超 $470M+', '估值 $2.4B+ 头部梯队', 'Jeff Bezos, Thrive Capital, Lux Capital, OpenAI 等', '押注跨机型通用动作模型（π0 / π0.5），重点验证多机型混合预训练在精细插装上的上限。', 'https://www.physicalintelligence.company/'),
+mkDeal('Figure AI', '美国', '软硬一体通用人形', 'Series B $675M 及后续大额战略融资', '数十亿至百亿美元级估值', 'Microsoft, NVIDIA, Jeff Bezos, Parkway Venture 等', '算力大厂与产业资金联合投入，重注软硬自研全栈与车厂驻场机队高频迭代。', 'https://www.figure.ai/'),
+mkDeal('Skild AI', '美国', '通用机器人基础模型', 'Series A $300M+', '估值 $1.5B+', 'Lightspeed, Coatue, SoftBank, Jeff Bezos 等', '聚焦跨足式与操作机器人的统一运动操作模型，体现硅谷对跨硬件控制软件层的定价预期。', 'https://www.skild.ai/'),
+mkDeal('宇树科技 (Unitree)', '中国', '高性价比整机与机电自研', 'C 轮等累计十亿元级人民币融资', '国内正向硬件销售现金流代表厂商', '美团、金石投资、源码、深创投、北京机器人产业基金等', '一级市场少有的靠标准化整机批量出货实现自我造血、且具备全球开发者用户的本体企业。', 'https://www.unitree.com/'),
+mkDeal('银河通用 (Galbot)', '中国', '轮式双臂与合成仿真训练', '天使及战略轮累计超十亿元人民币', '国内轮式双臂商业落地代表团队', '美团战投、北汽产投、商汤国香、讯飞基金、香港投资管理公司等', '即时零售与车企股东直接带真实场景入股，跑通“产业投资 + 夜间药房真实门店运营”模式。', 'https://www.galbot.com/'),
+mkDeal('智元机器人 (AgiBot)', '中国', '整机量产线与开源真机数据集', '多轮战略融资累计十数亿元级', '国内头部全栈团队', '高瓴、奇绩创坛、比亚迪、上汽尚颀、软通动力、临港体系等', '车企与地方产业资金协同，通过自建工厂组装线与开源真机数据集扩大生态影响力。', 'https://www.agibot.com/'),
+], }, agi_spillover: [
+mkAgi('GPT-6.3 Astra + ProDigi 代码自生成操作框架', 'ProDigi Research / Frontier LLM', '2026-12-24', '通用模型就能做', '无需动作网络微调，8分40秒自动编写控制工具函数后，在 120 项 57 关节双臂仿真任务中达到 94.2% 成功率。', '手写任务状态机、简单代码调用封装以及不做物理力控的纯语义任务拆解层，通用模型就能直接完成。', '单回合中位等待 4分30秒应付不了零件动态滑移；毫秒级接触力控与端侧 50Hz 实时闭环仍是真机硬门槛。', 'https://arxiv.org/abs/2612.41434v1'),
+mkAgi('W-WAM 未来帧视频监督动作模型对比实测', '北大 / 南科大 / NUS', '2026-12-24', '需要软硬结合改造', '严格对照实验证实：训练期加入未来帧视频预测可带来 +10.65~16.00 个百分点成功率提升，且随数据量扩大持续上升。', '只拿静态图文多模态模型直接接动作头、缺少物理状态变化预测的老一代训练方案竞争力明显下降。', '需要软硬结合改造：训练期用视频学物理规律、推理期关掉视频生成直出动作（约 80ms），并配合真机接触微调。', 'https://arxiv.org/abs/2612.41454v1'),
+mkAgi('Physical Intelligence π0.5 / π1 跨机型真机预训练', 'Physical Intelligence', '2026-12', '真机与物理硬门槛', '在真机圆柱体精密插装三类人为强干扰测试中保持 68.3% 完成率（无具身预训练对照组几乎为零），具备现场出错后自主重抓能力。', '单一固定工位录制几十条轨迹训练出的单任务脚本模型，很难在抗干扰泛化上与之竞争。', '真机与物理硬门槛：必须依靠大批量在岗部署机队长期积累的真实接触失败与人工纠正数据。', 'https://www.youtube.com/watch?v=ZEheHVY89Iw'),
+mkAgi('NVIDIA Cosmos 物理仿真工具链 + GR00T + OpenShell 硬件沙箱', 'NVIDIA', '2026-12', '需要软硬结合改造', '把合成物理视频生成、基础人形步态控制与硬件级安全审批沙箱做成标准化开发底座。', '中小型整机厂无需再从零搭建基础物理仿真管线和入门级步态训练框架。', '特定工业工序最后一公里的力触觉标定、高一致性低成本硬件制造与客户车间驻场运维经验。', 'https://www.youtube.com/watch?v=RW2ExRs1U3o'),
+], }, policy_via_standards: [
+['pol-01-heterogeneous-legitimacy', '单列“CB 异构肢体”：给轮式双臂与非双足实用机型打开政企招标与采购目录', '工信部等九部门《国家人形机器人产业标准体系建设指南（2026版）》在 C 板块将 CB 异构肢体与 CA 类人肢体并列。', '纠偏各地招商与采购“只看双足外观”的倾向，引导技改资金、首台（套）支持与国企订单投向 2027 年真能进厂干活算清账的轮式双臂及复合机型。', '直接利好轮式升降双臂（如 G1-D、Galbot 等）及工程作业机型参与招投标；仅靠仿人外形但缺少工位作业效率的样机不再有目录排他优势。', ['工信部联科〔2026〕285号', 'GB/Z 312-2026']],
+['pol-02-data-consolidation', '“建场 + 采数”两项行标配套推进：统一全国训练场数据验收标准，减少低质重复采数', '《人形机器人 训练场构建技术规范》（42 家起草）已发布，《人形机器人 数据采集技术要求》（66 家参编）进入报批公示。', '解决各地训练场数据格式不统一、缺少关节力矩与精确同步时间戳导致数据无法跨厂复用的问题，为高质量数据集共享与国家评测铺路。', '参编创新中心与头部整机厂对齐了统一数据格式；不符合行标元数据规范的零散遥操作外包数据将很难进入公共采购库。', ['SJ/T 12353-2026', '2026-0576T-SJ']],
+['pol-03-mandatory-redlines', '首批 9 项强制性国标立项 + 硬件急停/算法审计：用强制安全门槛淘汰无安全冗余的拼装机', '工信部启动电气安全、信息安全等 9 项人形机器人强制性国标（GB）立项，九部门指南明确写入硬件级急停保护与算法迭代审计。', '在机器人批量进入商场公共空间与工厂人机混流工位前划清法定安全红线，防止严重伤人或网络失控事故影响行业落地。', '要求整机电路板预留独立于 AI 主控的硬件急停回路、安全加密芯片与 OTA 可回滚日志；缺少功能安全正向设计的产品将无法获准上市销售。', ['GQTAQZQ0435-2026', '2026004466', '工信部联科〔2026〕285号']],
+['pol-04-coalition-discourse', '189 项核心标准起草名单分布：头部整机厂、国家级检测院所与通信算力企业共同定标', '库内 189 项核心标准中有 115 项处于报批审批阶段，优必选、电子标准院、中兴、北自所、上海/北京人形中心、信通院、小米、宇树参编数量居前。', '让拥有真实产线测试数据的整机厂与第三方检测院所共同制定测试方法与分级指标，把经过工程验证的参数转化为行业通用验收门槛。', '在尚未挂网专项标准的 9 个空白子门类（如中试验证、开源开放、能效回收等）提前联合院所提交团标或行标草案的企业，仍有机会参与规则制定。', ['GB/Z 312-2026', '2026006743']],
+['pol-05-dual-track-trade-wall', '欧盟机械法规 (EU) 2023/1230 零过渡期生效 + AI 法案：出海欧洲必须提前准备双轨认证', '2027-01-20 起欧盟新机械法规全面强制取代旧机械指令，叠加 ISO 10218:2025 功能安全/网络安全要求及 EU AI Act 高风险安全组件评估。', '欧盟将 AI 自主控制安全评估、软件物料清单（SBOM）与防篡改控制链路绑进 CE 强制认证，实质提高了进口机器人进入欧洲车间的合规门槛。', '在研发阶段同步按“国内 GB/SJ + 国际 ISO 10218:2025 / UN 38.3”双轨准备测试文档的整机厂，能更快拿下海外工业订单。', ['Regulation (EU) 2023/1230', 'ISO 10218-1/-2:2025', 'EU AI Act (EU) 2024/1689', 'UN 38.3']],
+].map(([id, policy_intent_title, surface_standard_signal, underlying_policy_goal, beneficiaries_and_barriers, linked_standard_codes]) => ({ id, policy_intent_title, surface_standard_signal, underlying_policy_goal, beneficiaries_and_barriers, linked_standard_codes })),
+};
+export const TAXONOMY_PILLARS_SPEC = [
+['A', '基础共性', '术语定义、分类分级、数字身份、中试验证、测试评估与可靠性通用要求', [['AA', '术语与定义', /术语|定义|词汇|通则/], ['AB', '分类分级', /分类分级|智能化分级|能力分级|等级划分|GB\/Z\s*312/], ['AC', '产品数字身份', /数字身份|标识解析|编码规则|一机一码|追溯码|身份标识/], ['AD', '中试与概念验证', /中试|概念验证|试验验证平台/], ['AE', '测试与评估', /测试方法|性能测试|评测方法|试验方法|评价指标/], ['AF', '可靠性与可维修性', /可靠性|耐久性|寿命|可维修|平均无故障|环境适应性/], ['AG', '开源开放', /开源|开放社区|软硬件协同开源/], ['AH', '可持续发展', /绿色|低碳|回收|能效评价|可持续/], ['AI', '其他基础共性', /标准化工作导则|体系建设指南|285号/]]],
+['B', '类脑与智算', '大小脑协同计算、训练场与全流程数据、基础模型、世界模型与多机协同', [['BA', '智能计算', /智算|智能计算|算力调度|端云协同计算/], ['BB', '数据采集与治理', /数据采集|训练场|数据集|数据标注|数据格式|12353|0576T/], ['BC', '基础模型', /基础模型|多模态大模型|视觉语言动作|VLA/], ['BD', '世界模型', /世界模型|物理仿真预测|状态预测|2026006743/], ['BE', '智能中间层', /中间层|技能编排|策略接口|动作原子/], ['BF', '开发平台与工具链', /开发平台|工具链|模型训练框架|编译部署/], ['BG', '垂类专用模型', /专用模型|工业智能模型|行业模型/], ['BH', '通用具身模型', /通用模型|具身智能模型|跨本体泛化/], ['BI', '类脑智能应用', /类脑|运动小脑|全身运控|反射控制/], ['BJ', '群体智能', /群体智能|多机协同决策|集群调度/], ['BK', '其他类脑与智算', /认知推理|知识图谱构建/]]],
+['C', '肢体与部组件', '类人肢体、异构肢体、多模态感知、灵巧手执行器、高倍率电池与盲插连接器', [['CA', '类人肢体', /上肢|下肢|双足|躯干|仿人机械臂/], ['CB', '异构肢体', /异构肢体|轮足|轮式双臂|复合移动底盘/], ['CC', '感知部组件', /传感器|触觉|电子皮肤|六维力|激光雷达|深度相机|视觉传感/], ['CD', '末端执行器与灵巧手', /灵巧手|末端执行器|夹爪|仿生手/], ['CE', '关节与致动模组', /关节模组|一体化关节|减速器|丝杠|空心杯电机|致动器|腱绳/], ['CF', '通信模组', /通信模组|总线通信|无线通信|网络质量.*具身/], ['CG', '端侧芯片模组', /芯片模组|端侧计算芯片|主控板|SoC/], ['CH', '能源与电池模组', /电池|锂离子|电源管理|快充|换电|电芯|UN\s*38\.3/], ['CI', '连接模组与线束', /连接器|盲插|线束|机电元件|RMA|RMC|RMD|RMJ/], ['CJ', '其他肢体与部组件', /结构材料|轻量化材料|散热组件/]]],
+['D', '整机与系统', '整机通用技术条件、软硬件接口中间件、实时操作系统、仿真平台与人机交互', [['DA', '通专整机技术要求', /人形机器人\s*通用技术|整机技术条件|整机性能/], ['DB', '接口与中间件', /软件接口|硬件接口|中间件|ROS|DDS/], ['DC', '实时操作系统', /操作系统|实时内核|RTOS/], ['DD', '设计与仿真平台', /仿真平台|数字孪生|物理引擎|URDF/], ['DE', '应用软件与软件商店', /应用软件|技能商店|软件包分发/], ['DF', '设备互联与多机协同', /互联互通|设备协同|产线集成接口/], ['DG', '人—机—环自然交互', /人机交互|语音交互|无障碍|触觉交互|情感交互/], ['DH', '其他整机与系统', /远程遥操作|运维诊断系统/]]],
+['E', '应用', '制造业工位导入、商业与民生服务、高危特种作业及新兴场景应用规范', [['EA', '工业制造领域', /工业应用|汽车制造|装配作业|物流搬运|巡检运维|工业机器人/], ['EB', '民生与商业服务', /家庭服务|养老|护理|导览|文旅|商业服务|教育机器人/], ['EC', '特种作业领域', /特种机器人|应急救援|消防|矿山|核电|极地|防爆/], ['ED', '其他新兴应用场景', /农业应用|科研教学场景|商业航天辅助/]]],
+['F', '安全伦理', '贯穿全生命周期的强制安全总则、硬件急停熔断、数据隐私、算法审计与治理要求', [['FA', '安全总则', /安全要求|安全规范|安全通则|ISO\s*10218|GB\s*11291/, true], ['FB', '物理本体与电气安全', /电气安全|机械安全|物理熔断|急停|防夹|电磁兼容|EMC|功能安全/, true], ['FC', '网络与数据安全', /网络安全|数据安全|个人信息|隐私保护|数据出境|信息安全/, true], ['FD', '模型与算法安全', /算法安全|模型安全|算法迭代审计|OTA|自主决策可控|幻觉防护/, true], ['FE', '行为与人机协作安全', /协作安全|碰撞力|动态限速|行为边界|15066/, true], ['FF', '应用场景安全', /应用安全|作业现场安全|公共场所运行安全/], ['FG', '科技伦理与社会治理', /伦理|治理|内容标识|未成年人保护|AI\s*Act/], ['FH', '其他安全与合规', /供应链安全|安全评估认证/]]],
+].map(([code, name, desc, subs]) => ({
+code, name, desc, subcategories: subs.map(([sCode, sName, rx, mandatoryHint]) => (mandatoryHint ? { code: sCode, name: sName, rx, mandatoryHint: true } : { code: sCode, name: sName, rx })), }));
+export const COMPLIANCE_DEFAULTS = {
+morphologies: idLabel([['biped_humanoid', '双足通用人形整机'], ['wheeled_dual_arm', '轮式升降双臂 / 异构肢体'], ['dexterous_hand', '灵巧手与末端执行器'], ['industrial_mobile', '工业移动操作与重载装备'], ['service_interactive', '家庭 / 文旅 / 商业交互']]),
+markets: idLabel([['cn', '中国大陆准入（国标 / 行标 / 强标）'], ['eu', '欧盟出海（EU AI Act / ISO / 机械法规）'], ['global', '北美与国际通用（ISO / IEEE / UN）']]),
+subsystems: idLabel([['safety_electrical', '硬件急停、电气与机械安全'], ['battery_power', '高倍率动力电芯与运输合规'], ['model_ota', '端侧模型、世界模型与算法迭代审计'], ['data_training', '训练场构建与多模态数据采集'], ['actuators_connectors', '关节模组、腱绳传动与盲插连接器']]),
+rules: [
+['CN-FB-ELEC-01', '强制性电气安全、绝缘耐压与独立硬件急停熔断回路', 'mandatory', ['biped_humanoid', 'wheeled_dual_arm', 'industrial_mobile', 'service_interactive'], ['cn'], ['safety_electrical'], 'FB', '配置不依赖端侧主控软件的硬件级急停（E-Stop）与过流物理熔断回路，完成绝缘电阻、漏电流与 EMC 摸底测试，跟进工信部首批 9 项人形机器人强标立项技术指标。', [{ code: 'GQTAQZQ0435-2026', title: '人形机器人 电气安全要求（工信部首批 9 项强标立项序列）', status: '立项', org: '工业和信息化部' }, { code: 'GB 11291.1-2011', title: '工业环境用机器人 安全要求 第1部分：机器人', status: '现行', org: '全国自动化系统与集成标委会' }]],
+['CN-FE-MECH-02', '双足跌倒失稳保护、动态碰撞限力与关节防夹范围验证', 'mandatory', ['biped_humanoid', 'service_interactive'], ['cn'], ['safety_electrical'], 'FE', '建立断电抱闸/阻尼缓降与跌倒姿态保护策略；对人机近距接触区域做准静态夹持力与瞬态碰撞冲击标定。', [{ code: '工信部联科〔2026〕285号·FB/FE', title: '国家人形机器人产业标准体系建设指南（2026版）物理本体与行为安全', status: '现行', org: '工信部等九部门' }, { code: 'GB/T 36008-2018', title: '机器人与机器人装备 协作机器人', status: '现行', org: 'SAC/TC591' }]],
+['CN-FD-OTA-03', '端侧模型权重 OTA 签名验签、50Hz 运控算力隔离与算法迭代审计台账', 'mandatory', ['biped_humanoid', 'wheeled_dual_arm', 'dexterous_hand', 'industrial_mobile', 'service_interactive'], ['cn'], ['model_ota'], 'FD', '将高层视觉动作模型推理与底层 50Hz–1kHz 运控线程隔离调度（确保控制 P99 < 10ms），建立每次模型权重下发的版本号、评测集通过率与秒级回滚审计日志。', [{ code: '2026006743', title: '工业智能模型与系统 世界模型 第3部分：核心能力与分级要求', status: '拟立项', deadline: '2027-01-01', org: 'SAC/TC28' }, { code: '工信部联科〔2026〕285号·FD', title: '模型算法安全：自主决策可控与算法迭代审计要求', status: '现行', org: '工信部等九部门' }]],
+['CN-BB-DATA-04', '训练场真机采集数据字段对齐、个人生物信息脱敏与场内安全规范', 'high', ['biped_humanoid', 'wheeled_dual_arm', 'dexterous_hand', 'service_interactive'], ['cn'], ['data_training'], 'BB', '按行业统一帧同步时间戳、关节力矩/触觉记录与坐标系元数据规范组织数采管线；涉人脸/声纹/家庭环境图像须在边缘侧完成匿名化脱敏。', [{ code: '2026-0576T-SJ', title: '人形机器人 数据采集技术要求（66家起草报批公示）', status: '正在审批', deadline: '2027-01-21', org: 'HEIS / 工信部电子标准院' }, { code: 'SJ/T 12353-2026', title: '人形机器人 训练场构建技术规范', status: '已发布', org: '工业和信息化部' }]],
+['CN-AB-GRADE-05', '整机智能化能力分级对标与异构肢体分类备案', 'recommended', ['biped_humanoid', 'wheeled_dual_arm', 'industrial_mobile', 'service_interactive'], ['cn'], ['model_ota', 'safety_electrical'], 'AB', '对照国标《分类分级指南》与工信部智能化分级条款明确产品所处自主等级（L1–L5），避免招标技术偏离；轮式双臂产品按 CB 异构肢体类目建立企标映射。', [{ code: 'GB/Z 312-2026', title: '人形机器人 分类分级指南', status: '现行', org: '全国机器人标准化技术委员会' }]],
+['CN-CI-CONN-06', '高动态腕部/前臂盲插连接器与一体化关节寿命可靠性验证', 'recommended', ['biped_humanoid', 'wheeled_dual_arm', 'dexterous_hand'], ['cn', 'global'], ['actuators_connectors'], 'CI', '针对肩、肘、腕高频弯折与模块化快换接口，依据仿生机器人盲插连接器系列行标验证插拔寿命、抗振微动磨损与传动间隙一致性。', [{ code: '拟立项·连接器1-5部分', title: '仿生机器人用连接器 第1-5部分（通用要求及 RMA/RMC/RMD/RMJ 系列）', status: '拟立项', deadline: '2027-01-16', org: '电子设备用机电元件口' }]],
+['ALL-CH-BATT-07', '高倍率脉冲放电动力电池包 BMS 保护与 UN 38.3 跨境海空运强制认证', 'mandatory', ['biped_humanoid', 'wheeled_dual_arm', 'industrial_mobile', 'service_interactive'], ['cn', 'eu', 'global'], ['battery_power'], 'CH', '针对 180A–280A 瞬态起停脉冲放电工况验证电芯温升、热失控阻隔与跌落冲击；整机样机出境参展或批量海空运前必须取得每批次 UN 38.3 测试摘要。', [{ code: 'UN 38.3', title: '联合国《关于危险货物运输的建议书·试验和标准手册》第 38.3 节锂电池强制试验', status: '现行', org: 'UNECE', url: 'https://unece.org/transport/dangerous-goods' }, { code: 'GB 31241 / IEC 62133-2', title: '便携式与动力锂离子电池和电池组安全技术规范', status: '现行', org: '国家市场监督管理总局 / IEC' }]],
+['EU-FA-MACH-08', '欧盟新机械法规 (EU) 2023/1230 与 ISO 10218-1/-2:2025 功能安全及网络安全红线', 'mandatory', ['biped_humanoid', 'wheeled_dual_arm', 'dexterous_hand', 'industrial_mobile'], ['eu', 'global'], ['safety_electrical', 'actuators_connectors'], 'FA', '2027年1月20日起欧盟机械法规 (EU) 2023/1230 全面强制取代旧机械指令 2006/42/EC；须同步满足新版 ISO 10218:2025 功能安全 PL=d / SIL 2 及防恶意篡改控制链路要求。', [{ code: 'Regulation (EU) 2023/1230', title: 'EU Machinery Regulation（2027-01-20 强制生效，含自主移动与AI安全组件）', status: '即将实施', deadline: '2027-01-20', org: 'European Union', url: 'https://eur-lex.europa.eu/eli/reg/2023/1230/oj' }, { code: 'ISO 10218-1/-2:2025', title: 'Robotics — Safety requirements Part 1 (Robots) & Part 2 (Robot systems & integration)', status: '现行', org: 'ISO/TC 299', url: 'https://www.iso.org/standard/73933.html' }]],
+['EU-FG-AIACT-09', '欧盟 AI Act 高风险安全组件合格评定与生成式多模态交互禁令合规', 'mandatory', ['biped_humanoid', 'wheeled_dual_arm', 'service_interactive'], ['eu'], ['model_ota', 'data_training'], 'FG', '作为机械安全组件的端侧 AI 系统须建立风险管理文档、训练数据治理摘要与人工监督接管接口；搭载语音/视觉生成模型的导览与家庭机器人须落实 Art. 5 违法内容生成拦截。', [{ code: 'EU AI Act (EU) 2024/1689', title: 'European Artificial Intelligence Act (Art. 5 禁令及 Annex I 高风险机械 AI 组件条款)', status: '正在审批', deadline: '2027-01-08', org: 'European Commission', url: 'https://eur-lex.europa.eu/eli/reg/2024/1689/oj' }]],
+['GLB-FE-COLLAB-10', '人机协作功率与力限制（PFL）生物力学阈值及末端夹爪断电保持校核', 'high', ['dexterous_hand', 'wheeled_dual_arm', 'biped_humanoid', 'industrial_mobile'], ['eu', 'global', 'cn'], ['safety_electrical', 'actuators_connectors'], 'CD', '灵巧手与夹爪须消除锐边剪切点，验证断电/气源中断时负载防坠落机械自锁（如永磁或蜗轮自锁），并按人体 29 个部位疼痛阈值限制接触压强与速度。', [{ code: 'ISO/TS 15066', title: 'Robots and robotic devices — Collaborative robots (Biomechanical force & pressure limits)', status: '现行', org: 'ISO/TC 299', url: 'https://www.iso.org/standard/62996.html' }]],
+].map(([rule_id, title, severity, morphologies, markets, subsystems, pillar_code, action, standard_refs]) => ({ rule_id, title, severity, morphologies, markets, subsystems, pillar_code, action, standard_refs })),
+};
+export const AI_PROTOCOL_ENDPOINTS = [['/llms.txt', 'Markdown · Index', 'llms.txt 站点结构目录', '遵循 llmstxt.org 规范的精简目录，方便 Claude、ChatGPT、Perplexity 与本地脚本快速定位行业判断、出货台账与标准索引。'],
+['/llms-full.txt', 'Markdown · Corpus', 'llms-full.txt 单文件公开资料汇总', '汇总四条分析主线、厂商实际出货与融资台账、关键辩题正反实证、50 子门类标准体系与公开标准摘要。'],
+['/data/standards.json', 'JSON · Standards', '国家与行业标准公开全库快照', '免费开放全部 189 项核心标准、起草单位名单、历次生命周期节点、18 项正在公示截止窗口与归口标委会统计。'],
+['/data/framework.json', 'JSON · Framework', '行业判断、每小时汇总与出货融资台账', '结构化输出赛道逐项判断、全球与中国厂商实际交付对比台账、投融资动向、政策解读与各栏目最新动态汇总。'],
+['/data/theses.json', 'JSON · Theses', '核心辩题与正反方实证库', '结构化收录模型路线、世界模型、端侧算力、硬件构型、订单核实与投资回报周期辩题及 2027 跟踪指标。'],
+['/data/taxonomy.json', 'JSON · Taxonomy', '九部门标准体系 6 板块 50 子门类数据', '结构化输出《国家人形机器人产业标准体系建设指南（2026版）》A–F 六大板块、50 子门类在研标准分布、空白子门类与产品合规规则库。'],
+['/feed.xml', 'Atom 1.0 · XML', 'Atom / RSS 动态订阅源', '支持 RSS 阅读器、飞书群机器人与自动化脚本订阅最新入库模型论文、产业融资事件、部委政策与标准公示。'],
+['/openapi.json', 'OpenAPI 3.1.0', 'REST API v1 接口定义文件', '完整描述 /api/v1/standards、/api/v1/framework、/api/v1/market 等公开端点参数与返回字段结构。'],].map(([path, format, title, desc]) => ({ path, format, title, desc }));
+export const MCP_TOOLS_CATALOG = [['radar_framework_diagnose', 'diagnosis?, chain?', '查询行业判断：四条分析主线、热门赛道落地进度分类与典型问题拆解'], ['radar_market_ledger', 'section?, query?', '检索全球与中国本体厂商实际出货交付台账、一二级投融资动向与大模型能力边界'],
+['radar_search', 'query, track?, status?, limit?', '多条件检索技术论文、产业融资、部委政策、国家与行业标准及人物访谈'], ['radar_theses', 'category?, query?', '检索核心路线辩题、支持与反方实证出处及 2027 跟踪指标'],
+['radar_latest_digest', 'period?', '读取最新免费专题报告与周期周报摘要结论'], ['radar_deadlines', 'max_days?', '获取正在公示的政策与标准拟立项/报批截止倒计时清单'], ['radar_standard_detail', 'id_or_code', '按文号、标准号或条目 ID 查询完整起草单位名单与历次生命周期节点'],
+['radar_taxonomy_matrix', 'pillar?, filter?', '查询九部门标准体系 A–F 六大板块与 50 子门类分布及标准空白区'], ['radar_compliance_check', 'morphology, market, subsystems[]', '按机器人构型、目标市场与关键子系统生成产品强制安全与合规核对清单'],
+['radar_coalition_org', 'org_name', '反查指定整机厂、检测院所或标委会参编/归口的全部核心标准明细'],].map(([name, args, desc]) => ({ name, args, desc }));
+export const PLAYGROUND_ENDPOINTS = [['/api/v1/pulse', 'GET /api/v1/pulse — 最新动态概览、各栏目计数与最新入库动态'], ['/api/v1/standards', 'GET /api/v1/standards — 公开标准全库检索与起草单位统计'],
+['/api/v1/framework', 'GET /api/v1/framework — 行业判断与热门赛道落地进度分类'], ['/api/v1/market?section=shipments', 'GET /api/v1/market?section=shipments — 全球与中国厂商实际出货对比台账'],
+['/api/v1/theses', 'GET /api/v1/theses — 核心辩题与正反方实证库'], ['/api/v1/taxonomy', 'GET /api/v1/taxonomy — 九部门标准体系 6 大板块 50 子门类数据'],
+['/api/v1/compliance?morphology=biped_humanoid&market=cn', 'GET /api/v1/compliance?morphology=biped_humanoid&market=cn — 产品准入合规自检接口'], ['/api/v1/deadlines', 'GET /api/v1/deadlines — 正在公示截止倒计时清单'],
+].map(([path, label]) => ({ path, label }));
+export const SUBSCRIPTION_TIERS = [{ id: 'free', name: '全站免费开放', price_cny: 0, period: '永久', seats: 1 }, { id: 'pro_annual', name: '深度研报个人订阅', price_cny: 299, period: '年', seats: 1 },
+{ id: 'team_enterprise', name: '机构研报与团队版', price_cny: 2999, period: '年', seats: 10 },];
+export const EDITORIAL_POSTER_FALLBACK_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 360'%3E%3Crect width='640' height='360' fill='%23111215'/%3E%3Ccircle cx='320' cy='180' r='62' fill='none' stroke='%23E28B5B' stroke-width='1.6' stroke-opacity='0.82'/%3E%3Ctext x='32' y='42' fill='%23E28B5B' font-family='monospace' font-size='12' letter-spacing='2'%3EVIDEO INTERVIEW%3C/text%3E%3Ctext x='32' y='330' fill='%23636570' font-family='monospace' font-size='11'%3EROBOTICS.ELIZEN.ME%3C/text%3E%3C/svg%3E";
+export function isLocalHostname(hostname) {
+if (!hostname || typeof hostname !== 'string') return false; const h = hostname.trim().toLowerCase();
+return h === 'localhost' || h === '127.0.0.1';
+}
+export function safeExternalUrl(raw) {
+if (typeof raw !== 'string') return null; const trimmed = raw.trim(); if (!trimmed || /[\u0000-\u0020\u007f-\u00a0\u200b-\u200d\ufeff\\<>"`]/.test(trimmed)) return null;
+try {
+const u = new URL(trimmed); if (u.protocol !== 'http:' && u.protocol !== 'https:') return null; if (u.username || u.password) return null;
+const authority = trimmed.split('://')[1]?.split(/[/?#]/)[0] || '';
+return (!authority || authority.includes('@')) ? null : u.href;
+} catch { return null; }
+}
+export function isValidLeadEmail(raw) {
+if (typeof raw !== 'string') return false; const s = raw.trim();
+return Boolean(s && s.length <= 160 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s));
+}
+export const parseYouTubeId = (rawUrl) => (typeof rawUrl === 'string' && rawUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{11})/)?.[1]) || '';
+export function getYouTubeThumbUrl(vid, { highRes = false } = {}) {
+const c = String(vid || '').trim();
+return /^[A-Za-z0-9_-]{11}$/.test(c) ? `/thumb/${c}.jpg${highRes ? '?q=max' : ''}` : '';
+}
+export function getYouTubeThumbFallbackChain(vid, { highRes = false, allowDirect = false } = {}) {
+const c = String(vid || '').trim(), s = highRes ? '?q=max' : '';
+if (!/^[A-Za-z0-9_-]{11}$/.test(c)) return [EDITORIAL_POSTER_FALLBACK_SVG];
+const out = [`/thumb/${c}.jpg${s}`, `https://robotics.elizen.me/thumb/${c}.jpg${s}`];
+if (allowDirect) out.push(`https://i.ytimg.com/vi/${c}/${highRes ? 'hqdefault' : 'mqdefault'}.jpg`);
+out.push(EDITORIAL_POSTER_FALLBACK_SVG);
+return out;
+}
+export function buildYouTubeEmbedUrl(vid, { autoplay = true } = {}) {
+const c = String(vid || '').trim();
+return /^[A-Za-z0-9_-]{11}$/.test(c) ? `https://www.youtube-nocookie.com/embed/${c}?${autoplay ? 'autoplay=1&' : ''}rel=0` : '';
+}
+function slicePosterLines(rawTitle, maxUnits = 34, maxLines = 3) {
+const raw = String(rawTitle || '访谈与真机演示纪要').trim(), toks = raw.match(/[A-Za-z0-9_'-]+|\s+|./gu) || [], lines = []; let cur = '', units = 0;
+for (let tok of toks) {
+if (/^\s+$/.test(tok)) { if (cur && units + 1 <= maxUnits) { cur += ' '; units += 1; } continue; }
+let tw = 0; for (const c of tok) tw += c.charCodeAt(0) > 255 ? 2 : 1;
+while (tw > maxUnits) {
+if (cur.trim()) { lines.push(cur.trim()); cur = ''; units = 0; if (lines.length >= maxLines) return lines; }
+let part = '', pw = 0; for (const c of tok) { const cw = c.charCodeAt(0) > 255 ? 2 : 1; if (pw + cw > maxUnits) break; part += c; pw += cw; }
+lines.push(part); tok = tok.slice(part.length); tw -= pw;
+if (lines.length >= maxLines) { if (tok) lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, -1)}…`; return lines; }
+}
+if (!tok) continue;
+if (units + tw > maxUnits && cur.trim()) {
+lines.push(cur.trim()); if (lines.length >= maxLines) { lines[maxLines - 1] = `${lines[maxLines - 1].replace(/…$/, '').slice(0, -1)}…`; return lines; }
+cur = tok; units = tw;
+} else { cur += tok; units += tw; }
+}
+if (cur.trim() && lines.length < maxLines) lines.push(cur.trim());
+return lines.length ? lines : ['访谈与真机演示纪要'];
+}
+export function buildVideoPosterSvg(v) {
+const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const lines = slicePosterLines(v?.title), eyebrow = [esc(v?.org || v?.source_name || '具身纪要'), esc(v?.status || '精选访谈'), esc(formatDateShort(v?.effective_date || v?.published_at || ''))].filter(Boolean).join(' · ');
+const startY = lines.length === 1 ? 186 : (lines.length === 2 ? 166 : 146);
+const tspans = lines.map((ln, i) => `<text x="44" y="${startY + i * 40}" fill="#F4F3EF" font-size="25" font-weight="500" font-family="-apple-system,PingFang SC,Microsoft YaHei,sans-serif">${esc(ln)}</text>`).join('');
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#121210"/><rect x="18" y="18" width="604" height="324" rx="8" fill="none" stroke="#FFFFFF" stroke-opacity="0.12"/><line x1="44" y1="82" x2="596" y2="82" stroke="#FFFFFF" stroke-opacity="0.08"/><circle cx="50" cy="54" r="4.5" fill="#E28B5B"/><text x="64" y="59" fill="#A3A19A" font-size="13" font-family="ui-monospace,SF Mono,Menlo,monospace">${eyebrow}</text>${tspans}</svg>`;
+return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+export function formatDateShort(raw) {
+if (!raw) return ''; const s = String(raw).trim(), iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+if (iso && !s.includes('T')) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`; const d = new Date(s); if (Number.isNaN(d.getTime())) return s.slice(0, 10);
+const cst = new Date(d.getTime() + 8 * 3600 * 1000), pad = (n) => String(n).padStart(2, '0');
+return `${cst.getUTCFullYear()}-${pad(cst.getUTCMonth() + 1)}-${pad(cst.getUTCDate())}`;
+}
+export function formatTimeHHMM(raw) {
+if (!raw) return '--:--'; const s = String(raw).trim(), hm = s.match(/^(\d{1,2}):(\d{2})$/); if (hm) return `${hm[1].padStart(2, '0')}:${hm[2]}`; const d = new Date(s);
+if (Number.isNaN(d.getTime())) { const m = s.match(/(\d{2}):(\d{2})/); return m ? `${m[1]}:${m[2]}` : '--:--'; }
+const cst = new Date(d.getTime() + 8 * 3600 * 1000), pad = (n) => String(n).padStart(2, '0');
+return `${pad(cst.getUTCHours())}:${pad(cst.getUTCMinutes())}`;
+}
+const ORG_SHORT_RULES = [[/(?:科技股份有限公司|股份有限公司|技术有限公司|有限公司)$/, ''], [/深圳市/, ''], [/^北京小米机器人/, '小米机器人'], [/北京机械工业自动化研究所/, '北自所'], [/中国电子技术标准化研究院/, '电子标准院'], [/人形机器人（上海）/, '上海人形中心'], [/北京人形机器人创新中心/, '北京人形中心'], [/上海人工智能研究院/, '上海AI研究院'], [/中国信息通信研究院/, '中国信通院'], [/中移（杭州）信息技术/, '中移杭州信息'], [/蚂蚁科技集团/, '蚂蚁集团']];
+export const shortOrgName = (name) => ORG_SHORT_RULES.reduce((acc, [rx, rep]) => acc.replace(rx, rep), String(name || ''));
+export function computeItemTracks(it) {
+if (Array.isArray(it?.tracks) && it.tracks.length > 0) return it.tracks.filter((t) => Boolean(TRACK_SHORT[t])).slice(0, 3);
+const out = [], add = (t) => { if (TRACK_SHORT[t] && !out.includes(t)) out.push(t); }; add(it?.track);
+const hay = `${it?.title || ''} ${it?.summary || ''} ${it?.org || ''} ${(it?.tags || []).join(' ')}`;
+if (/标准体系|国标|行标|立项|报批|征求意见|GB\/|YD\/|SJ\/|\b(?:ISO|IEC)\b/.test(hay)) add('standard'); if (/标委会|\bTC\d+\b|\bWG\d+\b|工作组|IEEE\s+RAS/.test(hay)) add('committee');
+if (/部委|工信部|市场监管|市监|发改委|行动方案|指导意见|政策|九部门|办公厅|通知/i.test(hay)) add('policy');
+if (/量产|融资|出货|产线|整机|本体|优必选|宇树|智元|Figure|(?<![A-Za-z0-9])1X(?![A-Za-z0-9])|Tesla|Agility|Boston\s+Dynamics|企业|产业|商业化/i.test(hay)) add('industry');
+if (/世界模型|VLA|灵巧手|触觉|强化学习|论文|arXiv|Hugging\s+Face|World\s+Model|Manipulation|Humanoid|Physical\s+Intelligence|Dwarkesh/i.test(hay)) add('tech');
+return out.length ? out.slice(0, 3) : ['standard'];
+}
+export function extractItemDeadline(it) {
+if (!it || typeof it !== 'object') return ''; if (typeof it.deadline === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(it.deadline.trim())) return it.deadline.trim();
+return String(it.summary || '').match(/截止\s*(\d{4}-\d{2}-\d{2})/)?.[1] || '';
+}
+const _NORM_SYM = Symbol.for('radar.norm'), _NORM_MEMO = new WeakMap();
+export function normalizeItem(raw) {
+if (raw && typeof raw === 'object') {
+if (raw[_NORM_SYM] === true) return raw; const hit = _NORM_MEMO.get(raw);
+if (hit && hit._srcTitle === raw.title && hit._srcStatus === raw.status && hit._srcUrl === raw.url) return hit.out;
+}
+const it = raw && typeof raw === 'object' ? raw : {}; const url = safeExternalUrl(it.url) || ''; const vid = it.video_id || parseYouTubeId(url);
+const isVideo = it.media_type === 'video' || Boolean(vid) || it.level === '视频'; const tracks = computeItemTracks(it), status = String(it.status || '').trim();
+const orgs = Array.isArray(it.drafting_orgs) ? it.drafting_orgs : [];
+const out = {
+...it, id: String(it.id || it.project_key || url || it.title || ''), project_key: String(it.project_key || it.id || ''), title: String(it.title || '').trim(), summary: String(it.summary || '').trim(),
+url, track: String(it.track || tracks[0] || 'standard'), tracks, relevance: it.relevance === 'core' ? 'core' : 'related', status, deadline: extractItemDeadline(it),
+effective_date: formatDateShort(it.published_at || it.first_seen || ''), ingested_at: String(it.ingested_at || it.first_seen || it.updated_at || it.published_at || ''),
+media_type: isVideo ? 'video' : (it.media_type || (url.includes('mp.weixin.qq.com') ? 'wechat' : 'doc')), video_id: vid,
+video_category: it.video_category || (status === '真机与系统' ? 'demo' : ((status === '前沿圆桌' || status === '技术讨论') ? 'talk' : 'interview')), drafting_orgs: orgs,
+drafting_orgs_preview: Array.isArray(it.drafting_orgs_preview) ? it.drafting_orgs_preview : orgs.slice(0, 3),
+drafting_orgs_count: Number.isFinite(Number(it.drafting_orgs_count)) ? Number(it.drafting_orgs_count) : orgs.length, events: Array.isArray(it.events) ? it.events : [], [_NORM_SYM]: true,
+};
+if (raw && typeof raw === 'object') _NORM_MEMO.set(raw, { _srcTitle: raw.title, _srcStatus: raw.status, _srcUrl: raw.url, out });
+return out;
+}
+const pickAllowed = (raw, list, fb) => { const s = String(raw || '').trim().toLowerCase(); return list.includes(s) ? s : fb; };
+export const normalizeStdSub = (r) => pickAllowed(r, ['compliance', 'matrix', 'deadlines', 'coalitions', 'committees'], 'all');
+export const normalizeTechSub = (r) => pickAllowed(r, ['agi', 'theses', 'videos'], 'agi');
+export const normalizeIndustrySub = (r) => pickAllowed(r, ['matrix', 'shipments', 'funding', 'cases'], 'matrix');
+export const normalizePolicySub = (r) => String(r || '').trim().toLowerCase() === 'news' ? 'news' : 'lens';
+export const normalizeFrameworkSub = (r) => { const s = String(r || '').trim().toLowerCase(); return (s === 'method' || s === 'chains') ? 'chains' : (s === 'cases' ? 'cases' : 'matrix'); };
+export const normalizeMarketSub = (r) => pickAllowed(r, ['shipments', 'funding', 'agi'], 'shipments');
+export function normalizeDiagnosisLabel(code, fb = '') {
+if (code && DIAGNOSIS_PLAIN_LABELS[code]) return DIAGNOSIS_PLAIN_LABELS[code]; const raw = String(fb || '').trim();
+return (raw && Object.values(DIAGNOSIS_PLAIN_LABELS).includes(raw)) ? raw : '行业判断';
+}
+export function normalizeAgiZoneLabel(rawText = '') {
+const s = String(rawText || '').trim(); if (AGI_IMPACT_ZONES.includes(s)) return s;
+return /硬门槛|护城河|真机|接触/.test(s) ? '真机与物理硬门槛' : (/软硬|范式|平权|工具|改造/.test(s) ? '需要软硬结合改造' : '通用模型就能做');
+}
+export function inferThesisLens(th) {
+const raw = String(th?.lens || '').trim().toLowerCase(); if (raw === 'agi' || raw === 'agi_to_ceiling') return 'agi';
+if (raw === 'tech_industry' || raw === 'tech_to_industry') return 'tech_industry'; if (raw === 'market' || raw === 'market_to_reality') return 'market';
+if (raw === 'standard_policy' || raw === 'standard_to_policy') return 'standard_policy'; const hay = `${th?.category || ''} ${th?.title || ''}`;
+if (/标准|合规|OTA|审计|政策|法规/.test(hay)) return 'standard_policy'; if (/商业|ROI|出货|订单|资本|融资|账本/.test(hay)) return 'market';
+return /硬件|形态|算力|触觉|灵巧手|部组件|供应链|电芯/.test(hay) ? 'tech_industry' : 'agi';
+}
+export function normalizeFrontpagePillars(rawPillars, frameworkData = null) {
+if (Array.isArray(rawPillars) && rawPillars.length >= 4) {
+return rawPillars.slice(0, 4).map((p, i) => {
+const fb = FRONTPAGE_PILLARS_FALLBACK[i] || FRONTPAGE_PILLARS_FALLBACK[0];
+return { id: p.id || fb.id, code: p.code || String(i + 1).padStart(2, '0'), name: p.name || p.title || fb.name, support_formula: p.support_formula || fb.support_formula, essence: p.essence || p.essence_rule || fb.essence, headline_metric: String(p.headline_metric || fb.headline_metric || '进入查看').replace(/\s*→\s*$/, ''), target_view: p.target_view || fb.target_view, target_sub: p.target_sub || fb.target_sub };
+});
+}
+const chains = Array.isArray(frameworkData?.chains) ? frameworkData.chains : [];
+return chains.length >= 4
+? FRONTPAGE_PILLARS_FALLBACK.map((fb, i) => ({ ...fb, essence: chains[i]?.essence_rule || fb.essence, headline_metric: Number(chains[i]?.signal_count) > 0 ? `${fb.headline_metric} · ${Number(chains[i].signal_count)} 条动态` : fb.headline_metric }))
+: FRONTPAGE_PILLARS_FALLBACK.map((p) => ({ ...p }));
+}
+function classifyItemTabBucket(it) {
+if (!it) return 'agi_tech'; if (it.media_type === 'video' || it.video_id) return 'video'; const trs = it.tracks || [it.track];
+return (trs.includes('standard') || trs.includes('policy') || trs.includes('committee')) ? 'policy_standard' : (trs.includes('industry') ? 'market' : 'agi_tech');
+}
+export function buildClientHourlyPulseFallback(items = [], generatedAt = '', refDate = '2026-12-29') {
+const list = Array.isArray(items) ? items : [], refMs = Date.parse(`${refDate}T23:59:59+08:00`);
+const by24 = { agi_tech: 0, market: 0, policy_standard: 0, video: 0 }, by7d = { agi_tech: 0, market: 0, policy_standard: 0, video: 0 };
+let new24 = 0, chg24 = 0, new7d = 0, openDl = 0;
+for (const it of list) {
+const dStr = formatDateShort(it.ingested_at || it.first_seen || it.effective_date || ''), itMs = dStr ? Date.parse(`${dStr}T12:00:00+08:00`) : NaN;
+const diff = (!Number.isNaN(refMs) && !Number.isNaN(itMs)) ? Math.max(0, (refMs - itMs) / 86400000) : 99, b = classifyItemTabBucket(it);
+if (diff <= 1.6) { new24 += 1; by24[b] = (by24[b] || 0) + 1; if ((it.events?.length || 0) > 1) chg24 += 1; }
+if (diff <= 7.6) { new7d += 1; by7d[b] = (by7d[b] || 0) + 1; }
+const dl = extractItemDeadline(it); if (dl && daysUntilDeadline(dl, refDate) >= 0) openDl += 1;
+}
+const recentIncrements = [...list]
+.sort((a, b) => String(b.ingested_at || b.first_seen || b.effective_date || '').localeCompare(String(a.ingested_at || a.first_seen || a.effective_date || '')))
+.slice(0, 12).map((it) => {
+const evs = Array.isArray(it.events) ? it.events : [], chg = evs.length > 1;
+const prev = chg ? (evs[evs.length - 2]?.type || '') : '', cur = it.status || (chg ? (evs[evs.length - 1]?.type || '') : '');
+return { id: it.id, project_key: it.project_key || it.id, title: it.title, delta_kind: chg ? 'status_change' : 'new', delta_label: (chg && prev && cur && prev !== cur) ? `状态更新：${prev}→${cur}` : (chg ? '状态更新' : '新入库'), tab_bucket: classifyItemTabBucket(it), track: it.track, org: it.org || it.source_name || '', ingested_at: it.ingested_at || it.first_seen || it.effective_date || '', published_at: it.effective_date || '', std_code: it.std_code || it.plan_code || '', status: it.status || '', url: it.url || '' };
+});
+const fmt = (bt) => `AI与技术 ${bt.agi_tech} · 出货与融资 ${bt.market} · 政策与标准 ${bt.policy_standard} · 访谈视频 ${bt.video}`;
+const headline = new24 > 0 ? `最近 24 小时新收录 ${new24} 条动态（${fmt(by24)}）${chg24 > 0 ? `，${chg24} 项标准进度更新` : ''}。` : `近 7 天累计新收录 ${new7d} 条动态（${fmt(by7d)}），当前有 ${openDl} 项标准正在公示。`;
+return { synced_at: generatedAt || `${refDate}T12:00:00+08:00`, total_projects: list.length, window_label: new24 > 0 ? '最近 24 小时' : '最近一批入库动态', window_24h: { new_count: new24, status_changes_count: chg24, by_tab: by24, headline_summary: headline }, window_7d: { new_count: new7d, by_tab: by7d, open_deadlines_count: openDl }, recent_increments: recentIncrements };
+}
+export function countUnreadIncrements(hourlyPulse, items = [], lastSeenIso = '') {
+const pulse = hourlyPulse && typeof hourlyPulse === 'object' ? hourlyPulse : null, incs = Array.isArray(pulse?.recent_increments) ? pulse.recent_increments : [];
+if (!lastSeenIso) { const n24 = Number(pulse?.window_24h?.new_count || 0) + Number(pulse?.window_24h?.status_changes_count || 0); return n24 > 0 ? n24 : (incs.length || Math.min(items.length, 12)); }
+const seenMs = Date.parse(lastSeenIso); if (Number.isNaN(seenMs)) return Number(pulse?.window_24h?.new_count || incs.length || 0); let unread = 0;
+for (const row of (incs.length > 0 ? incs : items.slice(0, 30))) {
+const ts = String(row.ingested_at || row.first_seen || row.updated_at || row.published_at || row.effective_date || ''); if (!ts) continue;
+const ms = ts.includes('T') ? Date.parse(ts) : Date.parse(`${ts.slice(0, 10)}T23:59:59+08:00`); if (!Number.isNaN(ms) && ms > seenMs) unread += 1;
+}
+return unread;
+}
+export function buildDailyBriefText({ hourlyPulse = null, frontpage = null, deadlines = [], items = [], refDate = '2026-12-29', origin = 'https://robotics.elizen.me' } = {}) {
+const pulse = hourlyPulse || buildClientHourlyPulseFallback(items, '', refDate), hhmm = formatTimeHHMM(pulse.synced_at);
+const incs = (pulse.recent_increments?.length ? pulse.recent_increments : items.filter((x) => x.media_type !== 'video')).slice(0, 3);
+const dls = (deadlines?.length ? deadlines : (frontpage?.deadlines || [])).slice(0, 2);
+const lines = [`【具身智能雷达 · 每日重点简报】${refDate}${hhmm !== '--:--' ? `（最近同步 ${hhmm}）` : ''}`, `1. 更新概览：${pulse.window_24h?.headline_summary || `截至 ${refDate}，持续更新 AI 技术、实际出货与政策标准动态。`}`];
+if (incs.length) { lines.push('2. 最新入库与进度变化：'); for (const it of incs) lines.push(`   - [${it.delta_label || it.status || '最新'}] ${(it.std_code || it.plan_code) ? `[${it.std_code || it.plan_code}] ` : ''}${it.title || ''}`); }
+if (dls.length) { lines.push('3. 近期征求意见截止提醒：'); for (const d of dls) lines.push(`   - 剩 ${d.days_left ?? 0} 天（止 ${d.deadline || ''}）：${d.code ? `[${d.code}] ` : ''}${d.title || ''}`); }
+if (frontpage?.cover?.headline) lines.push(`4. 本期深度专题：《${frontpage.cover.headline}》`);
+lines.push(`5. 在线查阅：${String(origin || 'https://robotics.elizen.me').replace(/\/+$/, '')}/`);
+return lines.join('\n');
+}
+export function normalizeWatchlist(raw) {
+if (!Array.isArray(raw)) return []; const seen = new Set(), out = [];
+for (const it of raw) {
+if (!it || typeof it !== 'object') continue; const key = String(it.key || '').trim(); if (!key || seen.has(key)) continue; seen.add(key);
+out.push({ key, kind: ['item', 'standard', 'oem', 'track', 'video'].includes(it.kind) ? it.kind : 'item', id: String(it.id || key), label: String(it.label || key).trim(), sub: String(it.sub || '').trim(), deadline: String(it.deadline || '').trim(), code: String(it.code || '').trim(), url: String(it.url || '').trim(), added_at: String(it.added_at || '') });
+}
+return out;
+}
+export function toggleWatchlistEntry(list, entry) {
+const clean = normalizeWatchlist(list), key = String(entry?.key || '').trim(); if (!key) return clean;
+return clean.some((x) => x.key === key) ? clean.filter((x) => x.key !== key) : normalizeWatchlist([{ ...entry, key, added_at: entry.added_at || new Date().toISOString() }, ...clean]);
+}
+function extractCompanyTokens(label) {
+const raw = String(label || '').trim(); if (!raw) return []; const m = raw.match(/^([^(（]+)[(（]([^)）]+)[)）]/); const out = m ? [m[1].trim(), m[2].split(/[·/]/)[0].trim()] : [raw];
+return out.map((s) => s.replace(/(?:机器人|科技|智能|股份|有限|公司)/g, '').trim()).filter((s) => s.length >= 2);
+}
+export function matchesWatchlist(it, watchlist = []) {
+const list = normalizeWatchlist(watchlist); if (!it || !list.length) return false;
+const idK = `item:${it.id}`, stdK = `standard:${it.id}`, pkK = it.project_key ? `item:${it.project_key}` : '';
+if (list.some((w) => w.key === idK || w.key === stdK || (pkK && w.key === pkK) || w.id === it.id)) return true;
+const hay = `${it.title || ''} ${it.summary || ''} ${it.org || ''} ${(it.drafting_orgs || []).join(' ')}`.toLowerCase();
+return list.some((w) => (w.kind === 'oem' && extractCompanyTokens(w.label).some((t) => hay.includes(t.toLowerCase()))) || (w.kind === 'track' && String(w.label || '').split(/[+＋/、（）()\s]+/).filter((s) => s.length >= 2).slice(0, 3).some((k) => hay.includes(k.toLowerCase()))));
+}
+const escapeIcsText = (raw) => String(raw || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n').trim();
+function parseValidYmd(ymd) {
+const m = String(ymd || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return null; const y = Number(m[1]), mo = Number(m[2]), da = Number(m[3]);
+const d = new Date(Date.UTC(y, mo - 1, da));
+return (d.getUTCFullYear() === y && d.getUTCMonth() + 1 === mo && d.getUTCDate() === da) ? d : null;
+}
+export function buildDeadlineIcs(entry = {}, origin = 'https://robotics.elizen.me') {
+const deadline = String(entry.deadline || extractItemDeadline(entry) || '').trim(); const d = parseValidYmd(deadline); if (!d) return '';
+const dtStart = deadline.replace(/-/g, ''), next = new Date(d.getTime() + 86400000), pad = (n) => String(n).padStart(2, '0');
+const dtEnd = `${next.getUTCFullYear()}${pad(next.getUTCMonth() + 1)}${pad(next.getUTCDate())}`;
+const code = String(entry.code || entry.std_code || entry.plan_code || '').trim(), title = String(entry.title || '标准征求意见截止').trim();
+const uidBase = String(entry.id || code || dtStart).replace(/[^A-Za-z0-9_-]/g, '-');
+const cleanOrigin = String(origin || 'https://robotics.elizen.me').replace(/[\r\n]+/g, '');
+const deepUrl = (entry.url && safeExternalUrl(entry.url)) || buildDeepLinkUrl({ view: 'standards', stdSub: 'deadlines', openItemId: entry.id || '' }, cleanOrigin);
+const desc = [`状态：${String(entry.status || '正在公示').trim()}`, entry.org ? `归口/主管：${String(entry.org).trim()}` : '', `截止日期：${deadline}`, `详情链接：${deepUrl}`].filter(Boolean).join('\n');
+return [
+'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Embodied AI Radar//robotics.elizen.me//CN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+'BEGIN:VEVENT', `UID:radar-deadline-${uidBase}-${dtStart}@robotics.elizen.me`, 'DTSTAMP:20261229T000000Z', `DTSTART;VALUE=DATE:${dtStart}`, `DTEND;VALUE=DATE:${dtEnd}`,
+`SUMMARY:${escapeIcsText(`【征求意见截止】${code ? `[${code}] ` : ''}${title}`)}`, `DESCRIPTION:${escapeIcsText(desc)}`, `URL:${deepUrl.replace(/[\r\n]+/g, '')}`,
+'BEGIN:VALARM', 'TRIGGER:-P3D', 'ACTION:DISPLAY', `DESCRIPTION:${escapeIcsText(`距离 ${title} 截止还有 3 天`)}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', '',].join('\r\n');
+}
+export function buildClientTabRollup(tabKey, { framework = null, hourlyPulse = null, items = [], videos = [], standardsPool = [], generatedAt = '', refDate = '2026-12-29' } = {}) {
+const fwR = framework?.tab_rollups?.[tabKey];
+if (fwR && typeof fwR === 'object' && (fwR.summary || Array.isArray(fwR.latest_items))) {
+return { synced_at: fwR.synced_at || hourlyPulse?.synced_at || generatedAt, new_7d: Number(fwR.new_7d ?? 0), summary: String(fwR.summary || ''), latest_items: Array.isArray(fwR.latest_items) ? fwR.latest_items.slice(0, 4) : [] };
+}
+const pulse = hourlyPulse || buildClientHourlyPulseFallback(items, generatedAt, refDate), syncedAt = pulse.synced_at || generatedAt;
+if (tabKey === 'videos') {
+const vList = videos.length ? videos : items.filter((x) => x.media_type === 'video'), n7 = Number(pulse.window_7d?.by_tab?.video ?? Math.min(vList.length, 6));
+return { synced_at: syncedAt, new_7d: n7, summary: `当前共收录 ${vList.length} 期人物访谈与真机演示视频，近 7 天新增 ${n7} 期。`, latest_items: vList.slice(0, 3).map((v) => ({ id: v.id, video_id: v.video_id, title: v.title, published_at: v.effective_date, org: v.org || v.source_name || '', media_type: 'video' })) };
+}
+if (tabKey === 'standards') {
+const sPool = standardsPool.length ? standardsPool : items.filter((x) => x.track === 'standard' || x.track === 'policy');
+const n7 = Number(pulse.window_7d?.by_tab?.policy_standard ?? Math.min(sPool.length, 12)), dlCnt = Number(pulse.window_7d?.open_deadlines_count ?? sPool.filter((x) => Boolean(extractItemDeadline(x))).length);
+return { synced_at: syncedAt, new_7d: n7, summary: `政策与标准全库免费开放：近 7 天更新 ${n7} 条政策与标准动态，当前有 ${dlCnt} 项标准正在公开征求意见。`, latest_items: items.filter((x) => x.media_type !== 'video' && (x.tracks.includes('standard') || x.tracks.includes('policy') || x.tracks.includes('committee'))).slice(0, 3) };
+}
+if (tabKey === 'market') {
+const m = items.filter((x) => x.media_type !== 'video' && x.tracks.includes('industry')), n7 = Number(pulse.window_7d?.by_tab?.market ?? Math.min(m.length, 10));
+return { synced_at: syncedAt, new_7d: n7, summary: `从公开公告与商业报道跟进厂商交付、中标与投融资进展，近 7 天新收录 ${n7} 条产业与融资动态。`, latest_items: m.slice(0, 3) };
+}
+const t = items.filter((x) => x.media_type !== 'video' && (x.tracks.includes('tech') || x.tracks.includes('industry'))), n7 = Number(pulse.window_7d?.by_tab?.agi_tech ?? Math.min(t.length, 12));
+return { synced_at: syncedAt, new_7d: n7, summary: `结合新入库的论文实测、工厂试点与标准立项动态持续校准各赛道落地进度，近 7 天关联更新 ${n7} 条。`, latest_items: t.slice(0, 3) };
+}
+export function parseRouteParams(searchStr) {
+const qs = new URLSearchParams(String(searchStr || ''));
+const rawView = (qs.get('view') || '').trim(), thesis = (qs.get('thesis') || '').trim(), rawSub = (qs.get('sub') || '').trim();
+const rawTab = (qs.get('tab') || '').trim(), rawTrack = (qs.get('track') || '').trim(), mode = (qs.get('mode') || '').trim();
+const diag = (qs.get('diag') || '').trim(), chain = (qs.get('chain') || '').trim(), rawLens = (qs.get('lens') || '').trim(), subOrTab = rawSub || rawTab;
+let view = VALID_VIEWS.includes(rawView) ? rawView : 'feed';
+let techSub = normalizeTechSub(subOrTab), industrySub = normalizeIndustrySub(subOrTab), policySub = normalizePolicySub(subOrTab);
+if (rawView === 'videos') { view = 'tech'; techSub = 'videos'; }
+else if (rawView === 'framework') { view = 'industry'; industrySub = normalizeIndustrySub(subOrTab || 'matrix'); }
+else if (rawView === 'market') { if (subOrTab === 'agi') { view = 'tech'; techSub = 'agi'; } else { view = 'industry'; industrySub = subOrTab === 'funding' ? 'funding' : 'shipments'; } }
+else if ((rawView === 'reports' && (rawTab === 'theses' || thesis || rawLens)) || (!rawView && (thesis || rawLens))) { view = 'tech'; techSub = 'theses'; }
+else if (rawView === 'standards' && (rawSub === 'policy-lens' || rawSub === 'policy')) { view = 'policy'; policySub = 'lens'; }
+else if (!rawView && (diag || chain)) { view = 'industry'; industrySub = 'matrix'; }
+else if (!rawView && rawSub) {
+if (['agi', 'theses', 'videos'].includes(rawSub)) { view = 'tech'; techSub = rawSub; }
+else if (['shipments', 'funding', 'cases', 'matrix', 'chains', 'cross', 'method'].includes(rawSub)) { view = 'industry'; industrySub = normalizeIndustrySub(rawSub); }
+else if (['policy-lens', 'policy', 'lens', 'news'].includes(rawSub)) { view = 'policy'; policySub = rawSub === 'news' ? 'news' : 'lens'; }
+else view = 'standards';
+}
+return {
+view, techSub, industrySub, policySub, track: TRACKS.some((t) => t.id === rawTrack) ? rawTrack : (rawTrack === 'committee' ? 'standard' : 'all'),
+feedMode: FEED_MODES.some((m) => m.id === mode) ? mode : 'incremental', query: (qs.get('q') || '').trim(), reportTab: REPORT_TABS.some((t) => t.id === rawTab) ? rawTab : 'special',
+reportKey: (qs.get('key') || '').trim(), thesis, thesisLens: THESIS_LENSES.some((l) => l.id === rawLens) ? rawLens : 'all',
+stdSub: view === 'standards' ? normalizeStdSub(subOrTab) : normalizeStdSub(rawSub), frameworkSub: view === 'industry' ? normalizeFrameworkSub(industrySub === 'cases' ? 'cases' : 'matrix') : 'matrix',
+frameworkDiag: FRAMEWORK_DIAGNOSES.some((d) => d.id === diag) ? diag : 'all', focusChain: chain,
+marketSub: (view === 'tech' && techSub === 'agi') ? 'agi' : (industrySub === 'funding' ? 'funding' : 'shipments'),
+item: (qs.get('item') || '').trim(), subscribe: qs.get('subscribe') === '1', guest: qs.get('guest') === '1',
+claimSession: (qs.get('claim_session') || '').trim(), morphology: (qs.get('morphology') || '').trim(), market: (qs.get('market') || '').trim(), subcat: (qs.get('subcat') || '').trim().toUpperCase(), };
+}
+export function resolveRuntimeMode(hostname, searchStr = '') {
+const isLocalOrigin = isLocalHostname(hostname), forceGuest = Boolean(parseRouteParams(searchStr).guest), isLocal = isLocalOrigin && !forceGuest;
+return { isLocalOrigin, forceGuest, isLocal, isPro: isLocal };
+}
+export function buildRouteSearch(rs = {}) {
+const rawView = rs.view === 'videos' ? 'tech' : rs.view, view = VALID_VIEWS.includes(rawView) ? rawView : 'feed', p = new URLSearchParams(); if (view !== 'feed') p.set('view', view);
+else {
+if (rs.track && rs.track !== 'all') p.set('track', rs.track); if (rs.feedMode && rs.feedMode !== 'incremental') p.set('mode', rs.feedMode);
+}
+if (view === 'tech') {
+const tSub = normalizeTechSub(rs.view === 'videos' ? 'videos' : rs.techSub); if (tSub !== 'agi') p.set('sub', tSub);
+if (tSub === 'theses') { if (rs.thesisLens && rs.thesisLens !== 'all') p.set('lens', rs.thesisLens); if (rs.thesis) p.set('thesis', rs.thesis); }
+} else if (view === 'industry') {
+const iSub = normalizeIndustrySub(rs.industrySub); if (iSub !== 'matrix') p.set('sub', iSub); if (rs.frameworkDiag && rs.frameworkDiag !== 'all') p.set('diag', rs.frameworkDiag);
+if (rs.focusChain) p.set('chain', rs.focusChain);
+} else if (view === 'policy') {
+if (normalizePolicySub(rs.policySub) !== 'lens') p.set('sub', 'news');
+} else if (view === 'reports') {
+p.set('tab', rs.reportTab || 'special'); if (rs.reportKey) p.set('key', rs.reportKey);
+} else if (view === 'standards') {
+const sub = normalizeStdSub(rs.stdSub || 'all'); if (sub !== 'all') p.set('sub', sub);
+if (sub === 'compliance') {
+if (rs.morphology && rs.morphology !== 'biped_humanoid') p.set('morphology', rs.morphology); if (rs.market && rs.market !== 'cn') p.set('market', rs.market);
+} else if (sub === 'matrix' && rs.subcat) p.set('subcat', rs.subcat);
+}
+if (rs.query && String(rs.query).trim()) p.set('q', String(rs.query).trim()); if (rs.openItemId || rs.item) p.set('item', rs.openItemId || rs.item);
+if (rs.subscribeModalOpen || rs.subscribe) p.set('subscribe', '1'); if (rs.forceGuest || rs.guest) p.set('guest', '1'); if (rs.claimSession) p.set('claim_session', rs.claimSession);
+const s = p.toString();
+return s ? `?${s}` : '';
+}
+const truncateWithEllipsis = (text, maxLen = 84) => { const s = String(text || '').trim(); return s.length <= maxLen ? s : `${s.slice(0, maxLen - 1).trimEnd()}…`; };
+export const buildDeepLinkUrl = (rs = {}, origin = 'https://robotics.elizen.me') => `${String(origin || 'https://robotics.elizen.me').replace(/\/+$/, '')}/${buildRouteSearch(rs)}`;
+function citationRouteFor(kind, payload = {}) {
+if (kind === 'framework') return { view: 'industry', industrySub: payload._sub === 'cases' ? 'cases' : 'matrix', frameworkDiag: (payload._sub || 'matrix') === 'matrix' ? (payload.diagnosis_code || '') : 'all', focusChain: payload._chain || '' };
+if (kind === 'market') return payload._sub === 'agi' ? { view: 'tech', techSub: 'agi' } : { view: 'industry', industrySub: payload._sub === 'funding' ? 'funding' : 'shipments' };
+if (kind === 'policy-lens') return { view: 'policy', policySub: 'lens' };
+if (kind === 'report') return { view: 'reports', reportTab: payload.period || payload.tab || 'special', reportKey: payload.key || '' };
+if (kind === 'thesis') return { view: 'tech', techSub: 'theses', thesis: payload.slug || payload.id || '' };
+if (kind === 'video') return { view: 'tech', techSub: 'videos', openItemId: payload.id || payload.video_id || '' }; const isStd = payload.track === 'standard';
+return { view: isStd ? 'standards' : 'feed', stdSub: isStd ? 'all' : undefined, openItemId: payload.id || payload.project_key || '' };
+}
+export function buildCitationCard(kind, p = {}, origin = 'https://robotics.elizen.me') {
+const url = buildDeepLinkUrl(citationRouteFor(kind, p), origin);
+if (kind === 'framework') {
+const s = truncateWithEllipsis(p.essence_verdict || p.essence_rule || p.essence_takeaway || '', 120);
+return ['【具身纪要 · 产业与资本引用】', `方向/问题：${p.track_name || p.title || '产业与资本'}`, `当前判断：${normalizeDiagnosisLabel(p.diagnosis_code, p.diagnosis || p.kicker || '综合评估')}`, s ? `核心结论：${s}` : '', `查看链接：${url}`].filter(Boolean).join('\n');
+}
+if (kind === 'market') {
+const s = truncateWithEllipsis(p.verified_delivery ? `核实交付：${p.verified_delivery}（${p.essence_note || ''}）` : (p.essence_note || p.remaining_moat || ''), 124);
+return ['【具身纪要 · 厂商与资本引用】', `项目：${p.company ? `${p.company} · ${p.flagship_product || ''}` : (p.milestone || p.entity || '产业与资本台账')}`, s ? `核实结论：${s}` : '', `台账链接：${url}`].filter(Boolean).join('\n');
+}
+if (kind === 'policy-lens') return ['【具身纪要 · 政策法规解读】', `政策要点：${p.policy_intent_title || ''}`, p.underlying_policy_goal ? `实际导向：${truncateWithEllipsis(p.underlying_policy_goal, 116)}` : '', `查看链接：${url}`].filter(Boolean).join('\n');
+if (kind === 'report') {
+const m = [p.kicker || '深度研报', p.date_range || p.key].filter(Boolean).join(' · '), s = truncateWithEllipsis(p.deck || p.summary || '', 116);
+return ['【具身纪要 · 深度研报引用】', `标题：${p.headline || p.title || '深度研报'}`, m ? `栏目：${m}` : '', s ? `核心判断：${s}` : '', `原文链接：${url}`].filter(Boolean).join('\n');
+}
+if (kind === 'thesis') {
+const m = [p.category || '核心辩题', p.confidence ? `确定度：${p.confidence}` : ''].filter(Boolean).join(' · '), v = truncateWithEllipsis(p.verdict || p.core_question || '', 120);
+return ['【具身纪要 · 核心路线辩题】', `问题：${p.title || ''}`, m ? `分类：${m}` : '', v ? `当前结论：${v}` : '', `辩题链接：${url}`].filter(Boolean).join('\n');
+}
+if (kind === 'video') {
+const m = [p.org || p.source_name, p.effective_date].filter(Boolean).join(' · '), s = truncateWithEllipsis(p.summary || '', 110);
+return ['【具身纪要 · 访谈与真机视频】', `标题：${p.title || ''}`, m ? `来源：${m}` : '', s ? `核心要点：${s}` : '', `视频链接：${url}`].filter(Boolean).join('\n');
+}
+const codePfx = (p.std_code || p.plan_code) ? `[${p.std_code || p.plan_code}] ` : '', m = [p.status, p.org || p.source_name, p.effective_date].filter(Boolean).join(' · '), s = truncateWithEllipsis(p.summary || '', 110);
+return ['【具身纪要 · 动态档案引用】', `标题:${codePfx ? ` ${codePfx}` : ' '}${p.title || ''}`.replace('标题: ', '标题：'), m ? `状态与来源：${m}` : '', s ? `摘要：${s}` : '', `详情链接：${url}`].filter(Boolean).join('\n');
+}
+export function filterFrameworkMatrix(crossMatrix, { diagnosis = 'all', query = '' } = {}) {
+const list = Array.isArray(crossMatrix) ? crossMatrix : [], toks = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+return list.filter((row) => {
+if (diagnosis && diagnosis !== 'all' && row.diagnosis_code !== diagnosis && row.diagnosis !== diagnosis) return false; if (!toks.length) return true;
+const sig = [row.agi_signal, row.tech_industry_signal, row.market_signal, row.policy_standard_signal].map((s) => (typeof s === 'object' && s ? `${s.level || ''} ${s.detail || ''}` : String(s || ''))).join(' ');
+const hay = `${row.track_name || ''} ${normalizeDiagnosisLabel(row.diagnosis_code, row.diagnosis)} ${row.diagnosis || ''} ${row.essence_verdict || ''} ${row.action_implication || ''} ${sig}`.toLowerCase();
+return toks.every((tk) => hay.includes(tk)); });
+}
+export function filterMarketShipments(shipments, { filter = 'all', query = '', watchlist = [] } = {}) {
+const list = Array.isArray(shipments) ? shipments : [], toks = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+const watchedKeys = new Set(normalizeWatchlist(watchlist).map((w) => w.key));
+return list.filter((s) => {
+if (filter === 'cn' && !/中国/.test(s.region || '')) return false; if (filter === 'global' && /中国/.test(s.region || '')) return false;
+if (filter === 'commercial' && !/规模|商业|批量|在岗|回款|RaaS/i.test(`${s.commercial_stage || ''} ${s.verified_delivery || ''}`)) return false;
+if (filter === 'watched' && !watchedKeys.has(`oem:${s.company}`)) return false; if (!toks.length) return true;
+const hay = [s.company, s.region, s.flagship_product, s.morphology, s.claimed_orders || s.claimed_narrative, s.verified_delivery, s.customer_type, s.commercial_stage, s.unit_economics, s.essence_note].join(' ').toLowerCase();
+return toks.every((tk) => hay.includes(tk)); });
+}
+const escapeCsvCell = (val) => { const s = String(val ?? '').replace(/\r?\n/g, ' ').trim(); return /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const escMdCell = (val) => String(val ?? '').replace(/\|/g, '｜').replace(/\r?\n/g, ' ').trim();
+export function buildMarketShipmentsMarkdown(shipments, refDate = '2026-12-29') {
+const rows = Array.isArray(shipments) ? shipments : [];
+const lines = ['# 具身智能与人形机器人厂商实际出货与商业交付核实台账', '', `- **核对日期**：${refDate}`, `- **收录厂商**：${rows.length} 家全球与中国代表性整机及工程智能化企业`, '- **核对口径**：严格区分“战略合作意向/远期产能规划”与“已确认收入交付/真实车间在岗运行规模”', '', '| 厂商 | 地区 | 主力机型与构型 | 公开订单/产能口径 | 已核实交付与在岗规模 | 客户结构 | 单机/RaaS回本账 | 核实依据 | 关键备注 |', '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |'];
+for (const s of rows) lines.push(`| ${[s.company, s.region, `${s.flagship_product || ''} (${s.morphology || ''})`, s.claimed_orders || s.claimed_narrative, s.verified_delivery, s.customer_type, s.unit_economics, s.evidence_tier, s.essence_note].map(escMdCell).join(' | ')} |`);
+lines.push('', '---', '*来源：具身纪要 · 产业与资本（https://robotics.elizen.me/?view=industry&sub=shipments）*');
+return lines.join('\n');
+}
+export function buildMarketShipmentsCsv(shipments) {
+const headers = ['厂商', '地区', '主力机型', '本体构型', '公开订单与产能口径', '已核实交付与在岗规模', '客户类型', '商业化阶段', '单机或RaaS经济账', '核实依据', '关键备注', '截至时间']; const lines = [headers.map(escapeCsvCell).join(',')];
+for (const s of (shipments || [])) lines.push([s.company, s.region, s.flagship_product, s.morphology, s.claimed_orders || s.claimed_narrative, s.verified_delivery, s.customer_type, s.commercial_stage, s.unit_economics, s.evidence_tier, s.essence_note, s.as_of].map(escapeCsvCell).join(','));
+return `\uFEFF${lines.join('\r\n')}`;
+}
+export function buildFrameworkMatrixMarkdown(crossMatrix, refDate = '2026-12-29') {
+const rows = Array.isArray(crossMatrix) ? crossMatrix : [], fmtSig = (s) => (s && typeof s === 'object' ? `[${s.level || ''}] ${s.detail || ''}`.trim() : String(s || '—'));
+const lines = ['# 具身智能细分赛道逐项判断底稿（开始落地 vs 卡在工程关）', '', `- **生成日期**：${refDate}`, `- **覆盖赛道**：${rows.length} 个重点细分方向`, '- **分析主线**：01 AI 与大模型 · 02 技术与量产 · 03 出货与融资 · 04 政策与标准', '', '| 细分赛道 | 当前判断 | 01 AI 与大模型 | 02 技术与量产 | 03 出货与融资 | 04 政策与标准 | 综合判断 | 跟进建议 |', '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |'];
+for (const r of rows) lines.push(`| ${[r.track_name, normalizeDiagnosisLabel(r.diagnosis_code, r.diagnosis), fmtSig(r.agi_signal), fmtSig(r.tech_industry_signal), fmtSig(r.market_signal), fmtSig(r.policy_standard_signal), r.essence_verdict, r.action_implication].map(escMdCell).join(' | ')} |`);
+lines.push('', '---', '*来源：具身纪要 · 产业与资本（https://robotics.elizen.me/?view=industry）*');
+return lines.join('\n');
+}
+export function filterTheses(theses, { lens = 'all', category = 'all', query = '' } = {}) {
+const list = Array.isArray(theses) ? theses : [], toks = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+return list.filter((th) => {
+if (lens && lens !== 'all' && inferThesisLens(th) !== lens) return false; if (category && category !== 'all' && th.category !== category) return false;
+if (!toks.length) return true; const ev = [...(th.pro_evidence || []), ...(th.counter_evidence || [])].map((e) => `${e.claim || ''} ${e.source || ''}`).join(' ');
+const hay = [th.title, th.category, th.core_question, th.verdict, ...(th.watch_metrics || []), ...(th.related_standards || []), ev].join(' ').toLowerCase();
+return toks.every((tk) => hay.includes(tk)); });
+}
+function isMandatoryStandardItem(it) {
+const code = String(it?.std_code || it?.plan_code || ''), text = `${code} ${it?.title || ''} ${it?.level || ''} ${it?.summary || ''}`;
+if (/^GB\s+\d|20\d{6}-Q-\d{3}|GQTAQZQ\d+/i.test(code) || /强制性/.test(text)) return true;
+return (/电气安全|物理熔断|机械安全|安全要求|安全规范/.test(it?.title || '') && !/^GB\/[TZ]|^[A-Z]{2,3}\/[TZ]/i.test(code)) ? /强标|强制/.test(text) : false;
+}
+const _SUBCAT_DISPATCH_ORDER = (() => {
+const byPillar = Object.fromEntries(TAXONOMY_PILLARS_SPEC.map((p) => [p.code, p.subcategories]));
+return [...byPillar.F, ...byPillar.C, ...byPillar.D, ...byPillar.B, ...byPillar.A, ...byPillar.E];
+})(); const _CLIENT_TAX_CACHE = new WeakMap();
+export function buildClientTaxonomyFallback(rawItems = [], refDate = '2026-12-29') {
+const arr = Array.isArray(rawItems) ? rawItems : []; let memoMap = _CLIENT_TAX_CACHE.get(arr);
+const sig = `${arr.length}:${arr[0]?.id || ''}:${arr[arr.length - 1]?.id || ''}:${refDate}`; if (memoMap && memoMap.sig === sig) return memoMap.val;
+const buckets = new Map(), mandBuckets = new Map();
+for (const p of TAXONOMY_PILLARS_SPEC) for (const s of p.subcategories) { buckets.set(s.code, []); mandBuckets.set(s.code, 0); }
+let openDeadlinesCount = 0, mappedCount = 0, totalMandatory = 0;
+for (const it of arr) {
+if (!it || it.media_type === 'video' || !(it.track === 'standard' || it.std_code || it.plan_code)) continue; mappedCount += 1; const dl = extractItemDeadline(it);
+if (dl && daysUntilDeadline(dl, refDate) >= 0) openDeadlinesCount += 1;
+const hay = `${it.title || ''} ${it.std_code || ''} ${it.plan_code || ''} ${it.summary || ''} ${it.org || ''}`; let chosen = '';
+for (let i = 0, n = _SUBCAT_DISPATCH_ORDER.length; i < n; i += 1) {
+if (_SUBCAT_DISPATCH_ORDER[i].rx.test(hay)) { chosen = _SUBCAT_DISPATCH_ORDER[i].code; break; }
+}
+if (!chosen) chosen = /安全|风险|治理/.test(hay) ? 'FH' : (/人工智能|\bAI\b|模型|智能体|算法/i.test(hay) ? 'BK' : (/整机|系统|机器人/.test(hay) ? 'DH' : 'AI')); buckets.get(chosen).push(it);
+if (isMandatoryStandardItem(it)) { mandBuckets.set(chosen, mandBuckets.get(chosen) + 1); totalMandatory += 1; }
+}
+let coveredSubcats = 0, whitespaceSubcats = 0;
+const pillars = TAXONOMY_PILLARS_SPEC.map((pSpec) => {
+let pCount = 0, pMand = 0;
+const subcategories = pSpec.subcategories.map((subSpec) => {
+const matched = buckets.get(subSpec.code) || [], mCnt = mandBuckets.get(subSpec.code) || 0, isWs = matched.length === 0;
+if (isWs) whitespaceSubcats += 1; else coveredSubcats += 1; pCount += matched.length; pMand += mCnt;
+return {
+code: subSpec.code, name: subSpec.name, pillar: pSpec.code, count: matched.length, mandatory_count: mCnt, is_whitespace: isWs,
+sample_standards: matched.slice(0, 8).map((m) => ({ id: m.id, code: m.std_code || m.plan_code || m.level || '标准', title: m.title, status: m.status || '在研', org: m.org || m.source_name || '', url: m.url || '' })),
+}; });
+return { code: pSpec.code, name: pSpec.name, desc: pSpec.desc, standards_count: pCount, mandatory_count: pMand, subcategories }; });
+const val = {
+version: 1, generated_at: refDate, guideline_ref: '工信部联科〔2026〕285号《国家人形机器人产业标准体系建设指南（2026版）》',
+summary: { total_pillars: 6, total_subcategories: 50, covered_subcategories: coveredSubcats, whitespace_subcategories: whitespaceSubcats, mapped_standards_count: mappedCount, mandatory_count: totalMandatory, open_deadlines_count: openDeadlinesCount },
+pillars, compliance_profiles: COMPLIANCE_DEFAULTS, }; _CLIENT_TAX_CACHE.set(arr, { sig, val });
+return val;
+}
+function findMatchingTrackedItem(ref, items, idx = null) {
+if (!ref || !Array.isArray(items) || !items.length) return null;
+if (typeof ref === 'string') {
+const c = ref.trim(); if (idx?.byId.has(c)) return idx.byId.get(c); if (idx?.byCode.has(c)) return idx.byCode.get(c);
+return items.find((it) => it.id === c || (it.std_code && c.includes(it.std_code)) || (it.plan_code && c.includes(it.plan_code)) || (it.title && c.length >= 4 && it.title.includes(c))) || null;
+}
+const id = String(ref.id || '').trim(), code = String(ref.code || '').trim(), title = String(ref.title || '').trim(); if (id && idx?.byId.has(id)) return idx.byId.get(id);
+if (code && idx?.byCode.has(code)) return idx.byCode.get(code);
+return items.find((it) => (id && it.id === id) || (code && (it.std_code === code || it.plan_code === code)) || (title && it.title && (it.title === title || it.title.includes(title.slice(0, 10))))) || null;
+}
+export function buildComplianceMarkdown(result) {
+const q = result?.query || {};
+const lines = ['# 具身智能与人形机器人产品合规对标底稿', '', `- **生成日期**：${result?.generated_at || '2026-12-29'}`, `- **本体构型**：${q.morphology_label || q.morphology || '双足通用人形整机'}`, `- **目标市场**：${q.market_label || q.market || '中国大陆准入'}`, `- **覆盖子系统**：${(q.subsystem_labels || q.subsystems || []).join('、') || '全子系统'}`, `- **评估汇总**：强制性红线 **${result?.mandatory_count ?? 0}** 项 · 适用合规要求 **${(result?.matched_rules || []).length}** 项 · 近期公示窗口 **${(result?.urgent_deadlines || []).length}** 项`, '', '## 一、适用合规清单与研发整改动作', '', '| 等级 | 门类 | 合规要求 | 研发与准入执行动作 | 关联标准 / 法规 |', '| :--- | :--- | :--- | :--- | :--- |'];
+for (const r of result?.matched_rules || []) {
+const sev = r.severity === 'mandatory' ? '强制红线' : (r.severity === 'high' ? '重点合规' : '建议对标');
+const refs = (r.matched_standards || []).map((s) => `${s.code || ''} ${s.title || ''}`.trim()).join('；') || '—';
+lines.push(`| ${[sev, r.pillar_code || 'F', r.title || '', r.action || '', refs].map(escMdCell).join(' | ')} |`);
+}
+if ((result?.urgent_deadlines || []).length) {
+lines.push('', '## 二、近期标准与法规公示窗口（建议参编或提交技术意见）', '');
+for (const d of result.urgent_deadlines) lines.push(`- **剩 ${d.days_left} 天（止 ${d.deadline}）**：[${escMdCell(d.code || '标准')}] ${escMdCell(d.title)}`);
+}
+lines.push('', '---', '*来源：具身纪要 · 标准体系合规自检（https://robotics.elizen.me/?view=standards&sub=compliance）*');
+return lines.join('\n');
+}
+export function buildComplianceCsv(result) {
+const q = result?.query || {}, headers = ['规则编号', '合规等级', '体系门类', '适用构型', '目标市场', '合规要求', '执行与整改动作', '关联标准编号与名称', '最近公示截止日']; const rows = [headers.map(escapeCsvCell).join(',')];
+for (const r of result?.matched_rules || []) {
+const sev = r.severity === 'mandatory' ? '强制红线' : (r.severity === 'high' ? '重点合规' : '建议对标');
+const refs = (r.matched_standards || []).map((s) => `${s.code || ''} ${s.title || ''}`.trim()).join('；');
+const dl = (r.matched_standards || []).map((s) => s.deadline).filter(Boolean).sort()[0] || '';
+rows.push([r.rule_id, sev, r.pillar_code, q.morphology_label || q.morphology, q.market_label || q.market, r.title, r.action, refs, dl].map(escapeCsvCell).join(','));
+}
+return `\uFEFF${rows.join('\r\n')}`;
+}
+const _COMP_ENGINE_CACHE = new WeakMap();
+function _getComplianceIndex(profiles, items, refDate) {
+let byItems = _COMP_ENGINE_CACHE.get(profiles);
+if (!byItems) { byItems = new WeakMap(); _COMP_ENGINE_CACHE.set(profiles, byItems); }
+const arr = Array.isArray(items) ? items : []; let entry = byItems.get(arr); const sig = `${arr.length}:${arr[0]?.id || ''}:${arr[arr.length - 1]?.id || ''}:${refDate}`;
+if (entry && entry.sig === sig) return entry; const byId = new Map(), byCode = new Map(), openCoreDls = [];
+for (const it of arr) {
+if (!it) continue; if (it.id) byId.set(it.id, it); if (it.std_code) byCode.set(it.std_code, it); if (it.plan_code) byCode.set(it.plan_code, it);
+if (it.track === 'standard' && it.relevance === 'core') {
+const dl = extractItemDeadline(it);
+if (dl) {
+const days = daysUntilDeadline(dl, refDate);
+if (days >= 0 && /人形|具身|世界模型|机器人|连接器/.test(`${it.title || ''} ${it.summary || ''}`)) {
+openCoreDls.push({ id: it.id, code: it.std_code || it.plan_code || '公示标准', title: it.title, status: it.status || '正在公示', org: it.org || '', deadline: dl, days_left: days, url: it.url || '' });
+}
+}
+}
+}
+const fastLookup = { byId, byCode }; const sevOrder = { mandatory: 0, high: 1, recommended: 2 };
+const preppedRules = [...(profiles.rules || [])]
+.sort((a, b) => (sevOrder[a.severity] ?? 9) - (sevOrder[b.severity] ?? 9))
+.map((rule) => {
+const stdOut = [], seenKey = new Set(), ruleDls = [];
+const pushStd = (rawRef) => {
+if (!rawRef) return; const tracked = findMatchingTrackedItem(rawRef, arr, fastLookup), isObj = typeof rawRef === 'object';
+const code = (isObj ? rawRef.code : '') || tracked?.std_code || tracked?.plan_code || (!isObj ? rawRef : '标准');
+const title = (isObj ? rawRef.title : '') || tracked?.title || (!isObj ? rawRef : ''); const key = `${code}::${title}`; if (seenKey.has(key)) return; seenKey.add(key);
+const deadline = (isObj ? rawRef.deadline : '') || (tracked ? extractItemDeadline(tracked) : ''); const daysLeft = deadline ? daysUntilDeadline(deadline, refDate) : null;
+const rec = { id: tracked?.id || (isObj ? rawRef.id : '') || code, code, title, status: tracked?.status || (isObj ? rawRef.status : '') || '现行/在研', org: tracked?.org || (isObj ? rawRef.org : '') || '', deadline, days_left: daysLeft, url: tracked?.url || (isObj ? rawRef.url : '') || '' };
+stdOut.push(rec); if (deadline && daysLeft !== null && daysLeft >= 0) ruleDls.push([rec.id || key, rec]);
+}; for (const ms of (rule.matched_standards || [])) pushStd(ms); for (const sr of (rule.standard_refs || [])) pushStd(sr);
+return { rule: { ...rule, matched_standards: stdOut }, ruleDls }; });
+entry = { sig, preppedRules, openCoreDls, queryMemo: new Map() }; byItems.set(arr, entry);
+return entry;
+}
+export function evaluateClientCompliance(taxonomy, { morphology = 'biped_humanoid', market = 'cn', subsystems = ['safety_electrical', 'battery_power', 'model_ota'] } = {}, items = [], refDate = '2026-12-29') {
+const profiles = (taxonomy?.compliance_profiles?.rules?.length) ? taxonomy.compliance_profiles : COMPLIANCE_DEFAULTS; const selSubs = Array.isArray(subsystems) ? subsystems : [];
+const idx = _getComplianceIndex(profiles, items, refDate); const qKey = `${morphology}|${market}|${selSubs.join(',')}`; if (idx.queryMemo.has(qKey)) return idx.queryMemo.get(qKey);
+const morphList = profiles.morphologies?.length ? profiles.morphologies : COMPLIANCE_DEFAULTS.morphologies;
+const marketList = profiles.markets?.length ? profiles.markets : COMPLIANCE_DEFAULTS.markets;
+const subList = profiles.subsystems?.length ? profiles.subsystems : COMPLIANCE_DEFAULTS.subsystems; const morphObj = morphList.find((m) => m.id === morphology) || morphList[0];
+const marketObj = marketList.find((m) => m.id === market) || marketList[0]; const urgentMap = new Map(), matchedRules = [];
+for (const { rule, ruleDls } of idx.preppedRules) {
+if ((!rule.morphologies?.length || rule.morphologies.includes('all') || rule.morphologies.includes(morphology)) &&
+(!rule.markets?.length || rule.markets.includes('all') || rule.markets.includes(market)) &&
+(!rule.subsystems?.length || !selSubs.length || rule.subsystems.some((s) => selSubs.includes(s)))
+) {
+matchedRules.push(rule); for (const [dk, rec] of ruleDls) urgentMap.set(dk, rec);
+}
+}
+if (market === 'cn' && urgentMap.size < 3) {
+for (const d of idx.openCoreDls) { if (urgentMap.size >= 6) break; if (!urgentMap.has(d.id)) urgentMap.set(d.id, d); }
+}
+const urgentDeadlines = [...urgentMap.values()].sort((a, b) => (a.days_left ?? 999) - (b.days_left ?? 999) || String(a.deadline).localeCompare(String(b.deadline)));
+const base = {
+ok: true, generated_at: refDate,
+query: { morphology, morphology_label: morphObj?.label || morphology, market, market_label: marketObj?.label || market, subsystems: selSubs, subsystem_labels: selSubs.map((sid) => subList.find((x) => x.id === sid)?.label || sid) },
+mandatory_count: matchedRules.filter((r) => r.severity === 'mandatory').length, matched_rules: matchedRules, urgent_deadlines: urgentDeadlines,
+}; const out = { ...base, markdown: buildComplianceMarkdown(base), csv: buildComplianceCsv(base) }; if (idx.queryMemo.size < 128) idx.queryMemo.set(qKey, out);
+return out;
+}
+function cleanInlineMdKeepLinks(raw) {
+return String(raw || '')
+.replace(/[（(]\s*`?metadata_fallback`?\s*[）)]/g, '').replace(/`?metadata_fallback`?/g, '')
+.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/`([^`]+)`/g, '$1')
+.replace(/（深度逐篇解读）|（含同期追溯补录[^）]*）/g, '')
+.replace(/\s*[|｜]\s*归档(?:文件)?[:：][^|｜]+/g, '')
+.replace(/[，,]\s*归档(?:文件)?[:：]\s*sources\/[^\s，,。)]+/g, '')
+.replace(/\s*[|｜]\s*查看原文\s*$/g, '').trim();
+}
+const isKitchenLine = (line) => /^(?:>\s*)*(?:(?:[-*+•]|\d+[.)、])\s+)?(?:\*\*|__|\*)?(?:统计周期|全文归档|赛道分布|元数据|归档文件|\u6570\u636e\u53e3\u5f84|覆盖信源)(?:\*\*|__|\*)?\s*[:：]/.test(line);
+export function sanitizeEditorialLines(rawMd) {
+const out = [];
+for (const rawLine of String(rawMd || '').split(/\r?\n/)) {
+const t = rawLine.trim(); if (!t || /^#\s+/.test(t) || /^---+$/.test(t) || isKitchenLine(t)) continue; const hm = t.match(/^(#{2,4})\s+(.+)$/);
+if (hm) { const txt = cleanInlineMdKeepLinks(hm[2]); if (txt) out.push({ kind: hm[1].length === 2 ? 'h2' : 'h3', text: txt }); continue; }
+if (t.startsWith('>')) { const txt = cleanInlineMdKeepLinks(t.replace(/^>\s*/, '')); if (txt) out.push({ kind: 'quote', text: txt }); continue; }
+const txt = cleanInlineMdKeepLinks(t.replace(/^(?:[-*+]|\d+[.)、])\s+/, '')); if (txt && !/^(?:核心事实|深度解读与洞[见察])[:：]?$/.test(txt)) out.push({ kind: 'body', text: txt });
+}
+return out;
+}
+export function appendInlineRichText(parentEl, rawText) {
+const s = String(rawText || ''), rx = /\[([^\]]+)\]\(([^)\s]+)\)/g; const doc = parentEl?.ownerDocument || (typeof document !== 'undefined' ? document : null); let last = 0, m;
+while ((m = rx.exec(s)) !== null) {
+if (m.index > last && doc) parentEl.appendChild(doc.createTextNode(s.slice(last, m.index))); const safeUrl = safeExternalUrl(m[2]);
+if (safeUrl && doc) {
+const a = doc.createElement('a'); a.className = 'ed-inline-link'; a.href = safeUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = m[1];
+parentEl.appendChild(a);
+} else if (doc) parentEl.appendChild(doc.createTextNode(m[1])); last = rx.lastIndex;
+}
+if (last < s.length && doc) parentEl.appendChild(doc.createTextNode(s.slice(last)));
+}
+const splitTableRow = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cleanInlineMdKeepLinks);
+export function parseEditorialBlocks(rawMd) {
+const lines = String(rawMd || '').split(/\r?\n/), blocks = []; const skipMeta = (s) => !s || /^(?:核心事实|深度解读与洞[见察])[:：]?$/.test(s); let i = 0;
+while (i < lines.length) {
+const trimmed = lines[i++].trim(); if (!trimmed || /^#\s+/.test(trimmed) || /^---+$/.test(trimmed) || isKitchenLine(trimmed)) continue;
+if (trimmed.startsWith('|') && trimmed.endsWith('|') && i < lines.length && /^\|[\s:|-]+\|$/.test(lines[i].trim())) {
+const headers = splitTableRow(trimmed); i += 1; const rows = [];
+while (i < lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')) rows.push(splitTableRow(lines[i++].trim()));
+if (headers.length && rows.length) blocks.push({ kind: 'table', headers, rows }); continue;
+}
+const hm = trimmed.match(/^(#{2,4})\s+(.+)$/);
+if (hm) { const txt = cleanInlineMdKeepLinks(hm[2]); if (txt) blocks.push({ kind: 'heading', level: hm[1].length, text: txt }); continue; }
+if (trimmed.startsWith('>')) {
+const qParts = [cleanInlineMdKeepLinks(trimmed.replace(/^>\s*/, ''))];
+while (i < lines.length && lines[i].trim().startsWith('>')) qParts.push(cleanInlineMdKeepLinks(lines[i++].trim().replace(/^>\s*/, '')));
+const qText = qParts.filter(Boolean).join(' '); if (qText) blocks.push({ kind: 'quote', text: qText }); continue;
+}
+if (/^(?:[-*+]|\d+[.)、])\s+/.test(trimmed)) {
+const ordered = /^\d+[.)、]\s+/.test(trimmed), items = []; const c0 = cleanInlineMdKeepLinks(trimmed.replace(/^(?:[-*+]|\d+[.)、])\s+/, '')); if (!skipMeta(c0)) items.push(c0);
+while (i < lines.length && /^(?:[-*+]|\d+[.)、])\s+/.test(lines[i].trim())) {
+const nl = lines[i++].trim(); if (isKitchenLine(nl)) continue; const c = cleanInlineMdKeepLinks(nl.replace(/^(?:[-*+]|\d+[.)、])\s+/, '')); if (!skipMeta(c)) items.push(c);
+}
+if (items.length) blocks.push({ kind: 'list', ordered, items }); continue;
+}
+const pText = cleanInlineMdKeepLinks(trimmed); if (!skipMeta(pText)) blocks.push({ kind: 'paragraph', text: pText });
+}
+return blocks;
+}
+const _FEED_INDEX_CACHE = new WeakMap();
+function _computeBloom64(str) {
+let lo = 0, hi = 0;
+for (let k = 0, n = str.length; k < n; k += 1) {
+const b = (Math.imul(str.charCodeAt(k), 2654435761) >>> 26); if (b < 32) lo |= (1 << b); else hi |= (1 << (b - 32));
+}
+return [lo | 0, hi | 0];
+}
+function _getFeedIndex(items) {
+let idx = _FEED_INDEX_CACHE.get(items); if (idx && idx.len === items.length && idx.first === items[0] && idx.last === items[items.length - 1]) return idx; const rawBuckets = {};
+for (const rel of ['core', 'all']) for (const tr of ['all', 'tech', 'industry', 'policy', 'standard']) rawBuckets[`${rel}:${tr}`] = { items: [], hays: [], lo: [], hi: [] };
+for (let i = 0, n = items.length; i < n; i += 1) {
+const it = items[i]; if (!it || it.media_type === 'video') continue;
+const hay = `${it.title || ''} ${it.std_code || ''} ${it.plan_code || ''} ${it.org || ''} ${it.source_name || ''} ${it.summary || ''}`.toLowerCase();
+const [bLo, bHi] = _computeBloom64(hay), itTracks = it.tracks || [it.track], isCore = it.relevance === 'core', matched = ['all'];
+if (itTracks.includes('tech')) matched.push('tech'); if (itTracks.includes('industry')) matched.push('industry'); if (itTracks.includes('policy')) matched.push('policy');
+if (itTracks.includes('standard') || itTracks.includes('committee')) matched.push('standard');
+for (const tr of matched) {
+const bA = rawBuckets[`all:${tr}`]; bA.items.push(it); bA.hays.push(hay); bA.lo.push(bLo); bA.hi.push(bHi);
+if (isCore) { const bC = rawBuckets[`core:${tr}`]; bC.items.push(it); bC.hays.push(hay); bC.lo.push(bLo); bC.hi.push(bHi); }
+}
+}
+const buckets = Object.fromEntries(Object.entries(rawBuckets).map(([k, b]) => [k, { items: b.items, hays: b.hays, lo: Int32Array.from(b.lo), hi: Int32Array.from(b.hi) }]));
+idx = { len: items.length, first: items[0], last: items[items.length - 1], buckets, memo: new Map() }; _FEED_INDEX_CACHE.set(items, idx);
+return idx;
+}
+export function filterFeedItems(items, { track = 'all', relevance = 'core', query = '' } = {}) {
+if (!Array.isArray(items) || !items.length) return [];
+const qNorm = String(query || '').trim().toLowerCase(), toks = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [], relKey = relevance === 'core' ? 'core' : 'all';
+if (items.length >= 64 && ['all', 'tech', 'industry', 'policy', 'standard'].includes(track)) {
+const idx = _getFeedIndex(items), bKey = `${relKey}:${track}`, bucket = idx.buckets[bKey]; if (!toks.length) return bucket.items.slice();
+const mKey = `${bKey}\0${toks.join(' ')}`, hit = idx.memo.get(mKey); if (hit) return hit.slice(); let qLo = 0, qHi = 0;
+for (const tk of toks) { const [tl, th] = _computeBloom64(tk); qLo |= tl; qHi |= th; }
+const out = [], { items: bItems, hays, lo, hi } = bucket;
+for (let i = 0, n = bItems.length; i < n; i += 1) {
+if (((qLo & ~lo[i]) | (qHi & ~hi[i])) === 0 && toks.every((tk) => hays[i].includes(tk))) out.push(bItems[i]);
+}
+if (idx.memo.size >= 128) idx.memo.clear(); idx.memo.set(mKey, out);
+return out.slice();
+}
+return items.filter((it) => {
+if (it.media_type === 'video' || (relKey === 'core' && it.relevance !== 'core')) return false;
+if (track !== 'all') {
+const trs = it.tracks || [it.track]; if (track === 'standard' ? (!trs.includes('standard') && !trs.includes('committee')) : !trs.includes(track)) return false;
+}
+return !toks.length || toks.every((tk) => `${it.title || ''} ${it.std_code || ''} ${it.plan_code || ''} ${it.org || ''} ${it.source_name || ''} ${it.summary || ''}`.toLowerCase().includes(tk)); });
+}
+export function daysUntilDeadline(deadlineStr, refDateStr) {
+const target = new Date(`${deadlineStr}T00:00:00+08:00`).getTime(), ref = new Date(`${refDateStr}T00:00:00+08:00`).getTime();
+return (Number.isNaN(target) || Number.isNaN(ref)) ? -1 : Math.round((target - ref) / 86400000);
+}
+const isFlashNewsItem = (it) => /早报|Daily|快讯|短讯|速递/i.test(`${it.source_name || ''} ${it.title || ''}`) && it.track !== 'standard' && it.track !== 'policy';
+function bootApp() {
+const runtimeMode = resolveRuntimeMode(window.location.hostname, window.location.search); let initialWatchlist = [], previousSeenIso = '';
+try {
+const rawWl = localStorage.getItem('radar_watchlist_v1'); if (rawWl) initialWatchlist = normalizeWatchlist(JSON.parse(rawWl));
+previousSeenIso = localStorage.getItem('radar_last_seen_iso') || '';
+} catch { }
+const state = {
+view: 'feed', techSub: 'agi', industrySub: 'matrix', policySub: 'lens', theme: 'light',
+isLocalOrigin: runtimeMode.isLocalOrigin, forceGuest: runtimeMode.forceGuest, isLocal: runtimeMode.isLocal, isPro: runtimeMode.isPro,
+proExpiresAt: '', track: 'all', feedMode: 'incremental', relevance: 'core', query: '', limit: 24, frameworkSub: 'matrix', frameworkDiag: 'all', frameworkQuery: '', focusChain: '',
+marketSub: 'shipments', shipmentFilter: 'all', shipmentQuery: '', fundingQuery: '',
+videoCat: 'all', videoLimit: 13, reportTab: 'special', reportKey: '', focusThesis: '', thesisLens: 'all', thesisCat: 'all', thesisQuery: '',
+stdSub: 'all', stdStage: '', stdQuery: '', stdLimit: 60, selectedOrg: '', selectedCommittee: '',
+compMorphology: 'biped_humanoid', compMarket: 'cn', compSubsystems: ['safety_electrical', 'battery_power', 'model_ota'], matrixFilter: 'all', matrixPillar: 'ALL', selectedSubcat: '', mcpTab: 'claude',
+playEndpoint: PLAYGROUND_ENDPOINTS[0].path, playResult: null, openItemId: '', subscribeModalOpen: false, watchlist: initialWatchlist, previousSeenIso, hourlyPulse: null, tabRollups: null,
+items: [], videos: [], wireItems: [], theses: [], taxonomy: null, framework: null, bootCounts: null, frontpage: null, localEditorial: {},
+hasWeeklyDigest: false, fullArchiveLoaded: false, videosLoaded: false, digestsLoaded: false, thesesLoaded: false, taxonomyLoaded: false, frameworkLoaded: false, publicStandardsLoaded: false, sessionChecked: false,
+standardsSummary: null, publicStandards: null, publicDigests: { weekly: [], monthly: [], special: [], theses: [] }, proStandards: null, proDigests: null, generatedAt: '',
+}; const _inflight = {}; const runOnce = (key, fn) => (_inflight[key] ||= fn().finally(() => { _inflight[key] = null; }));
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = String(text); return n; };
+function h(tag, props, ...children) {
+const node = document.createElement(tag); if (tag === 'button') node.type = 'button';
+if (props && typeof props === 'object' && !props.nodeType && !Array.isArray(props)) {
+for (const [k, v] of Object.entries(props)) {
+if (v === undefined || v === null || v === false) continue; if (k === 'cls') node.className = v; else if (k === 'style') node.style.cssText = v;
+else if (k === 'dataset') Object.entries(v).forEach(([dk, dv]) => { node.dataset[dk] = dv; });
+else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v); else node[k] = v;
+}
+} else if (props !== undefined && props !== null && props !== false) children.unshift(props);
+for (const ch of children.flat()) {
+if (ch === undefined || ch === null || ch === false) continue; node.appendChild(ch.nodeType ? ch : document.createTextNode(String(ch)));
+}
+return node;
+}
+const appendHero = (canvas, eyebrow, title, lead, mb = '20px') => canvas.appendChild(h('section', { cls: 'hero', style: mb ? `margin-bottom:${mb}` : '' }, el('div', 'hero-eyebrow', eyebrow), el('h1', 'hero-h1', title), el('p', 'hero-lead', lead)));
+function appendSubNav(canvas, subviews, activeId, counts, dataKey, onSelect) {
+const nav = el('div', 'sub-nav');
+for (const sv of subviews) {
+if (counts && counts[sv.id] === null) continue; const cnt = counts ? counts[sv.id] : '';
+const b = h('button', { cls: `sub-tab${activeId === sv.id ? ' is-active' : ''}`, onclick: () => onSelect(sv.id) }, sv.label, (cnt !== '' && cnt !== undefined && cnt !== 0) ? el('span', '', String(cnt)) : null);
+if (dataKey) b.dataset[dataKey] = sv.id; nav.appendChild(b);
+}
+canvas.appendChild(nav);
+}
+const makeTable = (headers, rows, renderRow) => h('div', { cls: 'ed-table-wrap' }, h('table', { cls: 'ed-table' }, h('thead', null, h('tr', null, headers.map((x) => el('th', '', x)))), h('tbody', null, rows.map(renderRow))));
+let toastTimer = null;
+function showToast(msg) {
+const node = document.getElementById('toast'); if (!node) return; node.textContent = msg; node.hidden = false;
+clearTimeout(toastTimer); toastTimer = setTimeout(() => { node.hidden = true; }, 2400);
+}
+async function copyToClipboard(text, okMsg = '已复制到剪贴板') {
+const content = String(text || ''); if (!content) return false;
+try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(content); showToast(okMsg); return true; } } catch { }
+try {
+const ta = h('textarea', { value: content, readOnly: true, style: 'position:fixed;left:-9999px' });
+document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); showToast(okMsg); return true;
+} catch { showToast('复制失败，请手动复制'); return false; }
+}
+function triggerFileDownload(filename, content, mimeType) {
+try {
+const url = URL.createObjectURL(new Blob([content], { type: mimeType })), a = h('a', { href: url, download: filename });
+document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 1000);
+} catch { showToast('浏览器暂不支持自动下载'); }
+}
+function syncWatchlistTopbar() {
+const cnt = state.watchlist.length;
+const cntEl = document.getElementById('watchlist-count'), starEl = document.getElementById('watchlist-top-star'), btnEl = document.getElementById('btn-watchlist');
+if (cntEl) cntEl.textContent = String(cnt); if (starEl) starEl.textContent = cnt > 0 ? '★' : '☆'; if (btnEl) btnEl.classList.toggle('has-watched', cnt > 0);
+}
+function saveWatchlist() { try { localStorage.setItem('radar_watchlist_v1', JSON.stringify(state.watchlist)); } catch { } syncWatchlistTopbar(); }
+const isEntryWatched = (key) => state.watchlist.some((w) => w.key === key);
+function makeWatchButton(entry, { compact = false, onToggled = null } = {}) {
+const w = isEntryWatched(entry.key);
+const btn = h('button', {
+cls: `watch-btn${w ? ' is-watched' : ''}`, title: w ? '从我的盯防清单移除' : '加入我的盯防清单', onclick: (ev) => {
+ev.stopPropagation(); const existed = isEntryWatched(entry.key); state.watchlist = toggleWatchlistEntry(state.watchlist, entry); saveWatchlist();
+showToast(existed ? `已取消盯防：${truncateWithEllipsis(entry.label, 24)}` : `已加入我的盯防：${truncateWithEllipsis(entry.label, 24)}`);
+if (onToggled) onToggled(isEntryWatched(entry.key), btn); else renderView(); }, }, compact ? (w ? '★ 已盯防' : '☆ 盯防') : (w ? '★ 已加入盯防' : '☆ 盯防'));
+return btn;
+}
+function makeIcsButton(entry, { label = '加入日历 (.ics)' } = {}) {
+const dl = entry?.deadline || extractItemDeadline(entry); if (!dl) return null;
+return h('button', {
+cls: 'ics-btn', title: `下载 ${dl} 征求意见截止提醒 (.ics)`, onclick: (ev) => {
+ev.stopPropagation(); const ics = buildDeadlineIcs({ ...entry, deadline: dl }, window.location.origin); if (!ics) return;
+triggerFileDownload(`deadline-${String(entry.code || entry.std_code || entry.plan_code || entry.id || 'standard').replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 32)}-${dl}.ics`, ics, 'text/calendar;charset=utf-8');
+showToast(`已生成 ${dl} 日历提醒 (.ics)`); }, }, label);
+}
+function markIncrementsSeen() {
+const syncIso = getActiveHourlyPulse()?.synced_at || state.generatedAt || new Date().toISOString(); state.previousSeenIso = syncIso;
+try { localStorage.setItem('radar_last_seen_iso', syncIso); } catch { }
+}
+function syncUrlWithState() {
+try {
+const nextSearch = buildRouteSearch({ view: state.view, techSub: state.techSub, industrySub: state.industrySub, policySub: state.policySub, track: state.track, feedMode: state.feedMode, query: state.query, frameworkSub: state.frameworkSub, frameworkDiag: state.frameworkDiag, focusChain: state.focusChain, marketSub: state.marketSub, reportTab: state.reportTab, reportKey: state.reportKey, thesis: state.focusThesis, thesisLens: state.thesisLens, stdSub: state.stdSub, morphology: state.compMorphology, market: state.compMarket, subcat: state.selectedSubcat, videoCat: state.videoCat, openItemId: state.openItemId, subscribeModalOpen: state.subscribeModalOpen, forceGuest: state.forceGuest });
+const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash || ''}`;
+if (nextUrl !== `${window.location.pathname}${window.location.search}${window.location.hash || ''}`) window.history.replaceState(null, '', nextUrl);
+} catch { }
+}
+const makeCitationButtons = (kind, payload, routeOverride = null) => h('div', { cls: 'cite-bar' },
+h('button', { cls: 'cite-btn', onclick: (ev) => { ev.stopPropagation(); copyToClipboard(buildCitationCard(kind, payload, window.location.origin), '引用卡片已复制到剪贴板'); } }, '复制引用卡片'),
+h('button', { cls: 'cite-btn', onclick: (ev) => { ev.stopPropagation(); copyToClipboard(buildDeepLinkUrl(routeOverride ? { ...routeOverride, forceGuest: false } : citationRouteFor(kind, payload), window.location.origin), '链接地址已复制到剪贴板'); } }, '分享链接'),
+); const getRefDate = () => formatDateShort(state.generatedAt) || '2026-12-29';
+function buildLocalStandardsPayload(items, refDate) {
+const stds = items.filter((it) => it.track === 'standard' && it.relevance === 'core');
+const stageCounts = Object.fromEntries(STAGES.map((s) => [s.key, 0])), orgMap = new Map(), commMap = new Map(), lvMap = new Map(), deadlines = [];
+for (const it of stds) {
+if (stageCounts[it.status] !== undefined) stageCounts[it.status] += 1; if (it.level) lvMap.set(it.level, (lvMap.get(it.level) || 0) + 1);
+if (it.org) commMap.set(it.org, (commMap.get(it.org) || 0) + 1); for (const o of it.drafting_orgs) orgMap.set(o, (orgMap.get(o) || 0) + 1);
+const dl = extractItemDeadline(it), dLeft = dl ? daysUntilDeadline(dl, refDate) : -1;
+if (dl && dLeft >= 0) deadlines.push({ id: it.id, title: it.title, code: it.plan_code || it.std_code || it.level || '标准', status: it.status, org: it.org || '', deadline: dl, days_left: dLeft, drafting_orgs_count: it.drafting_orgs_count, url: it.url, _item: it });
+}
+deadlines.sort((a, b) => a.days_left - b.days_left || a.deadline.localeCompare(b.deadline));
+return { total: stds.length, stage_counts: stageCounts, level_breakdown: [...lvMap.entries()].sort((a, b) => b[1] - a[1]).map(([level, count]) => ({ level, count })), deadlines, top_orgs: [...orgMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([name, count]) => ({ name, count })), top_committees: [...commMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([name, count]) => ({ name, count })), items: stds };
+}
+function getUnlockedStandardsPayload() {
+if (state.publicStandards?.items?.length) return state.publicStandards; if (state.proStandards?.items?.length) return state.proStandards;
+if (state.items.length > 0) { const built = buildLocalStandardsPayload(state.items, getRefDate()); if (built.items.length) return built; }
+return null;
+}
+const getStandardsPool = () => getUnlockedStandardsPayload()?.items || state.items;
+const getActiveHourlyPulse = () => state.hourlyPulse || state.framework?.hourly_pulse || buildClientHourlyPulseFallback(state.items, state.generatedAt, getRefDate());
+const getActiveTaxonomy = () => (state.taxonomy?.pillars?.length ? state.taxonomy : buildClientTaxonomyFallback(getStandardsPool(), getRefDate()));
+const getActiveFramework = () => (state.framework?.chains?.length ? state.framework : FRAMEWORK_FALLBACK);
+const getActiveTheses = () => (state.theses?.length ? state.theses : (state.proDigests?.theses?.length ? state.proDigests.theses : (state.publicDigests?.theses || [])));
+function buildIncrementDeltaMap() {
+const map = new Map();
+for (const inc of (getActiveHourlyPulse()?.recent_increments || [])) { if (inc.id) map.set(String(inc.id), inc); if (inc.project_key) map.set(String(inc.project_key), inc); }
+return map;
+}
+function renderProseDOM(rawMd, maxBlocks) {
+const box = el('div', 'ed-prose'), blocks = parseEditorialBlocks(rawMd);
+for (const b of (maxBlocks ? blocks.slice(0, maxBlocks) : blocks)) {
+if (b.kind === 'quote') { const bq = el('blockquote', 'report-lead-quote'); appendInlineRichText(bq, b.text); box.appendChild(bq); }
+else if (b.kind === 'heading') { const hEl = el(b.level === 2 ? 'h2' : (b.level === 4 ? 'h4' : 'h3'), b.level === 2 ? 'report-h2' : (b.level === 4 ? 'report-h4' : 'report-h3')); appendInlineRichText(hEl, b.text); box.appendChild(hEl); }
+else if (b.kind === 'list') { const lEl = el(b.ordered ? 'ol' : 'ul', `ed-list${b.ordered ? ' is-ordered' : ''}`); for (const t of b.items) { const li = el('li'); appendInlineRichText(li, t); lEl.appendChild(li); } box.appendChild(lEl); }
+else if (b.kind === 'table') box.appendChild(makeTable(b.headers, b.rows, (row) => h('tr', null, b.headers.map((_, ci) => { const td = el('td'); appendInlineRichText(td, row[ci] ?? ''); return td; }))));
+else { const p = el('p', 'report-preview-body'); appendInlineRichText(p, b.text); box.appendChild(p); }
+}
+return box;
+}
+function buildLocalFrontpage() {
+const dig = state.publicDigests || {}, specials = dig.special || [], weekly = dig.weekly || [], monthly = dig.monthly || [], ed = state.localEditorial || {};
+const coverKey = String(ed.cover_key || '').trim(); let coverEntry = null, coverPeriod = 'special';
+if (coverKey) for (const [pool, pName] of [[specials, 'special'], [weekly, 'weekly'], [monthly, 'monthly']]) { const f = pool.find((x) => x.key === coverKey); if (f) { coverEntry = f; coverPeriod = pName; break; } }
+if (!coverEntry) { coverEntry = specials.find((x) => x.featured) || specials[0] || weekly[0] || null; coverPeriod = (coverEntry && !specials.includes(coverEntry)) ? 'weekly' : 'special'; }
+const fvRaw = (ed.featured_video_id && state.videos.find((v) => v.video_id === ed.featured_video_id)) || state.videos.find((v) => v.video_category === 'interview') || state.videos[0] || null;
+return {
+cover: coverEntry ? { period: coverPeriod, key: coverEntry.key || '', kicker: coverEntry.kicker || '深度专题', headline: coverEntry.headline || coverEntry.title || '', deck: coverEntry.deck || coverEntry.summary || '', date_range: coverEntry.date_range || '', reading_time_min: coverEntry.reading_time_min || 10, anchors: (coverEntry.anchors || []).slice(0, 5), free_full: !coverEntry.locked } : null,
+pillars: normalizeFrontpagePillars(null, state.framework), dossiers: [], deadlines: (getUnlockedStandardsPayload()?.deadlines || state.standardsSummary?.sample_deadlines || []).slice(0, 3),
+featured_video: fvRaw ? { id: fvRaw.id || fvRaw.video_id, video_id: fvRaw.video_id, title: fvRaw.title, org: fvRaw.org || fvRaw.source_name || '', status: fvRaw.status || '人物访谈', effective_date: fvRaw.effective_date || '', summary: fvRaw.summary || '', takeaway: String(ed.featured_video_takeaway || ''), url: fvRaw.url || '', tracks: fvRaw.tracks || ['tech'] } : null,
+editor_notes: ed.editor_notes && typeof ed.editor_notes === 'object' ? ed.editor_notes : {}, };
+}
+function jumpToReport(tab, key = '', thesisSlug = '') {
+if (tab === 'theses' || thesisSlug) { state.techSub = 'theses'; state.focusThesis = thesisSlug || ''; switchView('tech'); return; }
+state.reportTab = tab || 'special'; state.reportKey = key || ''; state.focusThesis = ''; switchView('reports');
+}
+function jumpToViewWithSub(targetView, targetSub = '') {
+if (targetView === 'tech' || targetView === 'videos') { state.techSub = targetView === 'videos' ? 'videos' : normalizeTechSub(targetSub || 'agi'); switchView('tech'); }
+else if (targetView === 'industry') { state.industrySub = normalizeIndustrySub(targetSub || 'matrix'); switchView('industry'); }
+else if (targetView === 'policy') { state.policySub = normalizePolicySub(targetSub || 'lens'); switchView('policy'); }
+else if (targetView === 'framework') { if (targetSub === 'agi') { state.techSub = 'agi'; switchView('tech'); } else { state.industrySub = targetSub === 'cases' ? 'cases' : 'matrix'; switchView('industry'); } }
+else if (targetView === 'market') { if (targetSub === 'agi') { state.techSub = 'agi'; switchView('tech'); } else { state.industrySub = targetSub === 'funding' ? 'funding' : 'shipments'; switchView('industry'); } }
+else if (targetView === 'standards') { if (targetSub === 'policy-lens' || targetSub === 'policy') { state.policySub = 'lens'; switchView('policy'); } else { state.stdSub = normalizeStdSub(targetSub || 'all'); switchView('standards'); } }
+else if (targetView === 'reports') jumpToReport(targetSub || 'special'); else switchView(targetView);
+}
+function openMatchedStandardRecord(stdRef) {
+const found = findMatchingTrackedItem(stdRef, getStandardsPool()) || findMatchingTrackedItem(stdRef, state.items);
+if (found) { openItemSheet(found); return; }
+const isObj = typeof stdRef === 'object' && stdRef, label = !isObj ? String(stdRef) : (stdRef.title || stdRef.code || '标准与政策引用');
+const code = !isObj ? String(stdRef) : (stdRef.code || ''), dl = isObj ? (stdRef.deadline || '') : '';
+openItemSheet(normalizeItem({ id: (isObj && stdRef.id) || code || label || 'std-ref', std_code: code, title: label, status: (isObj && stdRef.status) || '现行/在研', org: (isObj && stdRef.org) || '', deadline: dl, published_at: dl || getRefDate(), summary: dl ? `关联法规/标准引用条目（关键截止日期 ${dl}）。` : '政策解读与标准体系关联引用条目。', url: (isObj && stdRef.url) || '', track: 'standard', relevance: 'core' }));
+}
+function makeTagRow(tracks, mediaBadge, onAfterJump) {
+const row = el('div', 'tag-row'), seen = new Set();
+for (const t of (tracks || [])) {
+const lbl = TRACK_SHORT[t]; if (!lbl || seen.has(lbl)) continue; seen.add(lbl); const navTrack = t === 'committee' ? 'standard' : t;
+row.appendChild(h('button', { cls: 'tag-chip', onclick: (ev) => { ev.stopPropagation(); if (onAfterJump) onAfterJump(); state.track = navTrack; switchView('feed'); } }, lbl));
+}
+if (mediaBadge) row.appendChild(el('span', 'tag-chip is-media', mediaBadge));
+return row;
+}
+const buildReportSubscribeGate = (kicker, title, desc, blurredNodes) => h('div', { cls: 'gated-zone' }, h('div', { cls: 'gated-preview-blur', ariaHidden: 'true' }, blurredNodes),
+h('div', { cls: 'gate-overlay-wrap' }, h('div', { cls: 'gate-card' }, el('div', 'gate-kicker', kicker), el('h3', 'gate-title', title), el('p', 'gate-desc', desc), h('div', { cls: 'gate-actions' },
+h('button', { cls: 'gate-primary', onclick: () => openSubModal() }, '¥299/年 立即订阅解锁 →'),
+h('button', { cls: 'gate-secondary', onclick: () => { openSubModal(); setTimeout(() => document.getElementById('sub-key-input')?.focus(), 60); } }, '输入已有订阅码'),),)),);
+let _ytState = null, _ytCheckedAt = 0, _ytProbeP = null;
+try {
+const c = JSON.parse(sessionStorage.getItem('radar_yt_reach_v1') || 'null');
+if (c && typeof c.ok === 'boolean' && Date.now() - Number(c.ts || 0) < (c.ok ? 1800_000 : 30_000)) { _ytState = c.ok; _ytCheckedAt = Number(c.ts); }
+} catch { }
+function probeYouTubeAccess(force = false) {
+const now = Date.now();
+if (!force && _ytState !== null && now - _ytCheckedAt < (_ytState ? 1800_000 : 30_000)) return Promise.resolve(_ytState);
+if (_ytProbeP) return _ytProbeP;
+if (typeof Image !== 'function') return Promise.resolve(false);
+_ytProbeP = new Promise((resolve) => {
+let done = false; const img = new Image();
+const finish = (ok) => {
+if (done) return; done = true; img.onload = null; img.onerror = null; if (!ok) { try { img.src = ''; } catch { } }
+_ytState = ok; _ytCheckedAt = Date.now(); _ytProbeP = null;
+try { sessionStorage.setItem('radar_yt_reach_v1', JSON.stringify({ ok, ts: _ytCheckedAt })); } catch { }
+resolve(ok);
+};
+const timer = setTimeout(() => finish(false), 1600);
+img.onload = () => { clearTimeout(timer); finish(img.naturalWidth > 0); };
+img.onerror = () => { clearTimeout(timer); finish(false); };
+img.referrerPolicy = 'no-referrer'; img.src = `https://www.youtube.com/favicon.ico?_=${now.toString(36)}`;
+});
+return _ytProbeP;
+}
+function bindVideoThumbFallback(img, v, highRes = false) {
+const vid = String(v?.video_id || parseYouTubeId(v?.url || '') || '').trim();
+const applyPoster = () => { img.closest?.('.fp-video-thumb, .vf-player-box, .vg-thumb')?.classList.add('is-poster-fb'); img.src = buildVideoPosterSvg(v); };
+if (!/^[A-Za-z0-9_-]{11}$/.test(vid)) { applyPoster(); return img; }
+const s = highRes ? '?q=max' : '', cands = window.location.hostname !== 'robotics.elizen.me' ? [`https://robotics.elizen.me/thumb/${vid}.jpg${s}`] : [];
+let idx = 0, directTried = false, settled = false;
+const onErr = () => {
+if (settled) return; if (idx < cands.length) { img.src = cands[idx++]; return; }
+if (!directTried) {
+directTried = true;
+probeYouTubeAccess().then((ok) => {
+if (settled) return;
+if (ok) { cands.push(`https://i.ytimg.com/vi/${vid}/${highRes ? 'hqdefault' : 'mqdefault'}.jpg`); if (idx < cands.length) { img.src = cands[idx++]; return; } }
+settled = true; applyPoster();
+}); return;
+}
+settled = true; applyPoster();
+};
+img.addEventListener('error', onErr);
+if (img.complete && img.naturalWidth === 0 && !String(img.getAttribute('src') || '').startsWith('data:')) onErr();
+return img;
+}
+function makeVideoThumbImg(v, { highRes = false, lazy = false } = {}) {
+const vid = String(v?.video_id || parseYouTubeId(v?.url || '') || '').trim(), primary = getYouTubeThumbUrl(vid, { highRes });
+const img = h('img', { src: primary || buildVideoPosterSvg(v), alt: v?.title || '访谈与真机视频封面', decoding: 'async', ...(lazy ? { loading: 'lazy' } : {}) });
+return primary ? bindVideoThumbFallback(img, v, highRes) : img;
+}
+function makeYouTubeIframe(v) {
+const src = buildYouTubeEmbedUrl(v?.video_id || parseYouTubeId(v?.url || ''));
+return src ? h('iframe', { src, title: v?.title || '视频播放', allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share', allowFullscreen: true, referrerPolicy: 'strict-origin-when-cross-origin' }) : makeVideoThumbImg(v, { highRes: true });
+}
+function makeLiveFeedRow(it, edNotes = {}, deltaMap = null) {
+const delta = deltaMap ? (deltaMap.get(it.id) || deltaMap.get(it.project_key)) : null;
+const noteText = edNotes[it.project_key] || edNotes[it.id] || '', dl = extractItemDeadline(it); const kind = it.track === 'standard' ? 'standard' : 'item';
+return h('div', { cls: 'clean-row', onclick: () => openItemSheet(it) }, el('span', 'row-date', it.effective_date || '—'), h('div', null, h('div', { cls: 'row-title' },
+delta ? el('span', `delta-badge ${delta.delta_kind === 'status_change' ? 'is-change' : 'is-new'}`, delta.delta_label || (delta.delta_kind === 'status_change' ? '状态更新' : '新入库')) : null,
+(it.std_code || it.plan_code) ? el('span', 'row-code', it.std_code || it.plan_code) : null, it.title,),
+noteText ? el('div', 'row-ed-note', noteText) : (it.summary ? el('div', 'row-sub', it.summary) : null),
+makeTagRow(it.tracks, (it.media_type === 'wechat' || String(it.url || '').includes('mp.weixin.qq.com')) ? '公众号' : null),), h('div', { cls: 'row-end' },
+it.status ? el('span', `row-end-status${(it.status === '拟立项' || it.status === '正在审批') ? ' is-urgent' : ''}`, it.status) : null, it.org || it.source_name || '',
+h('div', { cls: 'row-actions-inline' }, makeWatchButton({ key: `${kind}:${it.id}`, kind, id: it.id, label: it.title, sub: [it.std_code || it.plan_code, it.status, it.org || it.source_name].filter(Boolean).join(' · '), deadline: dl, code: it.std_code || it.plan_code || '', url: it.url || '' }, { compact: true }), dl ? makeIcsButton(it, { label: '.ics' }) : null),
+),);
+}
+function renderFeed(canvas) {
+const fp = state.frontpage || (state.fullArchiveLoaded ? buildLocalFrontpage() : null), edNotes = fp?.editor_notes || {}, deltaMap = buildIncrementDeltaMap();
+if (fp && (fp.cover || fp.featured_video || fp.deadlines?.length)) {
+const c = fp.cover, homeDeadlines = (getUnlockedStandardsPayload()?.deadlines?.length ? getUnlockedStandardsPayload().deadlines : fp.deadlines) || [];
+const coverCol = c
+? h('article', { cls: 'fp-cover' },
+h('div', { cls: 'fp-kicker-row' }, el('span', 'fp-kicker', c.kicker || '深度专题'), el('span', 'fp-kicker-meta', [c.free_full ? '免费全文' : '订阅解锁', c.reading_time_min ? `约 ${c.reading_time_min} 分钟阅读` : '', c.date_range || ''].filter(Boolean).join(' · '))),
+h('h1', { cls: 'fp-title', onclick: () => jumpToReport(c.period || 'special', c.key) }, c.headline), c.deck ? el('p', 'fp-deck', c.deck) : null,
+c.anchors?.length ? h('div', { cls: 'fp-anchors' }, c.anchors.map((a) => el('span', 'fp-anchor-chip', a))) : null, h('div', { cls: 'fp-actions' },
+h('button', { cls: 'fp-cta-primary', onclick: () => jumpToReport(c.period || 'special', c.key) }, '阅读封面专题全文 →'),
+h('button', { cls: 'text-btn', onclick: () => jumpToViewWithSub('industry', 'matrix') }, '产业与资本 →'),
+h('button', { cls: 'text-btn is-muted', onclick: () => jumpToViewWithSub('standards', 'all') }, '标准体系 →'),),)
+: h('article', { cls: 'fp-cover' }, el('div', 'hero-eyebrow', '具身纪要 · 前沿技术、产业与资本、政策法规与标准体系'), el('h1', 'fp-title', '具身纪要'), el('p', 'fp-deck', '聚焦具身智能与人形机器人前沿技术、产业与资本、政策法规与标准体系。'));
+const fv = fp.featured_video;
+const aside = h('aside', { cls: 'fp-aside' }, homeDeadlines.length ? h('div', { cls: 'fp-deadlines' },
+h('div', { cls: 'fp-aside-head' }, el('span', 'fp-aside-title', '正在公示 · 征求意见倒计时'), h('button', { cls: 'text-btn is-muted', onclick: () => jumpToViewWithSub('standards', 'deadlines') }, `查看全部 ${homeDeadlines.length} 项 →`)),
+homeDeadlines.slice(0, 3).map((d) => h('button', {
+cls: 'fp-dl-row', onclick: () => {
+const found = getStandardsPool().find((x) => x.id === d.id) || state.items.find((x) => x.id === d.id);
+if (found) openItemSheet(found); else if (d.id && !state.publicStandardsLoaded) resolveDeepLinkedItem(d.id); else openMatchedStandardRecord(d); },
+}, el('span', `fp-dl-days${d.days_left <= 10 ? ' is-urgent' : ''}`, `剩 ${d.days_left} 天`), h('div', { cls: 'fp-dl-body' }, el('div', 'fp-dl-title', d.title), el('div', 'fp-dl-meta', [d.code, d.org, d.drafting_orgs_count ? `${d.drafting_orgs_count} 家起草` : ''].filter(Boolean).join(' · '))))),
+) : null, fv?.video_id ? h('article', { cls: 'fp-video', onclick: () => openVideoSheet(state.videos.find((x) => x.video_id === fv.video_id) || normalizeItem(fv)) },
+h('div', { cls: 'fp-video-thumb' }, makeVideoThumbImg(fv, { highRes: true }), h('div', { cls: 'vf-play-veil' }, h('div', { cls: 'fp-play-btn' }, el('span', 'vg-mini-tri')), el('span', 'vf-corner-tag', `${fv.status || '精选访谈'} · ${fv.org || ''}`))),
+el('div', 'fp-video-title', fv.title), (fv.takeaway || fv.summary) ? el('p', 'fp-video-takeaway', fv.takeaway || fv.summary) : null,) : null,
+); canvas.appendChild(h('section', { cls: 'frontpage-grid' }, coverCol, aside)); const pillarsList = normalizeFrontpagePillars(fp.pillars, state.framework);
+if (pillarsList.length) {
+canvas.appendChild(h('section', { cls: 'fp-lenses' }, pillarsList.map((p) => h('button', {
+cls: 'fp-lens-card', dataset: { ssrView: p.target_view || 'industry', ssrSub: p.target_sub || '' }, onclick: () => jumpToViewWithSub(p.target_view || 'industry', p.target_sub || ''),
+}, h('div', { cls: 'fp-lens-top' }, el('span', 'fp-lens-code', p.code), el('span', 'fp-lens-formula', p.support_formula)), el('div', 'fp-lens-name', p.name), el('p', 'fp-lens-essence', p.essence), el('span', 'fp-lens-metric', `${p.headline_metric} →`)))));
+}
+} else appendHero(canvas, '具身纪要 · 前沿技术、产业与资本、政策法规与标准体系', '具身纪要', '聚焦具身智能与人形机器人前沿技术、产业与资本、政策法规与标准体系。', '');
+canvas.appendChild(h('div', { cls: 'stream-mode-bar', id: 'home-stream-anchor' }, h('div', null, el('h2', 'stream-title', '最新动态'), el('span', 'stream-sub', '按前沿技术、产业与资本、政策法规与标准体系分类浏览')),
+h('div', { cls: 'rel-toggle' }, FEED_MODES.map((m) => h('button', {
+cls: `rel-opt${state.feedMode === m.id ? ' is-active' : ''}`, dataset: { feedMode: m.id }, onclick: () => {
+state.feedMode = m.id; state.limit = 24; if (m.id === 'incremental') markIncrementsSeen(); syncUrlWithState(); renderView();
+if (!state.fullArchiveLoaded && m.id === 'watchlist') ensureFullArchive().then(() => { if (state.view === 'feed') renderView(); }); },
+}, m.id === 'watchlist' ? `${m.label} (${state.watchlist.length})` : m.label))),
+)); const docPool = filterFeedItems(state.items, { track: 'all', relevance: state.relevance, query: '' }), bc = !state.fullArchiveLoaded ? state.bootCounts : null;
+canvas.appendChild(h('div', { cls: 'track-strip' }, h('div', { cls: 'track-tabs' }, TRACKS.map((t) => {
+const trackCnt = t.id === 'all' ? docPool.length : filterFeedItems(state.items, { track: t.id, relevance: state.relevance, query: '' }).length;
+const cnt = bc ? (t.id === 'all' ? (state.relevance === 'core' ? bc.core_docs : bc.all_docs) : (t.id === 'standard' ? Math.max(Number((state.relevance === 'core' ? bc.core_tracks : bc.all_tracks)?.standard ?? 0), trackCnt) : ((state.relevance === 'core' ? bc.core_tracks : bc.all_tracks)?.[t.id] ?? 0))) : trackCnt;
+return h('button', { cls: `track-tab${state.track === t.id ? ' is-active' : ''}`, onclick: () => { state.track = t.id; state.limit = 24; syncUrlWithState(); renderView(); if (!state.fullArchiveLoaded) ensureFullArchive().then(() => { if (state.view === 'feed') renderView(); }); } }, t.label, el('span', '', String(cnt)));
+})), h('div', { cls: 'feed-controls' },
+h('input', { cls: 'inline-search', type: 'search', placeholder: '筛选当前列表…', value: state.query, oninput: (e) => { state.query = e.target.value; state.limit = 24; syncUrlWithState(); paintMainRows(); if (!state.fullArchiveLoaded && state.query.trim()) ensureFullArchive().then(() => { if (state.view === 'feed') paintMainRows(); }); } }),
+h('div', { cls: 'rel-toggle' }, [['core', '核心'], ['all', '全部']].map(([val, lbl]) => h('button', { cls: `rel-opt${state.relevance === val ? ' is-active' : ''}`, onclick: () => { state.relevance = val; state.limit = 24; renderView(); if (!state.fullArchiveLoaded && val === 'all') ensureFullArchive().then(() => { if (state.view === 'feed') renderView(); }); } }, lbl))),
+),)); const flashFallbacks = state.items.filter((it) => it.media_type !== 'video' && isFlashNewsItem(it)).slice(0, 6);
+const hasRealWire = state.wireItems.length > 0, wireCardsData = hasRealWire ? state.wireItems : flashFallbacks;
+const filteredWire = state.track === 'all' ? wireCardsData : wireCardsData.filter((w) => (w.tracks || [w.track]).includes(state.track));
+canvas.appendChild(h('div', { cls: `dual-grid${wireCardsData.length === 0 ? ' is-single' : ''}` },
+h('section', { cls: 'dual-main' }, h('div', { cls: 'clean-list', id: 'home-feed-list' }), h('div', { cls: 'load-more-wrap', id: 'home-more-wrap' })),
+wireCardsData.length ? h('aside', { cls: 'dual-rail' }, h('div', null,
+h('div', { cls: 'rail-block-head' }, el('span', 'rail-block-title', hasRealWire ? '一手快讯 · X / 微博' : '简明速递'), el('span', 'rail-block-sub', hasRealWire ? '研究与从业者动态' : '短讯分栏展示')),
+(filteredWire.length ? filteredWire : wireCardsData).slice(0, 8).map((w) => {
+const nm = w.author_name || w.source_name || w.org || '速递';
+return h('div', { cls: 'wire-item', onclick: () => (w.id && w.title ? openItemSheet(w) : openWireSheet(w)) },
+h('div', { cls: 'wire-head' }, h('div', { cls: 'wire-author-wrap' }, el('span', 'wire-avatar', /^[\u4e00-\u9fff]/.test(nm) ? nm.slice(0, 1) : nm.slice(0, 2).toUpperCase()), el('span', 'wire-name', nm), w.author_handle ? el('span', 'wire-handle', w.author_handle) : null), el('span', 'wire-time', formatDateShort(w.published_at || w.effective_date || '').slice(5))),
+el('p', 'wire-text', w.text || w.title || ''), makeTagRow(w.tracks || [w.track || 'industry']),);
+}),)) : null,));
+function paintMainRows() {
+const box = document.getElementById('home-feed-list'), mw = document.getElementById('home-more-wrap'); if (!box) return; box.replaceChildren(); mw.replaceChildren();
+const flashIds = hasRealWire ? new Set() : new Set(flashFallbacks.map((x) => x.id));
+let filtered = filterFeedItems(state.items, { track: state.track, relevance: state.feedMode === 'watchlist' ? 'all' : state.relevance, query: state.query }).filter((it) => state.track !== 'all' || state.feedMode === 'watchlist' || !flashIds.has(it.id));
+if (state.feedMode === 'watchlist') {
+filtered = filtered.filter((it) => matchesWatchlist(it, state.watchlist));
+if (!filtered.length) { box.appendChild(el('div', 'loading-state', state.watchlist.length === 0 ? '您还没有添加盯防项。点击任意动态、出货厂商、赛道或标准右侧的「☆ 盯防」，即可在此集中跟进最新变化。' : '当前筛选条件下暂无匹配的已盯防动态。')); return; }
+} else if (state.feedMode === 'incremental') {
+const incOrder = new Map();
+(getActiveHourlyPulse()?.recent_increments || []).forEach((inc, idx) => { if (inc.id) incOrder.set(String(inc.id), idx); if (inc.project_key) incOrder.set(String(inc.project_key), idx); });
+filtered = [...filtered].sort((a, b) => {
+const ia = incOrder.get(a.id) ?? incOrder.get(a.project_key) ?? 9999, ib = incOrder.get(b.id) ?? incOrder.get(b.project_key) ?? 9999;
+return ia !== ib ? ia - ib : String(b.ingested_at || b.first_seen || b.effective_date || '').localeCompare(String(a.ingested_at || a.first_seen || a.effective_date || '')); });
+}
+for (const it of filtered.slice(0, state.limit)) box.appendChild(makeLiveFeedRow(it, edNotes, deltaMap));
+if (filtered.length > state.limit) mw.appendChild(h('button', { cls: 'text-btn is-muted', onclick: () => { state.limit += 30; paintMainRows(); } }, `载入更多（剩余 ${filtered.length - state.limit} 条）`));
+else if (!state.fullArchiveLoaded && state.bootCounts) {
+const totalHint = (state.relevance === 'core' ? state.bootCounts.core_tracks?.[state.track] : state.bootCounts.all_tracks?.[state.track]) ?? (state.relevance === 'core' ? state.bootCounts.core_docs : state.bootCounts.all_docs);
+if (totalHint > filtered.length) mw.appendChild(h('button', { cls: 'text-btn is-muted', onclick: (e) => { e.currentTarget.textContent = '载入中…'; ensureFullArchive().then(() => { state.limit += 30; if (state.view === 'feed') paintMainRows(); }); } }, `载入全部动态（共 ${totalHint} 条）`));
+}
+}
+paintMainRows();
+}
+const TRACK_KW_MAP = { 'wheeled-dual-arm-industrial': /轮式|双臂|异构肢体|G1-D|Galbot|银河通用|分拣|上下料/, 'shared-brain-heavy-machinery': /矿|特种|中联重科|工程机械|港口|巡检|重载/, 'high-rate-battery-connectors-actuators': /电芯|电池|连接器|丝杠|关节|执行器|UN\s*38\.3/, 'biped-general-factory': /双足|人形|Walker|Figure|Optimus|总装|进厂|电气安全/, 'dexterous-hand-tactile': /灵巧手|触觉|电子皮肤|末端执行器|六维力|夹爪/, 'thin-llm-planner-wrappers': /ProDigi|Astra|规划|VLA|代码|算法安全/, 'isolated-teleop-data-farms': /数据采集|训练场|遥操作|12353|0576T|数据集/, 'unverified-home-butler-orders': /家庭|服务|养老|AI\s*Act|隐私|安全规范/ };
+const matchLiveSignalsForTrack = (row) => row.latest_signals?.length ? row.latest_signals : (TRACK_KW_MAP[row.id] ? state.items.filter((it) => it.media_type !== 'video' && TRACK_KW_MAP[row.id].test(`${it.title} ${it.summary} ${it.org}`)).slice(0, 3) : []);
+function renderFramework(canvas, opts = {}) {
+const fw = getActiveFramework(), chains = Array.isArray(fw.chains) ? fw.chains : FRAMEWORK_FALLBACK.chains;
+const crossMatrix = Array.isArray(fw.cross_matrix) ? fw.cross_matrix : FRAMEWORK_FALLBACK.cross_matrix, cases = Array.isArray(fw.case_decodings) ? fw.case_decodings : FRAMEWORK_FALLBACK.case_decodings;
+const curSub = opts.onlySub ? normalizeFrameworkSub(opts.onlySub) : normalizeFrameworkSub(state.frameworkSub); state.frameworkSub = curSub;
+if (!opts.hideChrome) {
+appendHero(canvas, 'INDUSTRY & CAPITAL · 方向判断 · 厂商进展 · 资本动向 · 案例拆解', '产业与资本', fw.thesis_statement || FRAMEWORK_FALLBACK.thesis_statement);
+appendSubNav(canvas, FRAMEWORK_SUBVIEWS, curSub, { matrix: crossMatrix.length, chains: chains.length, cases: cases.length }, 'frameworkSub', (id) => { state.frameworkSub = id; if (id !== 'chains') state.focusChain = ''; syncUrlWithState(); renderView(); });
+}
+if (curSub === 'matrix') {
+const diagCounts = new Map(); for (const r of crossMatrix) diagCounts.set(r.diagnosis_code || 'inflection', (diagCounts.get(r.diagnosis_code || 'inflection') || 0) + 1);
+canvas.appendChild(h('div', { cls: 'thesis-toolbar' },
+h('div', { cls: 'matrix-pill-group' }, FRAMEWORK_DIAGNOSES.map((d) => h('button', { cls: `matrix-pill${state.frameworkDiag === d.id ? ' is-active' : ''}`, dataset: { diagnosis: d.id }, onclick: () => { state.frameworkDiag = d.id; syncUrlWithState(); renderView(); } }, `${d.label} (${d.id === 'all' ? crossMatrix.length : (diagCounts.get(d.id) || 0)})`))),
+h('div', { cls: 'comp-exports' },
+h('input', { cls: 'inline-search', type: 'search', placeholder: '筛选赛道或判断依据…', value: state.frameworkQuery, oninput: (e) => { state.frameworkQuery = e.target.value; paintMatrixCards(); } }),
+h('button', { cls: 'comp-export-btn', onclick: () => { triggerFileDownload('industry-tracks-judgment.md', buildFrameworkMatrixMarkdown(filterFrameworkMatrix(crossMatrix, { diagnosis: state.frameworkDiag, query: state.frameworkQuery }), getRefDate()), 'text/markdown;charset=utf-8'); showToast('已下载赛道逐项判断底稿 (.md)'); } }, '下载赛道判断底稿 (.md)'),
+),)); canvas.appendChild(h('div', { id: 'fw-matrix-box' }));
+function paintMatrixCards() {
+const box = document.getElementById('fw-matrix-box'); if (!box) return; box.replaceChildren();
+const filtered = filterFrameworkMatrix(crossMatrix, { diagnosis: state.frameworkDiag, query: state.frameworkQuery });
+if (!filtered.length) { box.appendChild(el('div', 'loading-state', '当前筛选条件下无匹配赛道。')); return; }
+for (const row of filtered) {
+const dCode = row.diagnosis_code || 'inflection', plainDiag = normalizeDiagnosisLabel(dCode, row.diagnosis), matchedSignals = matchLiveSignalsForTrack(row), recentCnt = Number(row.recent_signal_count_7d ?? matchedSignals.length);
+box.appendChild(h('article', { cls: 'fw-track-card' }, h('div', { cls: 'fw-card-head' },
+h('div', { cls: 'fw-card-title-wrap' }, el('span', `diag-pill is-${dCode}`, plainDiag), el('h2', 'fw-card-title', row.track_name), recentCnt > 0 ? el('span', 'track-delta-pill', `近7天 +${recentCnt} 条新动态`) : null),
+h('div', { cls: 'cite-bar' }, makeWatchButton({ key: `track:${row.id || row.track_name}`, kind: 'track', id: row.id || row.track_name, label: row.track_name, sub: `赛道判断：${plainDiag}` }, { compact: true }), makeCitationButtons('framework', { ...row, diagnosis: plainDiag, _sub: 'matrix' })),
+),
+h('div', { cls: 'fw-signals-grid' }, [['01 · AI 与大模型', row.agi_signal], ['02 · 技术与量产', row.tech_industry_signal], ['03 · 产业与资本', row.market_signal], ['04 · 政策与标准', row.policy_standard_signal]].map(([lbl, sig]) => h('div', { cls: 'fw-sig-box' }, h('div', { cls: 'fw-sig-top' }, el('span', 'fw-sig-k', lbl), sig?.level ? el('span', 'fw-sig-lvl', sig.level) : null), el('p', 'fw-sig-detail', (sig && typeof sig === 'object') ? sig.detail : String(sig || '—'))))),
+h('div', { cls: 'fw-verdict-box' }, [['综合判断', row.essence_verdict || '', false], ['实际跟进建议', row.action_implication || '', true]].map(([lbl, txt, sub]) => h('div', { cls: 'fw-v-col' }, el('div', 'fw-v-lbl', lbl), el('p', `fw-v-txt${sub ? ' is-sub' : ''}`, txt)))),
+matchedSignals.length ? h('div', { cls: 'track-live-signals' }, el('div', 'track-live-head', '数据库最新关联动态（点击查看原始档案）：'), h('div', { cls: 'track-live-list' }, matchedSignals.slice(0, 3).map((sig) => h('button', { cls: 'track-live-row', onclick: () => openItemSheet([...getStandardsPool(), ...state.items].find((x) => x.id === sig.id) || normalizeItem(sig)) }, el('span', 'track-live-title', `${(sig.std_code || sig.plan_code) ? `[${sig.std_code || sig.plan_code}] ` : ''}${sig.title || ''}`), el('span', 'track-live-meta', [sig.status, formatDateShort(sig.published_at || sig.effective_date || '')].filter(Boolean).join(' · ')))))) : null,
+));
+}
+}
+paintMatrixCards(); return;
+}
+if (curSub === 'chains') {
+for (const ch of chains) {
+const relTracks = Array.isArray(ch.related_tracks) ? ch.related_tracks : [], liveMatches = ch.recent_signals?.length ? ch.recent_signals : state.items.filter((it) => it.media_type !== 'video' && it.relevance === 'core' && relTracks.some((t) => it.tracks.includes(t))).slice(0, 3);
+canvas.appendChild(h('article', { cls: `chain-card${state.focusChain === ch.id ? ' is-focused' : ''}`, id: `chain-${ch.id}` },
+h('div', { cls: 'fw-card-head' }, h('div', { cls: 'fw-card-title-wrap' }, el('span', 'thesis-cat', ch.kicker || `0${ch.order}`), el('h2', 'fw-card-title', ch.title)), makeCitationButtons('framework', { ...ch, _sub: 'chains', _chain: ch.id })),
+h('div', { cls: 'chain-split' }, h('div', { cls: 'chain-pane' }, el('div', 'fw-v-lbl', '常见宣传与表面现象'), el('p', 'fw-sig-detail', ch.phenomenon || '')), h('div', { cls: 'chain-pane is-essence' }, el('div', 'fw-v-lbl', '实际工程与商业规律'), el('p', 'fw-v-txt', ch.essence_rule || ''))),
+ch.support_variables?.length ? h('div', { cls: 'fp-anchors', style: 'margin:8px 0 14px' }, ch.support_variables.map((sv) => el('span', 'fp-anchor-chip', sv))) : null,
+ch.falsification_questions?.length ? h('div', null, el('div', 'fw-v-lbl', '调研核实：三个关键追问'), h('ol', { cls: 'chain-q-list' }, ch.falsification_questions.map((q) => el('li', '', q)))) : null,
+liveMatches.length ? h('div', { style: 'margin-top:16px;padding-top:12px;border-top:1px solid var(--rule)' }, el('div', 'fw-v-lbl', '本主线最新入库动态（点击查看详情）'), h('div', { cls: 'clean-list' }, liveMatches.slice(0, 3).map((m) => makeLiveFeedRow(state.items.find((x) => x.id === m.id) || normalizeItem(m))))) : null,
+));
+}
+if (state.focusChain) requestAnimationFrame(() => document.getElementById(`chain-${state.focusChain}`)?.scrollIntoView?.({ block: 'start', behavior: 'instant' })); return;
+}
+for (const cs of cases) {
+const chainLabel = chains.find((c) => c.id === cs.primary_chain)?.kicker || cs.primary_chain || '问题拆解';
+canvas.appendChild(h('article', { cls: 'case-card' },
+h('div', { cls: 'fw-card-head' }, h('div', { cls: 'fw-card-title-wrap' }, el('span', 'thesis-cat', `${chainLabel}${cs.date ? ` · ${cs.date}` : ''}`)), makeCitationButtons('framework', { ...cs, _sub: 'cases' })),
+h('h2', { cls: 'fw-card-title', style: 'margin-bottom:14px' }, cs.title),
+h('div', { cls: 'chain-split' }, h('div', { cls: 'chain-pane' }, el('div', 'fw-v-lbl', '01 / 常见现象'), el('p', 'fw-sig-detail', cs.surface_phenomenon || '')), h('div', { cls: 'chain-pane' }, el('div', 'fw-v-lbl', '02 / 具体事实与数据核对'), el('p', 'fw-sig-detail', `${cs.structural_breakdown || ''}${cs.cross_check ? ` ${cs.cross_check}` : ''}`))),
+h('div', { cls: 'chain-pane is-essence' }, el('div', 'fw-v-lbl', '03 / 实际判断标准'), el('p', 'fw-v-txt', cs.essence_takeaway || '')),));
+}
+}
+const matchOemLiveSignals = (oemRow) => oemRow.recent_signals?.length ? oemRow.recent_signals.slice(0, 2) : (() => { const toks = extractCompanyTokens(oemRow.company); return toks.length ? state.items.filter((it) => it.media_type !== 'video' && toks.some((t) => `${it.title} ${it.summary} ${it.org} ${(it.drafting_orgs || []).join(' ')}`.toLowerCase().includes(t.toLowerCase()))).slice(0, 2) : []; })();
+function renderLiveCommercialStreamSection(canvas, ledgers) {
+const rawStream = ledgers?.live_deals_stream?.length ? ledgers.live_deals_stream.map(normalizeItem) : state.items.filter((it) => it.media_type !== 'video' && it.tracks.includes('industry') && /融资|轮|IPO|估值|出货|量产|交付|订单|中标|产线/.test(`${it.title} ${it.summary}`)).slice(0, 12);
+if (!rawStream.length) return; const deltaMap = buildIncrementDeltaMap();
+canvas.appendChild(h('section', { cls: 'ed-section' }, h('div', null, el('div', 'ed-num', 'LIVE COMMERCIAL & FUNDING'), el('h2', 'ed-title', '最新抓取融资与商业动态'), el('p', 'ed-desc', '从公开报道与招标公告中提取最新融资、量产下线、车厂试用与订单进展。')), h('div', { cls: 'clean-list' }, rawStream.slice(0, 12).map((it) => makeLiveFeedRow(state.items.find((x) => x.id === it.id) || it, {}, deltaMap)))));
+}
+function renderMarket(canvas, opts = {}) {
+const fw = getActiveFramework(), ledgers = fw.market_ledgers || FRAMEWORK_FALLBACK.market_ledgers;
+const shipments = Array.isArray(ledgers?.shipments) ? ledgers.shipments : FRAMEWORK_FALLBACK.market_ledgers.shipments;
+const funding = ledgers?.funding || FRAMEWORK_FALLBACK.market_ledgers.funding, rotation = Array.isArray(funding?.rotation_summary) ? funding.rotation_summary : FRAMEWORK_FALLBACK.market_ledgers.funding.rotation_summary, deals = Array.isArray(funding?.deals) ? funding.deals : FRAMEWORK_FALLBACK.market_ledgers.funding.deals;
+const agiItems = Array.isArray(ledgers?.agi_impact || ledgers?.agi_spillover) ? (ledgers.agi_impact || ledgers.agi_spillover) : FRAMEWORK_FALLBACK.market_ledgers.agi_spillover;
+const curSub = opts.onlySub ? normalizeMarketSub(opts.onlySub) : normalizeMarketSub(state.marketSub); state.marketSub = curSub;
+if (!opts.hideChrome) {
+appendHero(canvas, 'INDUSTRY & CAPITAL · 厂商进展 · 实际交付 · 资本动向', '产业与资本台账', '区分合作意向书与真实确认收入交付：并排核对国内外主要厂商的实际交付进展、客户类型、回本周期与一二级资本投向。');
+appendSubNav(canvas, MARKET_SUBVIEWS, curSub, { shipments: shipments.length, funding: deals.length, agi: agiItems.length }, 'marketSub', (id) => { state.marketSub = id; syncUrlWithState(); renderView(); });
+}
+if (curSub === 'shipments') {
+const watchedOemCount = shipments.filter((s) => isEntryWatched(`oem:${s.company}`)).length;
+canvas.appendChild(h('div', { cls: 'thesis-toolbar' },
+h('div', { cls: 'matrix-pill-group' }, [['all', `全部厂商 (${shipments.length})`], ['cn', '中国厂商'], ['global', '海外厂商'], ['commercial', '已商业在岗 / RaaS'], ['watched', `我的盯防厂商 (${watchedOemCount})`]].map(([fid, flbl]) => h('button', { cls: `matrix-pill${state.shipmentFilter === fid ? ' is-active' : ''}`, onclick: () => { state.shipmentFilter = fid; renderView(); } }, flbl))),
+h('div', { cls: 'comp-exports' },
+h('input', { cls: 'inline-search', type: 'search', placeholder: '搜索厂商、机型或客户…', value: state.shipmentQuery, oninput: (e) => { state.shipmentQuery = e.target.value; paintShipmentsTable(); } }),
+h('button', { cls: 'comp-export-btn is-primary', id: 'btn-export-shipments-csv', onclick: () => { triggerFileDownload('embodied-shipments-ledger.csv', buildMarketShipmentsCsv(filterMarketShipments(shipments, { filter: state.shipmentFilter, query: state.shipmentQuery, watchlist: state.watchlist })), 'text/csv;charset=utf-8'); showToast('已导出厂商出货核实台账 (.csv)'); } }, '导出出货台账 (.csv)'),
+h('button', { cls: 'comp-export-btn', id: 'btn-export-shipments-md', onclick: () => { triggerFileDownload('embodied-shipments-ledger.md', buildMarketShipmentsMarkdown(filterMarketShipments(shipments, { filter: state.shipmentFilter, query: state.shipmentQuery, watchlist: state.watchlist }), getRefDate()), 'text/markdown;charset=utf-8'); showToast('已下载厂商出货核实底稿 (.md)'); } }, '下载核实底稿 (.md)'),
+),)); canvas.appendChild(h('div', { cls: 'ed-table-wrap', id: 'shipments-table-box' }));
+function paintShipmentsTable() {
+const box = document.getElementById('shipments-table-box'); if (!box) return; box.replaceChildren();
+const rows = filterMarketShipments(shipments, { filter: state.shipmentFilter, query: state.shipmentQuery, watchlist: state.watchlist });
+if (!rows.length) { box.appendChild(el('div', 'loading-state', state.shipmentFilter === 'watched' ? '尚未盯防任何厂商。点击厂商名称旁的「☆ 盯防」即可加入长期跟踪。' : '未找到匹配该筛选条件的厂商记录。')); return; }
+box.appendChild(makeTable(['厂商、主力机型与最新动态', '公开订单 / 产能口径', '已核实交付与在岗规模', '买单客户与单机回本账', '关键备注与核实出处'], rows, (s) => {
+const oemSignals = matchOemLiveSignals(s), href = safeExternalUrl(s.source_url);
+return h('tr', null, h('td', null,
+h('div', { cls: 'oem-head-row' }, h('div', { style: 'font-weight:600;color:var(--ink)' }, `${s.company || ''} (${s.region || ''})`), makeWatchButton({ key: `oem:${s.company}`, kind: 'oem', id: s.company, label: s.company, sub: `${s.flagship_product || ''} · ${s.commercial_stage || ''}` }, { compact: true })),
+el('div', '', s.flagship_product || ''), s.morphology ? el('div', 'ed-num', s.morphology) : null,
+oemSignals.length ? h('div', { cls: 'oem-live-signals' }, el('span', 'oem-live-lbl', '最新动态：'), oemSignals.map((sig) => { const dt = formatDateShort(sig.published_at || sig.effective_date || '').slice(5); return h('button', { cls: 'oem-live-link', onclick: () => openItemSheet([...getStandardsPool(), ...state.items].find((x) => x.id === sig.id) || normalizeItem(sig)) }, `${dt ? `[${dt}] ` : ''}${truncateWithEllipsis(sig.title || '', 38)}`); })) : null,
+), el('td', '', s.claimed_orders || s.claimed_narrative || '—'),
+h('td', null, h('div', { style: 'color:var(--ink);font-weight:500' }, s.verified_delivery || '—'), s.commercial_stage ? el('div', 'ed-num', s.commercial_stage) : null, s.evidence_tier ? el('span', `ev-tier-pill${/意向|框架|预警|待核/.test(s.evidence_tier) ? ' is-caution' : ' is-verified'}`, s.evidence_tier) : null),
+h('td', null, s.customer_type ? el('div', '', `买单方：${s.customer_type}`) : null, s.unit_economics ? h('div', { style: 'margin-top:4px;color:var(--ink)' }, `经济账：${s.unit_economics}`) : null),
+h('td', null, el('div', '', s.essence_note || ''), h('div', { style: 'margin-top:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap' }, s.as_of ? el('span', 'ed-num', `截至 ${s.as_of}`) : null, href ? h('a', { cls: 'thesis-ev-src', href, target: '_blank', rel: 'noopener noreferrer' }, '核实出处 ↗') : null, h('button', { cls: 'text-btn is-muted', style: 'font-size:11.5px', onclick: () => copyToClipboard(buildCitationCard('market', { ...s, _sub: 'shipments' }, window.location.origin), '厂商出货引用已复制') }, '复制引用'))),
+);
+}).firstChild);
+}
+paintShipmentsTable(); renderLiveCommercialStreamSection(canvas, ledgers); return;
+}
+if (curSub === 'funding') {
+canvas.appendChild(h('div', { cls: 'stream-head' }, el('h2', 'stream-title', '五个环节的资金流向对比（钱往哪投、从哪收缩）')));
+canvas.appendChild(h('div', { cls: 'rotation-grid' }, rotation.map((rot) => { const trTxt = rot.trend || ''; return h('article', { cls: 'rotation-card' }, h('div', { cls: 'rot-top' }, el('span', 'rot-layer', rot.layer || ''), el('span', `rot-trend${/升温|集中|确定|上升/.test(trTxt) ? ' is-up' : (/降温|分化|收缩|洗牌/.test(trTxt) ? ' is-down' : '')}`, trTxt)), rot.share_hint ? el('div', 'rot-share', rot.share_hint) : null, el('p', 'rot-desc', rot.essence || '')); })));
+canvas.appendChild(h('div', { cls: 'thesis-toolbar' }, el('h2', 'stream-title', '代表性一二级融资与上市进展台账'), h('input', { cls: 'inline-search', type: 'search', placeholder: '筛选企业、赛道环节或投资方…', value: state.fundingQuery, oninput: (e) => { state.fundingQuery = e.target.value; paintDealsTable(); } })));
+canvas.appendChild(h('div', { cls: 'ed-table-wrap', id: 'funding-deals-box' }));
+function paintDealsTable() {
+const box = document.getElementById('funding-deals-box'); if (!box) return; box.replaceChildren();
+const toks = state.fundingQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+const filtered = deals.filter((d) => !toks.length || toks.every((tk) => `${d.entity} ${d.region} ${d.layer} ${d.round_and_amount} ${d.key_backers} ${d.essence_note}`.toLowerCase().includes(tk)));
+box.appendChild(makeTable(['企业与地区', '所属环节', '轮次与金额', '估值 / 规模', '主要投资方', '投向分析'], filtered, (d) => {
+const href = safeExternalUrl(d.source_url);
+return h('tr', null, h('td', null, h('div', { style: 'font-weight:600;color:var(--ink)' }, d.entity || ''), el('div', 'ed-num', `${d.region || ''}${d.date ? ` · ${d.date}` : ''}`)), el('td', '', d.layer || ''), el('td', '', d.round_and_amount || ''), el('td', '', d.valuation_or_scale || '—'), el('td', '', d.key_backers || ''), h('td', null, el('div', '', d.essence_note || ''), href ? h('a', { cls: 'thesis-ev-src', href, target: '_blank', rel: 'noopener noreferrer' }, '出处 ↗') : null));
+}).firstChild);
+}
+paintDealsTable(); renderLiveCommercialStreamSection(canvas, ledgers); return;
+}
+canvas.appendChild(h('div', { cls: 'fp-anchors', style: 'margin-bottom:18px' }, AGI_IMPACT_ZONES.map((z) => el('span', 'fp-anchor-chip', `分区标尺：${z}`))));
+for (const ag of agiItems) {
+const href = safeExternalUrl(ag.source_url);
+canvas.appendChild(h('article', { cls: 'agi-card' },
+h('div', { cls: 'fw-card-head' }, h('div', { cls: 'fw-card-title-wrap' }, el('span', 'diag-pill is-stack_shift', normalizeAgiZoneLabel(ag.impact_zone || ag.impact_level)), el('h2', 'fw-card-title', ag.milestone || '')), h('div', { cls: 'cite-bar' }, el('span', 'ed-num', `${ag.org || ''}${ag.date ? ` · ${ag.date}` : ''}`), href ? h('a', { cls: 'cite-btn', href, target: '_blank', rel: 'noopener noreferrer', style: 'text-decoration:none' }, '原始论文/视频 ↗') : null)),
+h('p', { cls: 'report-preview-body', style: 'margin-bottom:14px' }, `实测进展：${ag.capability_leap || ''}`),
+h('div', { cls: 'agi-split' }, h('div', { cls: 'chain-pane is-absorbed' }, el('div', 'fw-v-lbl', '通用模型就能做（易被直接替代的软件层）'), el('p', 'fw-sig-detail', ag.replaced_layer || ag.absorbed_stack || '')), h('div', { cls: 'chain-pane is-moat' }, el('div', 'fw-v-lbl', '需要软硬结合改造 · 真机与物理硬门槛'), el('p', 'fw-v-txt', ag.hard_barrier || ag.remaining_moat || ''))),
+));
+}
+const liveTech = filterFeedItems(state.items, { track: 'tech', relevance: 'core', query: '' }).slice(0, 8);
+if (liveTech.length) canvas.appendChild(h('section', { cls: 'ed-section' }, h('div', null, el('div', 'ed-num', 'LIVE TECH & PAPERS'), el('h2', 'ed-title', '最新模型与论文实测动态'), el('p', 'ed-desc', '跟进 arXiv 与头部实验室最新动作模型、世界模型、灵巧操作与端侧延迟评测结果。')), h('div', { cls: 'clean-list' }, liveTech.map((it) => makeLiveFeedRow(it)))));
+}
+function renderStandards(canvas, opts = {}) {
+const unlocked = getUnlockedStandardsPayload(), pubSum = state.standardsSummary, taxonomy = getActiveTaxonomy(), fw = getActiveFramework();
+const policyDecodings = fw.policy_via_standards?.length ? fw.policy_via_standards : FRAMEWORK_FALLBACK.policy_via_standards;
+const totalCount = unlocked?.total ?? pubSum?.total ?? taxonomy.summary?.mapped_standards_count ?? 0;
+const dlRows = unlocked?.deadlines?.length ? unlocked.deadlines : (pubSum?.sample_deadlines || []), dlCount = unlocked?.deadlines?.length ?? pubSum?.open_deadlines_count ?? taxonomy.summary?.open_deadlines_count ?? dlRows.length;
+const stageCounts = unlocked?.stage_counts ?? pubSum?.stage_counts ?? {}, levelBreakdown = unlocked?.level_breakdown ?? pubSum?.level_breakdown ?? [];
+const topOrgs = unlocked?.top_orgs?.length ? unlocked.top_orgs : (pubSum?.top_orgs_preview || []), topComms = unlocked?.top_committees?.length ? unlocked.top_committees : (pubSum?.top_committees_preview || []);
+const curSub = opts.onlySub ? opts.onlySub : normalizeStdSub(state.stdSub); if (!opts.onlySub) state.stdSub = curSub;
+if (!opts.hideChrome) {
+appendHero(canvas, 'STANDARDS SYSTEM · 标委会 · 189 项全库免费开放 · 合规自检 · 公示日历', '标准体系', '整合标委会动态与全部国家/行业标准检索，提供完整起草单位反查、九部门 50 子门类分布、产品合规自检与公示截止提醒。');
+appendSubNav(canvas, STD_SUBVIEWS, curSub, { all: totalCount || '', matrix: taxonomy.summary?.total_subcategories || 50, compliance: '', deadlines: dlCount || '', coalitions: topOrgs.length || '', committees: topComms.length || '' }, 'stdSub', (id) => { state.stdSub = id; syncUrlWithState(); renderView(); });
+}
+const makeStdRow = (it) => {
+const dl = extractItemDeadline(it);
+return h('div', { cls: 'clean-row', onclick: () => openItemSheet(getStandardsPool().find((x) => x.id === it.id) || state.items.find((x) => x.id === it.id) || normalizeItem(it)) },
+el('span', `row-lead-col${(it.status === '拟立项' || it.status === '正在审批') ? ' is-urgent' : ''}`, it.status || '标准'),
+h('div', null, h('div', { cls: 'row-title' }, (it.std_code || it.plan_code) ? el('span', 'row-code', it.std_code || it.plan_code) : null, it.title), el('div', 'row-sub', [it.org, it.drafting_orgs_count ? `${it.drafting_orgs_count} 家起草单位` : null, it.summary].filter(Boolean).join(' · '))),
+h('div', { cls: 'row-end' }, el('div', '', formatDateShort(it.published_at || it.effective_date || '')), h('div', { cls: 'row-actions-inline' }, makeWatchButton({ key: `standard:${it.id}`, kind: 'standard', id: it.id, label: it.title, sub: [it.std_code || it.plan_code, it.status, it.org].filter(Boolean).join(' · '), deadline: dl, code: it.std_code || it.plan_code || '', url: it.url || '' }, { compact: true }), dl ? makeIcsButton(it, { label: '.ics 日历' }) : null)),
+);
+};
+if (curSub === 'policy-lens') {
+policyDecodings.forEach((pd, idx) => canvas.appendChild(h('article', { cls: 'policy-lens-card' },
+h('div', { cls: 'fw-card-head' }, h('div', { cls: 'fw-card-title-wrap' }, el('span', 'thesis-cat', `政策解读 0${idx + 1}`), el('h2', 'fw-card-title', pd.policy_intent_title || '')), makeCitationButtons('policy-lens', pd)),
+h('div', { cls: 'policy-lens-grid' }, [['chain-pane', '01 / 具体文件与标准动作', 'fw-sig-detail', pd.surface_standard_signal], ['chain-pane is-essence', '02 / 解决什么实际问题', 'fw-v-txt', pd.underlying_policy_goal], ['chain-pane is-moat', '03 / 受益方向与准入要求', 'fw-sig-detail', pd.beneficiaries_and_barriers]].map(([cls, lbl, pCls, txt]) => h('div', { cls }, el('div', 'fw-v-lbl', lbl), el('p', pCls, txt || '')))),
+pd.linked_standard_codes?.length ? h('div', { cls: 'fp-anchors', style: 'margin-top:8px' }, pd.linked_standard_codes.map((code) => h('button', { cls: 'fp-anchor-chip', title: '查看关联标准或政策原文档案', onclick: () => openMatchedStandardRecord(code) }, code))) : null,
+)));
+canvas.appendChild(h('div', { cls: 'std-tools-banner', style: 'margin-top:26px' }, [['matrix', '工具 01 · 50 子门类与空白区', '九部门标准体系全景与空白子门类 →', '对照《国家人形机器人产业标准体系建设指南（2026版）》A–F 六大板块 50 个二级子门类，查看在研标准分布与立项机会。'],
+['compliance', '工具 02 · 研发与出口准入核对', '产品准入合规自检与台账导出 →', '按机器人构型与目标市场拉出国内外强制安全要求，一键导出 .md 底稿与 .csv 台账。'],
+].map(([sub, kicker, title, desc]) => h('button', { cls: 'std-tool-entry', onclick: () => { state.stdSub = sub; syncUrlWithState(); renderView(); } }, el('span', 'std-tool-kicker', kicker), el('span', 'std-tool-title', title), el('span', 'std-tool-desc', desc)))));
+const livePol = state.items.filter((it) => it.media_type !== 'video' && (it.tracks.includes('policy') || it.tracks.includes('committee')) && it.relevance === 'core').slice(0, 10);
+if (livePol.length) canvas.appendChild(h('section', { cls: 'ed-section' }, h('div', null, el('div', 'ed-num', 'MINISTRY & TC UPDATES'), el('h2', 'ed-title', '近期部委政策与标委会动态'), el('p', 'ed-desc', '跟进工信部、国标委、发改委及 HEIS / TC591 / TC28 等机构最新政策文件与工作组进展。')), h('div', { cls: 'clean-list' }, livePol.map((it) => makeLiveFeedRow(it)))));
+return;
+}
+if (curSub === 'compliance') {
+const profiles = taxonomy.compliance_profiles || COMPLIANCE_DEFAULTS;
+const morphs = profiles.morphologies?.length ? profiles.morphologies : COMPLIANCE_DEFAULTS.morphologies, markets = profiles.markets?.length ? profiles.markets : COMPLIANCE_DEFAULTS.markets, subsystems = profiles.subsystems?.length ? profiles.subsystems : COMPLIANCE_DEFAULTS.subsystems;
+const mkOptGroup = (lbl, list, activeFn, cls, dataKey, onClick, isFull = false) => h('div', { cls: `comp-group${isFull ? ' is-full' : ''}` }, el('div', 'comp-label', lbl), h('div', { cls: 'comp-opts' }, list.map((item) => h('button', { cls: `${cls}${activeFn(item.id) ? ' is-active' : ''}`, dataset: { [dataKey]: item.id }, onclick: () => onClick(item.id) }, item.label))));
+canvas.appendChild(h('section', { cls: 'comp-panel' }, h('div', { cls: 'comp-grid' },
+mkOptGroup('01 / 选择机器人本体构型', morphs, (id) => state.compMorphology === id, 'comp-opt', 'morphology', (id) => { state.compMorphology = id; syncUrlWithState(); renderView(); }),
+mkOptGroup('02 / 目标准入市场', markets, (id) => state.compMarket === id, 'comp-opt', 'market', (id) => { state.compMarket = id; syncUrlWithState(); renderView(); }),
+mkOptGroup('03 / 涉及关键子系统（点击多选或取消过滤）', subsystems, (id) => state.compSubsystems.includes(id), 'comp-chip', 'subsystem', (id) => { state.compSubsystems = state.compSubsystems.includes(id) ? state.compSubsystems.filter((x) => x !== id) : [...state.compSubsystems, id]; renderView(); }, true),
+)));
+const evalRes = evaluateClientCompliance(taxonomy, { morphology: state.compMorphology, market: state.compMarket, subsystems: state.compSubsystems }, getStandardsPool(), getRefDate());
+canvas.appendChild(h('div', { cls: 'comp-summary-bar' },
+h('div', { cls: 'comp-kpis' }, [[evalRes.mandatory_count, '强制性红线', true], [evalRes.matched_rules.length, '适用合规要求', false], [evalRes.urgent_deadlines.length, '近期公示窗口', evalRes.urgent_deadlines.length > 0]].map(([val, lbl, danger]) => h('div', { cls: 'comp-kpi' }, el('span', `comp-kpi-val${danger ? ' is-danger' : ''}`, String(val)), el('span', 'comp-kpi-lbl', lbl)))),
+h('div', { cls: 'comp-exports' },
+h('button', { cls: 'comp-export-btn is-primary', id: 'btn-export-compliance-md', onclick: () => { triggerFileDownload(`compliance-${state.compMorphology}-${state.compMarket}.md`, evalRes.markdown, 'text/markdown;charset=utf-8'); showToast('已下载合规对标底稿 (.md)'); } }, '下载合规底稿 (.md)'),
+h('button', { cls: 'comp-export-btn', id: 'btn-export-compliance-csv', onclick: () => { triggerFileDownload(`compliance-${state.compMorphology}-${state.compMarket}.csv`, evalRes.csv, 'text/csv;charset=utf-8'); showToast('已导出合规对标台账 (.csv)'); } }, '导出对标台账 (.csv)'),
+h('button', { cls: 'cite-btn', onclick: () => copyToClipboard(buildDeepLinkUrl({ view: 'standards', stdSub: 'compliance', morphology: state.compMorphology, market: state.compMarket }, window.location.origin), '当前合规配置链接已复制') }, '分享配置链接'),
+),));
+if (evalRes.urgent_deadlines.length) {
+canvas.appendChild(h('div', { cls: 'comp-urgent-box' }, el('div', 'comp-urgent-head', `近期公示与生效倒计时（${evalRes.urgent_deadlines.length} 项窗口可一键加入日历）`), h('div', { cls: 'clean-list' }, evalRes.urgent_deadlines.slice(0, 5).map((d) => h('div', { cls: 'clean-row', onclick: () => openMatchedStandardRecord(d) }, el('span', 'row-lead-col is-urgent', `剩 ${d.days_left} 天`), h('div', null, el('div', 'row-title', `${d.code ? `[${d.code}] ` : ''}${d.title}`), el('div', 'row-sub', `${d.status || '公示中'} · 截止 ${d.deadline}${d.org ? ` · ${d.org}` : ''}`)), h('div', { cls: 'row-end' }, h('div', { cls: 'row-actions-inline' }, makeIcsButton(d))))))));
+}
+canvas.appendChild(makeTable(['等级', '门类', '合规要求与工程整改动作', '关联标准与法规（点击查看档案）'], evalRes.matched_rules, (rule) => h('tr', null,
+h('td', null, el('span', `sev-pill${rule.severity === 'mandatory' ? ' is-mandatory' : (rule.severity === 'high' ? ' is-high' : '')}`, rule.severity === 'mandatory' ? '强制红线' : (rule.severity === 'high' ? '重点合规' : '建议对标'))),
+h('td', null, el('code', '', rule.pillar_code || 'F')),
+h('td', null, h('div', { style: 'font-weight:600;color:var(--ink);margin-bottom:4px' }, rule.title), rule.action ? el('div', '', rule.action) : null),
+h('td', null, h('div', { cls: 'std-ref-list' }, (rule.matched_standards || []).map((ms) => h('button', { cls: 'std-ref-btn', onclick: () => openMatchedStandardRecord(ms) }, truncateWithEllipsis(`${ms.code ? `${ms.code} · ` : ''}${ms.title}`, 56), (ms.deadline && ms.days_left !== null && ms.days_left >= 0) ? el('span', 'std-ref-dl', `剩 ${ms.days_left} 天`) : null)))),
+))); return;
+}
+if (curSub === 'matrix') {
+const sum = taxonomy.summary || {};
+canvas.appendChild(h('div', { cls: 'matrix-head-box' }, el('div', 'matrix-guideline', String(taxonomy.guideline_ref || '《国家人形机器人产业标准体系建设指南（2026版）》').replace(/^工信部联科〔2026〕285号/, '')), h('div', { cls: 'matrix-stats' }, [`${sum.total_pillars || 6} 大板块 · ${sum.total_subcategories || 50} 个子门类`, `已覆盖 ${sum.covered_subcategories ?? 0} 类`, `空白区 ${sum.whitespace_subcategories ?? 0} 类（立项机会）`].map((t) => el('span', '', t)))));
+canvas.appendChild(h('div', { cls: 'matrix-filters' },
+h('div', { cls: 'matrix-pill-group' }, [['all', '全部子门类'], ['mandatory', '强制性红线'], ['whitespace', '标准空白区（立项机会）']].map(([fid, flbl]) => h('button', { cls: `matrix-pill${state.matrixFilter === fid ? ' is-active' : ''}`, dataset: { matrixFilter: fid }, onclick: () => { state.matrixFilter = fid; renderView(); } }, flbl))),
+h('div', { cls: 'matrix-pill-group' }, [['ALL', '全部板块'], ...(taxonomy.pillars || []).map((p) => [p.code, `${p.code} ${p.name}`])].map(([pCode, pLbl]) => h('button', { cls: `matrix-pill${state.matrixPillar === pCode ? ' is-active' : ''}`, onclick: () => { state.matrixPillar = pCode; renderView(); } }, pLbl))),
+)); let visibleSubCount = 0;
+for (const pillar of (taxonomy.pillars || [])) {
+if (state.matrixPillar !== 'ALL' && pillar.code !== state.matrixPillar) continue;
+const subs = (pillar.subcategories || []).filter((sc) => {
+const cnt = sc.count ?? sc.standards_count ?? (sc.sample_standards?.length || 0), isGap = sc.is_whitespace ?? (cnt === 0);
+return state.matrixFilter === 'whitespace' ? isGap : (state.matrixFilter === 'mandatory' ? ((sc.mandatory_count ?? 0) > 0 || pillar.code === 'F') && !isGap : true);
+}); if (!subs.length) continue; visibleSubCount += subs.length; let activeSubObj = null;
+const sGrid = h('div', { cls: 'matrix-subgrid' }, subs.map((sc) => {
+const cnt = sc.count ?? sc.standards_count ?? (sc.sample_standards?.length || 0), isGap = sc.is_whitespace ?? (cnt === 0), isSel = state.selectedSubcat === sc.code;
+if (isSel) activeSubObj = sc;
+return h('button', { cls: `matrix-subcard${isGap ? ' is-whitespace' : ''}${isSel ? ' is-active' : ''}`, dataset: { subcat: sc.code }, onclick: () => { state.selectedSubcat = state.selectedSubcat === sc.code ? '' : sc.code; syncUrlWithState(); renderView(); } }, h('div', { cls: 'msub-top' }, el('span', 'msub-code', sc.code), el('span', `msub-tag${isGap ? ' is-gap' : ((sc.mandatory_count ?? 0) > 0 ? ' is-mand' : '')}`, isGap ? '空白区 · 立项机会' : ((sc.mandatory_count ?? 0) > 0 ? `${cnt} 项 · 含强标/安全` : `${cnt} 项标准`))), el('div', 'msub-name', sc.name));
+}));
+const pSec = h('section', { cls: 'pillar-section' }, h('div', { cls: 'pillar-head' }, h('div', { cls: 'pillar-title-wrap' }, el('span', 'pillar-code', pillar.code), el('h2', 'pillar-name', pillar.name), pillar.desc ? el('span', 'pillar-desc', pillar.desc) : null), el('span', 'pillar-meta', `${subs.length} 个子门类 · 关联 ${pillar.standards_count ?? pillar.count ?? 0} 项标准`)), sGrid);
+if (activeSubObj) {
+const specSub = TAXONOMY_PILLARS_SPEC.flatMap((p) => p.subcategories).find((x) => x.code === activeSubObj.code);
+const extra = specSub ? getStandardsPool().filter((it) => (it.track === 'standard' || it.std_code || it.plan_code) && specSub.rx.test(`${it.title || ''} ${it.std_code || ''} ${it.plan_code || ''} ${it.summary || ''}`)) : [];
+const merged = [], seen = new Set();
+for (const s of [...(activeSubObj.sample_standards || activeSubObj.standards || []), ...extra]) { const k = s.id || s.code || s.title; if (k && !seen.has(k)) { seen.add(k); merged.push(s); } }
+pSec.appendChild(h('div', { cls: 'matrix-drawer' },
+h('div', { cls: 'matrix-drawer-head' }, el('span', 'matrix-drawer-title', `${activeSubObj.code} · ${activeSubObj.name}`), h('button', { cls: 'text-btn is-muted', onclick: () => { state.selectedSubcat = ''; syncUrlWithState(); renderView(); } }, '收起 ✕')),
+merged.length === 0 ? el('p', 'report-preview-body', `当前标准库在该二级子门类（${activeSubObj.code} ${activeSubObj.name}）尚未检索到已公开挂网的专项国标或行标，属于《指南（2026版）》框架下的标准空白区。`) : h('div', { cls: 'clean-list' }, merged.slice(0, 20).map((stItem) => {
+const tracked = findMatchingTrackedItem(stItem, getStandardsPool());
+return tracked ? makeStdRow(tracked) : h('div', { cls: 'clean-row', onclick: () => openMatchedStandardRecord(stItem) }, el('span', 'row-lead-col', stItem.status || '标准'), h('div', null, h('div', { cls: 'row-title' }, stItem.code ? el('span', 'row-code', stItem.code) : null, stItem.title || ''), stItem.org ? el('div', 'row-sub', stItem.org) : null), el('span', 'row-end', '查看 →'));
+})),));
+}
+canvas.appendChild(pSec);
+}
+if (!visibleSubCount) canvas.appendChild(el('div', 'loading-state', '当前筛选条件下无匹配子门类。')); return;
+}
+if (curSub === 'all') {
+const tot = Math.max(totalCount, 1);
+canvas.appendChild(h('section', { cls: 'pipe-ruler' },
+h('div', { cls: 'pipe-track' }, STAGES.map((s) => h('div', { cls: `pipe-seg${s.key === '拟立项' ? ' is-urgent' : (s.key === '正在审批' ? ' is-focus' : '')}`, style: `width:${Math.max(3, ((stageCounts[s.key] || 0) / tot) * 100)}%` }))),
+h('div', { cls: 'pipe-legend' }, STAGES.map((s) => h('button', { cls: `pipe-node${s.key === '拟立项' ? ' is-urgent' : ''}${state.stdStage === s.key ? ' is-active' : ''}`, onclick: () => { state.stdStage = state.stdStage === s.key ? '' : s.key; state.stdLimit = 60; renderView(); } }, el('div', 'pipe-n', String(stageCounts[s.key] || 0)), el('div', 'pipe-l', s.label)))),
+)); const allStdItems = unlocked?.items?.length ? unlocked.items : state.items.filter((x) => x.track === 'standard');
+if (!allStdItems.length && !state.publicStandardsLoaded) { canvas.appendChild(el('div', 'loading-state', '正在载入公开标准全库…')); return; }
+canvas.appendChild(h('div', { cls: 'track-strip' },
+h('input', { cls: 'inline-search is-wide', type: 'search', placeholder: '按标准号、计划号、起草单位或关键词免费检索全库…', value: state.stdQuery, oninput: (e) => { state.stdQuery = e.target.value; state.stdLimit = 60; paintUnlockedStds(); } }),
+state.stdStage ? h('button', { cls: 'text-btn is-muted', onclick: () => { state.stdStage = ''; renderView(); } }, `已筛选阶段：${state.stdStage}（点击清除）`) : null,
+)); canvas.appendChild(h('div', { cls: 'clean-list', id: 'unlocked-std-list' })); canvas.appendChild(h('div', { cls: 'load-more-wrap', id: 'unlocked-std-more' }));
+function paintUnlockedStds() {
+const box = document.getElementById('unlocked-std-list'), mw = document.getElementById('unlocked-std-more'); if (!box || !mw) return;
+box.replaceChildren(); mw.replaceChildren(); const toks = state.stdQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+const filtered = allStdItems.filter((it) => (!state.stdStage || it.status === state.stdStage) && (!toks.length || toks.every((tk) => [it.title, it.std_code, it.plan_code, it.org, it.summary, ...(it.drafting_orgs || [])].join(' ').toLowerCase().includes(tk))));
+if (!filtered.length) { box.appendChild(el('div', 'loading-state', '未找到匹配该筛选条件的标准条目。')); return; }
+for (const it of filtered.slice(0, state.stdLimit)) box.appendChild(makeStdRow(it));
+if (filtered.length > state.stdLimit) mw.appendChild(h('button', { cls: 'text-btn is-muted', onclick: () => { state.stdLimit += 80; paintUnlockedStds(); } }, `载入更多标准（剩余 ${filtered.length - state.stdLimit} 项）`));
+}
+paintUnlockedStds(); return;
+}
+if (curSub === 'deadlines') {
+if (!dlRows.length && !state.publicStandardsLoaded) { canvas.appendChild(el('div', 'loading-state', '正在载入全部公示截止窗口…')); return; }
+canvas.appendChild(h('div', { cls: 'clean-list' }, dlRows.map((d) => h('div', { cls: 'clean-row', onclick: () => { const f = getStandardsPool().find((x) => x.id === d.id) || state.items.find((x) => x.id === d.id); if (f) openItemSheet(f); else openMatchedStandardRecord(d); } },
+el('span', `row-lead-col${d.days_left <= 10 ? ' is-urgent' : ''}`, `剩 ${d.days_left} 天`),
+h('div', null, el('div', 'row-title', d.title), el('div', 'row-sub', `${d.status || '正在公示'} · ${d.org || ''}${d.drafting_orgs_count ? ` · ${d.drafting_orgs_count} 家起草单位` : ''}`)),
+h('div', { cls: 'row-end' }, el('div', '', `${d.code || ''} · 止 ${d.deadline}`), h('div', { cls: 'row-actions-inline' }, makeWatchButton({ key: `standard:${d.id || d.code || d.title}`, kind: 'standard', id: d.id || d.code || d.title, label: d.title, sub: `${d.code || ''} · 截止 ${d.deadline}`, deadline: d.deadline, code: d.code || '', url: d.url || '' }, { compact: true }), makeIcsButton(d, { label: '加入日历 (.ics)' }))),
+)))); return;
+}
+const renderRankedOrgSection = ({ listData, numLabel, title, desc, selectedVal, displayFn, onToggle, matchFn, resultTitle, resultSub, resultId }) => {
+const maxC = listData[0]?.count || 1;
+canvas.appendChild(h('section', { cls: 'ed-section', style: resultId ? 'border-top:0;padding-top:8px' : '' },
+h('div', null, el('div', 'ed-num', numLabel), el('h2', 'ed-title', title), el('p', 'ed-desc', desc)),
+h('div', null, h('div', { cls: 'clean-list' }, listData.map((entry, i) => h('button', { cls: `coalition-row${selectedVal === entry.name ? ' is-active' : ''}`, title: entry.name, onclick: () => onToggle(entry.name) }, el('span', 'c-idx', String(i + 1).padStart(2, '0')), el('span', 'c-name', displayFn(entry.name)), h('span', { cls: 'c-track' }, h('div', { cls: 'c-fill', style: `width:${Math.round((entry.count / maxC) * 100)}%` })), el('span', 'c-cnt', `${entry.count} 项`))))),
+));
+if (selectedVal) {
+const matches = getStandardsPool().filter(matchFn);
+canvas.appendChild(h('section', { cls: 'ed-section', ...(resultId ? { id: resultId } : {}) }, h('div', null, el('div', 'ed-num', `${matches.length} ${resultId ? '项参编标准' : '项归口标准'}`), el('h2', 'ed-title', resultTitle), resultSub ? el('p', 'ed-desc', resultSub) : null), h('div', { cls: 'clean-list' }, matches.map(makeStdRow))));
+}
+};
+if (curSub === 'coalitions') {
+renderRankedOrgSection({ listData: topOrgs, numLabel: `TOP ${topOrgs.length} · 点击任意单位反查参编标准`, title: '主要起草单位参编排行', desc: '点击任意整机厂、检测院所或高校，即可免费拉出该机构参与起草的全部国家标准与行业标准明细。', selectedVal: state.selectedOrg, displayFn: shortOrgName, onToggle: (nm) => { state.selectedOrg = state.selectedOrg === nm ? '' : nm; renderView(); }, matchFn: (it) => (it.drafting_orgs || []).includes(state.selectedOrg), resultTitle: shortOrgName(state.selectedOrg), resultSub: state.selectedOrg, resultId: 'org-reverse-lookup-results' });
+return;
+}
+const totLv = Math.max(totalCount, 1);
+if (levelBreakdown.length) {
+canvas.appendChild(h('div', { cls: 'level-split-bar' }, levelBreakdown.map((lv, i) => h('div', { cls: `level-split-seg${i === 1 ? ' is-mid' : (i >= 2 ? ' is-low' : '')}`, style: `width:${Math.max(2, (lv.count / totLv) * 100)}%` }))));
+canvas.appendChild(h('div', { cls: 'level-split-meta' }, levelBreakdown.map((lv) => el('span', '', `${lv.level} ${lv.count} 项 (${Math.round((lv.count / totLv) * 100)}%)`))));
+}
+renderRankedOrgSection({ listData: topComms, numLabel: `TOP ${topComms.length} · 点击查看归口标准`, title: '归口标委会与主管部门分布', desc: '按归口标委会与发布主管部门统计，点击任意机构即可免费展开其管辖的全部标准条目。', selectedVal: state.selectedCommittee, displayFn: (x) => x, onToggle: (nm) => { state.selectedCommittee = state.selectedCommittee === nm ? '' : nm; renderView(); }, matchFn: (it) => it.org === state.selectedCommittee, resultTitle: state.selectedCommittee, resultSub: '', resultId: '' });
+}
+function renderReports(canvas, opts = {}) {
+const digSrc = (state.isPro && state.proDigests) ? state.proDigests : state.publicDigests;
+const specials = digSrc.special || state.publicDigests.special || [], weekly = digSrc.weekly || [], monthly = digSrc.monthly || [], theses = getActiveTheses();
+if (opts.onlyTheses) {
+if (!state.thesesLoaded && !theses.length) { ensureTheses().then(() => { if (state.view === 'tech') renderView(); }); canvas.appendChild(el('div', 'loading-state', '核心路线辩题载入中…')); return; }
+} else if (!state.digestsLoaded && !specials.length && !weekly.length && !monthly.length) { canvas.appendChild(el('div', 'loading-state', '深度研报载入中…')); return; }
+let activeTab = opts.onlyTheses ? 'theses' : (['special', 'weekly', 'monthly'].includes(state.reportTab) ? state.reportTab : 'special');
+if (!opts.onlyTheses && activeTab === 'special' && state.digestsLoaded && !specials.length) activeTab = 'weekly';
+if (!opts.onlyTheses && state.digestsLoaded) state.reportTab = activeTab;
+if (!opts.hideChrome) {
+appendHero(canvas, state.isPro ? 'DEEP REPORTS · 订阅已激活' : 'DEEP REPORTS · 深度专题 · 周期周报 · 月度复盘', '深度研报', '将模型论文实验数据、访谈原始记录、厂商实际交付核实与标准条文交叉核对，形成深度专题、周期周报与月度复盘。', '26px');
+appendSubNav(canvas, REPORT_TABS, activeTab, { special: specials.length || null, weekly: weekly.length, monthly: monthly.length || null }, 'reportTab', (id) => { state.reportTab = id; state.reportKey = ''; syncUrlWithState(); renderView(); });
+}
+const renderSingleReport = (rep, badgeText, forceFull, tabName) => {
+const isLocked = !state.isPro && (!forceFull || Boolean(rep.locked) || rep.free_full === false || tabName === 'weekly' || tabName === 'monthly');
+const effectiveBadge = isLocked ? '节选试读' : badgeText;
+const bodyNode = isLocked
+? (() => {
+const hasPrev = Boolean(rep.preview_markdown && rep.preview_markdown.trim()), prevText = hasPrev ? rep.preview_markdown : (rep.markdown || rep.summary || '');
+return h('div', null, hasPrev ? renderProseDOM(prevText) : renderProseDOM(prevText, 6), buildReportSubscribeGate('SUBSCRIPTION · 深度研报', '订阅具身纪要（¥299/年），解锁完整正文与数据接口', '订阅后可阅读全部深度专题、周期周报、月度复盘完整正文，并开通 REST API 与 MCP 数据接口。', [h('div', null, el('p', 'report-preview-body', '后续章节逐项拆解头部整机厂与核心零部件供应商的实测参数、产线节拍成本账、强制性国标与海外认证核对清单……'), el('p', 'report-preview-body', '完整正文包含分场景投产回本测算表、关键风险排查项与下一阶段重点跟踪指标。'))]));
+})()
+: renderProseDOM(rep.markdown || rep.preview_markdown || rep.summary || '');
+return h('article', { cls: 'ed-report-article' }, h('header', { cls: 'ed-report-header' },
+h('div', { cls: 'ed-report-toprow' }, h('div', null, effectiveBadge ? el('div', 'trial-badge', effectiveBadge) : null, el('div', 'ed-num', [rep.kicker || (tabName === 'special' ? '深度专题' : tabName), rep.date_range, rep.reading_time_min ? `约 ${rep.reading_time_min} 分钟阅读` : ''].filter(Boolean).join(' · '))), makeCitationButtons('report', { ...rep, period: tabName })),
+el('h2', 'ed-report-h1', rep.headline || rep.title || '深度研报'), (rep.deck && rep.deck !== rep.summary) ? el('p', 'ed-report-deck', rep.deck) : null,
+rep.anchors?.length ? h('div', { cls: 'fp-anchors' }, rep.anchors.map((a) => el('span', 'fp-anchor-chip', a))) : null,), bodyNode,);
+};
+const appendMoreReports = (pool, currentKey, tabName, numText, titleText, isLockedFn) => {
+const others = pool.filter((x) => x.key !== currentKey);
+if (others.length) canvas.appendChild(h('section', { cls: 'ed-section' }, h('div', null, el('div', 'ed-num', numText), el('h2', 'ed-title', titleText)), h('div', { cls: 'clean-list' }, others.map((item) => h('div', { cls: 'clean-row', onclick: () => jumpToReport(tabName, item.key) }, el('span', 'row-date', tabName === 'special' ? (item.date_range || item.key || '—') : item.key), h('div', null, el('div', 'row-title', item.headline || item.title), item.deck ? el('div', 'row-sub', item.deck) : null), el('span', 'row-end', isLockedFn(item) ? '订阅解锁' : (tabName === 'special' ? '免费全文' : '全文阅读')))))));
+};
+if (activeTab === 'special') {
+const target = (state.reportKey && specials.find((s) => s.key === state.reportKey)) || specials.find((s) => s.featured) || specials[0];
+if (!target) { canvas.appendChild(el('div', 'loading-state', '深度专题载入中…')); return; }
+const tf = !target.locked && target.free_full !== false; canvas.appendChild(renderSingleReport(target, tf ? '公开全文' : '', tf, 'special'));
+appendMoreReports(specials, target.key, 'special', '专题目录', '更多深度专题', (sp) => (sp.locked || sp.free_full === false) && !state.isPro); return;
+}
+if (activeTab === 'weekly') {
+const target = (state.reportKey && weekly.find((w) => w.key === state.reportKey)) || weekly[0];
+if (!target) { canvas.appendChild(el('div', 'loading-state', '暂无周报记录。')); return; }
+canvas.appendChild(renderSingleReport(target, state.isPro ? '已解锁 · 周报全文' : '', state.isPro, 'weekly'));
+appendMoreReports(weekly, target.key, 'weekly', '往期周报', '周报归档', () => !state.isPro); return;
+}
+if (activeTab === 'monthly') {
+const target = (state.reportKey && monthly.find((m) => m.key === state.reportKey)) || monthly[0];
+if (!target) { canvas.appendChild(el('div', 'loading-state', '暂无月度复盘记录。')); return; }
+canvas.appendChild(renderSingleReport(target, state.isPro ? '已解锁 · 月度全文' : '', state.isPro, 'monthly')); return;
+}
+const lensCounts = new Map(), catCounts = new Map();
+for (const th of theses) {
+const lid = inferThesisLens(th); lensCounts.set(lid, (lensCounts.get(lid) || 0) + 1);
+if (state.thesisLens === 'all' || state.thesisLens === lid) { const c = th.category || '关键议题'; catCounts.set(c, (catCounts.get(c) || 0) + 1); }
+}
+canvas.appendChild(h('div', { cls: 'matrix-filters' }, h('div', { cls: 'matrix-pill-group' }, THESIS_LENSES.map((ln) => h('button', { cls: `matrix-pill${state.thesisLens === ln.id ? ' is-active' : ''}`, dataset: { thesisLens: ln.id }, onclick: () => { state.thesisLens = ln.id; state.thesisCat = 'all'; syncUrlWithState(); renderView(); } }, `${ln.label} (${ln.id === 'all' ? theses.length : (lensCounts.get(ln.id) || 0)})`)))));
+const lensFilteredCount = state.thesisLens === 'all' ? theses.length : (lensCounts.get(state.thesisLens) || 0);
+canvas.appendChild(h('div', { cls: 'thesis-toolbar' },
+h('div', { cls: 'matrix-pill-group' }, [['all', `全部类别 (${lensFilteredCount})`], ...[...catCounts.entries()].map(([c, n]) => [c, `${c} (${n})`])].map(([catId, lbl]) => h('button', { cls: `matrix-pill${state.thesisCat === catId ? ' is-active' : ''}`, onclick: () => { state.thesisCat = catId; renderView(); } }, lbl))),
+h('input', { cls: 'inline-search', type: 'search', placeholder: '检索问题、论文或跟踪指标…', value: state.thesisQuery, oninput: (e) => { state.thesisQuery = e.target.value; paintThesisCards(); } }),
+)); canvas.appendChild(h('div', { cls: 'thesis-grid', id: 'thesis-grid-box' }));
+const makeEvCol = (cls, headTxt, list) => h('div', { cls: 'thesis-ev-col' }, el('div', `thesis-ev-head ${cls}`, headTxt), (list || []).map((ev) => {
+const metaTxt = [ev.source, ev.date].filter(Boolean).join(' · '), href = safeExternalUrl(ev.url);
+return h('div', { cls: 'thesis-ev-item' }, el('div', 'thesis-ev-claim', ev.claim), (href && metaTxt) ? h('a', { cls: 'thesis-ev-src', href, target: '_blank', rel: 'noopener noreferrer' }, `${metaTxt} ↗`) : (metaTxt ? el('div', 'thesis-ev-src', metaTxt) : null));
+}));
+function paintThesisCards() {
+const box = document.getElementById('thesis-grid-box'); if (!box) return; box.replaceChildren();
+const filtered = filterTheses(theses, { lens: state.thesisLens, category: state.thesisCat, query: state.thesisQuery });
+if (!filtered.length) { box.appendChild(el('div', 'loading-state', '未找到匹配该筛选条件的问题记录。')); return; }
+for (const th of filtered) {
+const slug = th.slug || th.id || '', lensKey = inferThesisLens(th);
+box.appendChild(h('article', { cls: `thesis-card${state.focusThesis && state.focusThesis === slug ? ' is-focused' : ''}`, ...(slug ? { id: `thesis-${slug}` } : {}) },
+h('div', { cls: 'thesis-top' }, h('div', { cls: 'thesis-meta-left' }, el('span', 'thesis-conf', THESIS_LENS_SHORT[lensKey] || '主线分类'), el('span', 'thesis-cat', th.category || '关键问题'), el('span', 'thesis-conf', `确定度：${th.confidence || '中等'}`), th.updated_at ? el('span', 'ed-num', `更新于 ${th.updated_at}`) : null), makeCitationButtons('thesis', th)),
+el('h2', 'thesis-title', th.title), th.core_question ? el('p', 'thesis-q', th.core_question) : null,
+th.verdict ? h('div', { cls: 'thesis-verdict' }, el('span', 'thesis-v-label', '当前阶段结论'), el('p', 'thesis-v-text', th.verdict)) : null,
+h('div', { cls: 'thesis-cols' }, makeEvCol('is-pro', '支持实证 (Pro Evidence)', th.pro_evidence), makeEvCol('is-con', '反方与边界实证 (Counter Evidence)', th.counter_evidence)),
+(th.watch_metrics?.length || th.open_questions?.length || th.related_standards?.length) ? h('div', { cls: 'thesis-foot' },
+th.watch_metrics?.length ? h('div', null, el('span', 'thesis-foot-k', '2027 盯防指标：'), th.watch_metrics.join('；')) : null,
+th.open_questions?.length ? h('div', null, el('span', 'thesis-foot-k', '待验证问题：'), th.open_questions.join(' ')) : null,
+th.related_standards?.length ? h('div', { cls: 'fp-anchors', style: 'margin-top:4px' }, th.related_standards.map((st) => h('button', { cls: 'fp-anchor-chip', title: '查看关联政策或标准档案', onclick: () => { const codeHint = (String(st).match(/[A-Z]{2}\/[A-Z]\s*[\d.-]+|\d{4}-\d+[A-Z]-[A-Z]+|\d{10}|〔\d{4}〕\d+号/) || [''])[0]; const found = findMatchingTrackedItem(codeHint || st, getStandardsPool()); if (found) openItemSheet(found); else jumpToViewWithSub('policy', 'lens'); } }, st))) : null,
+) : null,));
+}
+}
+paintThesisCards();
+if (state.focusThesis) requestAnimationFrame(() => document.getElementById(`thesis-${state.focusThesis}`)?.scrollIntoView?.({ block: 'start', behavior: 'instant' }));
+}
+function renderVideos(canvas, opts = {}) {
+if (!opts.hideChrome) appendHero(canvas, 'INTERVIEWS & DEMOS · 研究者与创始人长访谈及真机实测', '访谈与真机视频', '持续收录全球人工智能、具身智能与机器人核心创始人、研究者的深度访谈与重点真机演示，点击封面即可播放原视频或查阅中文核心摘要。');
+canvas.appendChild(h('div', { cls: 'track-strip' }, h('div', { cls: 'track-tabs' }, VIDEO_CATS.map((c) => h('button', { cls: `track-tab${state.videoCat === c.id ? ' is-active' : ''}`, onclick: () => { state.videoCat = c.id; state.videoLimit = 13; syncUrlWithState(); renderView(); } }, c.label, el('span', '', String(c.id === 'all' ? state.videos.length : state.videos.filter((v) => v.video_category === c.id).length)))))));
+const pool = state.videoCat === 'all' ? state.videos : state.videos.filter((v) => v.video_category === state.videoCat);
+if (!pool.length) { canvas.appendChild(el('div', 'loading-state', state.videosLoaded ? '暂无该分类视频记录。' : '视频档案载入中…')); return; }
+const lead = state.videoCat === 'all' ? (pool.find((v) => v.video_category === 'interview') || pool[0]) : pool[0], rest = pool.filter((v) => v.id !== lead.id);
+const playerBox = h('div', { cls: 'vf-player-box' }, makeVideoThumbImg(lead, { highRes: true }), h('div', { cls: 'vf-play-veil' }, h('div', { cls: 'vf-play-btn' }, el('span', 'vf-play-tri')), el('span', 'vf-corner-tag', `${lead.status || '精选视频'} · ${lead.org || lead.source_name}`)));
+playerBox.addEventListener('click', () => {
+if (_ytState === true && buildYouTubeEmbedUrl(lead.video_id)) { playerBox.replaceChildren(makeYouTubeIframe(lead)); return; }
+if (_ytState === false || !buildYouTubeEmbedUrl(lead.video_id)) { openVideoSheet(lead); return; }
+probeYouTubeAccess().then((ok) => { if (ok && playerBox.isConnected) playerBox.replaceChildren(makeYouTubeIframe(lead)); else openVideoSheet(lead); });
+});
+canvas.appendChild(h('section', { cls: 'video-featured' }, playerBox,
+h('div', null,
+el('div', 'vf-kicker', `精选访谈 · ${lead.org || lead.source_name} · ${lead.effective_date}`), el('h2', 'vf-title', lead.title), lead.summary ? el('p', 'vf-summary', lead.summary) : null, makeTagRow(lead.tracks),
+h('div', { cls: 'vf-actions' }, h('button', { cls: 'text-btn', onclick: () => openVideoSheet(lead) }, '展开视频详情 →'), lead.url ? h('a', { cls: 'text-btn is-muted', href: lead.url, target: '_blank', rel: 'noopener noreferrer', style: 'text-decoration:none' }, '前往 YouTube 原视频 ↗') : null, makeCitationButtons('video', lead)),
+),));
+canvas.appendChild(h('section', { cls: 'video-grid' }, rest.slice(0, state.videoLimit - 1).map((v) => h('article', { cls: 'vg-card', onclick: () => openVideoSheet(v) },
+h('div', { cls: 'vg-thumb' }, makeVideoThumbImg(v, { lazy: true }), h('div', { cls: 'vg-thumb-veil' }, h('span', { cls: 'vg-mini-play' }, el('span', 'vg-mini-tri')), el('span', 'vg-cat-pill', v.status || '视频'))),
+el('div', 'vg-meta', `${v.org || v.source_name} · ${v.effective_date}`), el('h3', 'vg-title', v.title), v.summary ? el('p', 'vg-desc', v.summary) : null, makeTagRow(v.tracks),))));
+if (rest.length > state.videoLimit - 1) canvas.appendChild(h('div', { cls: 'load-more-wrap' }, h('button', { cls: 'text-btn is-muted', onclick: () => { state.videoLimit += 12; renderView(); } }, `载入更多视频（剩余 ${rest.length - (state.videoLimit - 1)} 条）`)));
+}
+async function synthesizeStaticApiFallback(endpointPath) {
+const u = new URL(endpointPath, window.location.origin), p = u.pathname;
+if (p === '/api/v1/standards') {
+await ensurePublicStandards(); const unlocked = getUnlockedStandardsPayload() || { total: 0, stage_counts: {}, items: [], top_orgs: [] };
+const stage = u.searchParams.get('stage') || '', q = (u.searchParams.get('q') || '').trim().toLowerCase(), org = (u.searchParams.get('org') || '').trim();
+const items = (unlocked.items || []).filter((it) => (!stage || it.status === stage) && (!org || (it.drafting_orgs || []).some((o) => o.includes(org))) && (!q || `${it.title} ${it.std_code} ${it.plan_code} ${it.org}`.toLowerCase().includes(q)));
+return { ok: true, total: unlocked.total, count: items.length, stage_counts: unlocked.stage_counts, top_orgs: (unlocked.top_orgs || []).slice(0, 10), items: items.slice(0, 30) };
+}
+if (p === '/api/v1/framework') { await ensureFramework(); const fw = getActiveFramework(), chain = u.searchParams.get('chain') || ''; return { ok: true, updated_at: fw.updated_at || getRefDate(), thesis_statement: fw.thesis_statement, chains: chain ? (fw.chains || []).filter((c) => c.id === chain) : (fw.chains || []), cross_matrix: filterFrameworkMatrix(fw.cross_matrix || [], { diagnosis: u.searchParams.get('diagnosis') || 'all' }), case_decodings: fw.case_decodings || [] }; }
+if (p === '/api/v1/market') { await ensureFramework(); const ledgers = getActiveFramework().market_ledgers || FRAMEWORK_FALLBACK.market_ledgers, sec = u.searchParams.get('section') || 'shipments'; if (sec === 'funding') return { ok: true, section: 'funding', funding: ledgers.funding }; if (sec === 'agi') return { ok: true, section: 'agi', agi_spillover: ledgers.agi_impact || ledgers.agi_spillover }; const rows = filterMarketShipments(ledgers.shipments || [], { query: u.searchParams.get('q') || '' }); return { ok: true, section: 'shipments', count: rows.length, shipments: rows }; }
+if (p === '/api/v1/theses') { await ensureTheses(); const theses = getActiveTheses(); return { ok: true, count: theses.length, theses }; }
+if (p === '/api/v1/taxonomy') { await ensureTaxonomy(); const tax = getActiveTaxonomy(); return { ok: true, guideline_ref: tax.guideline_ref, summary: tax.summary, pillars: tax.pillars }; }
+if (p === '/api/v1/compliance') { await ensureTaxonomy(); const subsRaw = u.searchParams.get('subsystems'); const res = evaluateClientCompliance(getActiveTaxonomy(), { morphology: u.searchParams.get('morphology') || 'biped_humanoid', market: u.searchParams.get('market') || 'cn', subsystems: subsRaw ? subsRaw.split(',').filter(Boolean) : ['safety_electrical', 'battery_power', 'model_ota'] }, getStandardsPool(), getRefDate()); return { ok: true, query: res.query, mandatory_count: res.mandatory_count, urgent_deadlines: res.urgent_deadlines, matched_rules: res.matched_rules }; }
+if (p === '/api/v1/deadlines') { await ensurePublicStandards(); const dls = getUnlockedStandardsPayload()?.deadlines || state.standardsSummary?.sample_deadlines || []; return { ok: true, count: dls.length, deadlines: dls }; }
+return { ok: true, generated_at: state.generatedAt || getRefDate(), hourly_pulse: getActiveHourlyPulse(), standards_summary: state.standardsSummary ? { total: state.standardsSummary.total, open_deadlines_count: state.standardsSummary.open_deadlines_count, stage_counts: state.standardsSummary.stage_counts } : null, cover: state.frontpage?.cover || null, open_deadlines: (getUnlockedStandardsPayload()?.deadlines || state.frontpage?.deadlines || []).slice(0, 5), top_signals: filterFeedItems(state.items, { track: 'all', relevance: 'core', query: '' }).slice(0, 5).map((x) => ({ id: x.id, date: x.effective_date, code: x.std_code || x.plan_code || '', title: x.title, status: x.status, org: x.org })) };
+}
+function getMcpSnippet(tabId) {
+const origin = window.location.origin || 'https://robotics.elizen.me';
+if (tabId === 'cursor') return JSON.stringify({ mcpServers: { 'robotics-radar': { command: 'python3', args: ['tracker.py', 'mcp', '--data-dir', 'site/data'] } } }, null, 2);
+if (tabId === 'rest') return ['# 1. 标准体系与数据接口（需 Bearer 订阅凭证）', `curl -s -H "Authorization: Bearer rbt_live_your_key" "${origin}/api/v1/standards?stage=正在审批"`, `curl -s -H "Authorization: Bearer rbt_live_your_key" "${origin}/api/v1/framework?diagnosis=inflection"`, `curl -s -H "Authorization: Bearer rbt_live_your_key" "${origin}/api/v1/market?section=shipments"`, `curl -s -H "Authorization: Bearer rbt_live_your_key" "${origin}/api/v1/pro/digests"`].join('\n');
+return JSON.stringify({ mcpServers: { 'robotics-radar': { command: 'python3', args: ['/path/to/具身X/tracker.py', 'mcp'] } } }, null, 2);
+}
+function renderTech(canvas) {
+const curSub = normalizeTechSub(state.techSub); state.techSub = curSub;
+appendHero(canvas, 'FRONTIER TECH · 大模型边界 · 核心路线辩题 · 人物访谈与视频', '前沿技术', '聚焦具身大模型能力边界、行业核心路线分歧的正反实证，以及全球研究者与创始人的长访谈和真机演示。');
+const fw = getActiveFramework(), agiCnt = ((fw.market_ledgers?.agi_impact || fw.market_ledgers?.agi_spillover) || []).length;
+appendSubNav(canvas, TECH_SUBVIEWS, curSub, { agi: agiCnt || '', theses: getActiveTheses().length || '', videos: state.videos.length || '' }, 'techSub', (id) => { state.techSub = id; syncUrlWithState(); renderView(); });
+if (curSub === 'agi') renderMarket(canvas, { onlySub: 'agi', hideChrome: true }); else if (curSub === 'theses') renderReports(canvas, { onlyTheses: true, hideChrome: true });
+else renderVideos(canvas, { hideChrome: true });
+}
+function renderIndustry(canvas) {
+const curSub = normalizeIndustrySub(state.industrySub); state.industrySub = curSub; const fw = getActiveFramework();
+appendHero(canvas, 'INDUSTRY & CAPITAL · 方向判断 · 厂商进展 · 资本动向 · 案例拆解', '产业与资本', '评估重点方向落地进度，逐家核实厂商实际交付与客户复购，梳理一二级投融资、并购动向与典型案例。');
+appendSubNav(canvas, INDUSTRY_SUBVIEWS, curSub, { matrix: (fw.cross_matrix || []).length || '', shipments: (fw.market_ledgers?.shipments || []).length || '', funding: (fw.market_ledgers?.funding?.deals || []).length || '', cases: (fw.case_decodings || []).length || '' }, 'industrySub', (id) => { state.industrySub = id; syncUrlWithState(); renderView(); });
+if (curSub === 'matrix' || curSub === 'cases') renderFramework(canvas, { onlySub: curSub, hideChrome: true }); else renderMarket(canvas, { onlySub: curSub, hideChrome: true });
+}
+function renderPolicy(canvas) {
+const curSub = normalizePolicySub(state.policySub); state.policySub = curSub;
+appendHero(canvas, 'POLICY & REGULATION · 部委规划 · 海外法规 · 政策动态', '政策法规', '梳理各国部委政策导向、财政支持重心、欧盟机械与 AI 法规生效时间表及最新政策动态。');
+const polItems = filterFeedItems(state.items, { track: 'policy', relevance: 'all', query: '' });
+appendSubNav(canvas, POLICY_SUBVIEWS, curSub, { lens: (getActiveFramework().policy_via_standards || []).length || '', news: polItems.length || '' }, 'policySub', (id) => {
+state.policySub = id; syncUrlWithState(); renderView();
+if (id === 'news' && !state.fullArchiveLoaded) ensureFullArchive().then(() => { if (state.view === 'policy') renderView(); }); });
+if (curSub === 'lens') { renderStandards(canvas, { onlySub: 'policy-lens', hideChrome: true }); return; }
+canvas.appendChild(h('div', { cls: 'clean-list' }, polItems.length === 0 ? el('div', 'empty-state', '政策法规动态载入中…') : polItems.slice(0, 80).map((it) => makeLiveFeedRow(it))));
+}
+function renderAgent(canvas) {
+appendHero(canvas, state.isPro ? 'API & MCP · 订阅已激活' : 'API & MCP · 订阅服务', '数据接口', state.isPro ? '已验证订阅权限，可直接调用具身纪要 REST API v1、MCP 工具与在线调试台。' : 'REST API v1、MCP 10 项工具及结构化数据接口仅对具身纪要订阅用户开放。', '24px');
+if (!state.isPro) {
+const previewList = h('div', { cls: 'proto-grid' }, [['REST API v1', '结构化查询接口', '通过 Bearer 凭证调用产业与资本台账、方向判断、标准体系全库、50 子门类与合规自检端点。'], ['MCP · 10 工具', 'AI 助手直连服务', '对接 Claude Desktop、Cursor 等本地 AI 工具，实时检索标准条款、起草单位与厂商交付核实记录。'], ['研报全文 API', '深度研报归档接口', '支持团队内部系统按鉴权凭证拉取全部深度专题、周报与月度复盘完整内容。']].map(([tag, title, desc]) => h('article', { cls: 'proto-card' }, h('div', { cls: 'proto-top' }, el('span', 'proto-fmt', tag)), h('div', { style: 'font-weight:600;font-size:14px;margin:8px 0 6px' }, title), el('p', 'proto-desc', desc))));
+canvas.appendChild(buildReportSubscribeGate('API & MCP ACCESS · 订阅专享服务', '订阅具身纪要（¥299/年），开通全部数据接口与 MCP 接入', '个人订阅 ¥299/年（单席位）与团队订阅 ¥2,999/年（10 席位）均包含全部深度研报全文与全部数据接口调用权限。', [previewList]));
+return;
+}
+const makeBlock = (k, t, s, ...ch) => h('section', { cls: 'agent-block' }, h('div', { cls: 'agent-block-head' }, el('div', 'agent-kicker', k), el('h2', 'agent-h2', t), el('p', 'agent-sub', s)), ...ch);
+canvas.appendChild(makeBlock('01 / OPEN DATA FILES & RSS', '公开数据文件与订阅源', '所有公开文件均支持跨域读取（CORS）与 ETag 缓存校验，可直接接入数据分析脚本、飞书群机器人或阅读器。',
+h('div', { cls: 'proto-grid' }, AI_PROTOCOL_ENDPOINTS.map((ep) => h('article', { cls: 'proto-card' }, h('div', null, h('div', { cls: 'proto-top' }, el('span', 'proto-path', ep.path), el('span', 'proto-fmt', ep.format)), h('div', { style: 'font-weight:600;font-size:13.5px;margin:8px 0 6px' }, ep.title), el('p', 'proto-desc', ep.desc)), h('div', { cls: 'proto-actions' }, h('a', { cls: 'proto-btn', href: ep.path, target: '_blank', rel: 'noopener noreferrer' }, '打开文件 ↗'), h('button', { cls: 'proto-btn', onclick: () => copyToClipboard(`${window.location.origin}${ep.path}`, `已复制 ${ep.path} 完整链接`) }, '复制 URL'))))),
+)); const snippetText = getMcpSnippet(state.mcpTab);
+canvas.appendChild(makeBlock('02 / MODEL CONTEXT PROTOCOL (STDIO & REST)', 'MCP Server 本地接入（10 项工具 · 零第三方依赖）', '纯 Python 3 标准库实现（python3 tracker.py mcp），支持赛道判断、出货与融资查询、标准明细及起草单位反查。',
+h('div', { cls: 'mcp-box' }, h('div', { cls: 'mcp-head' }, h('div', { cls: 'mcp-tabs' }, [['claude', 'Claude Desktop'], ['cursor', 'Cursor / Antigravity'], ['rest', 'REST curl / Python']].map(([tid, tlbl]) => h('button', { cls: `mcp-tab${state.mcpTab === tid ? ' is-active' : ''}`, dataset: { mcpTab: tid }, onclick: () => { state.mcpTab = tid; renderView(); } }, tlbl))), h('button', { cls: 'cite-btn', onclick: () => copyToClipboard(snippetText, '接入配置代码已复制') }, '复制配置代码')), el('pre', 'agent-code-pre', snippetText)),
+makeTable(['MCP 工具名', '主要参数', '功能说明'], MCP_TOOLS_CATALOG, (tool) => h('tr', null, h('td', null, el('code', '', tool.name)), h('td', null, el('code', '', tool.args)), el('td', '', tool.desc))),));
+const sel = h('select', { cls: 'play-select', id: 'playground-endpoint-select', ariaLabel: '选择实测 API 端点', onchange: (e) => { state.playEndpoint = e.target.value; } }, PLAYGROUND_ENDPOINTS.map((ep) => h('option', { value: ep.path, selected: state.playEndpoint === ep.path }, ep.label)));
+const statusPill = h('span', { cls: 'play-status-pill', id: 'playground-status-pill' }, state.playResult ? state.playResult.statusText : 'READY · 点击「发送实测请求」获取实时响应');
+const sizeSpan = h('span', { id: 'playground-meta-right' }, state.playResult ? state.playResult.metaRight : state.playEndpoint);
+const jsonPre = h('pre', { cls: 'agent-json-pre', id: 'playground-json-out' }, state.playResult ? state.playResult.jsonText : JSON.stringify({ endpoint: state.playEndpoint, hint: '点击上方「发送实测请求」发起实时 HTTP GET 调用并测量响应耗时。', available_endpoints: PLAYGROUND_ENDPOINTS.map((x) => x.path) }, null, 2));
+const runBtn = h('button', {
+cls: 'play-run-btn', id: 'btn-run-playground', onclick: async () => {
+const ep = sel.value || state.playEndpoint; state.playEndpoint = ep; runBtn.disabled = true; runBtn.textContent = '请求中…'; statusPill.textContent = `GET ${ep} …`;
+const t0 = performance.now(); let payload = null, modeLabel = 'Live API';
+try { const resp = await fetch(ep, { headers: { Accept: 'application/json' }, credentials: 'same-origin' }); if (resp.ok && (resp.headers.get('content-type') || '').includes('json')) payload = await resp.json(); } catch { }
+if (!payload) { modeLabel = 'Static Synthesis'; payload = await synthesizeStaticApiFallback(ep); }
+const jsonText = JSON.stringify(payload, null, 2), statusText = `200 OK · ${Math.max(1, Math.round(performance.now() - t0))} ms (${modeLabel})`, metaRight = `${ep} · ${(new Blob([jsonText]).size / 1024).toFixed(1)} KB`;
+state.playResult = { statusText, metaRight, jsonText }; statusPill.textContent = statusText; sizeSpan.textContent = metaRight; jsonPre.textContent = jsonText;
+runBtn.disabled = false; runBtn.textContent = '发送实测请求'; }, }, '发送实测请求');
+canvas.appendChild(makeBlock('03 / LIVE API PLAYGROUND', '在线接口实测台', '直接测试 /api/v1/pulse、/api/v1/standards、/api/v1/framework、/api/v1/market 等接口响应耗时与返回 JSON。',
+h('div', { cls: 'playground-box' }, h('div', { cls: 'playground-bar' }, h('div', { cls: 'play-controls' }, sel, runBtn), h('button', { cls: 'cite-btn', onclick: () => { const txt = document.getElementById('playground-json-out')?.textContent || ''; if (txt) copyToClipboard(txt, '响应 JSON 已复制'); } }, '复制响应 JSON')), h('div', { cls: 'play-meta-bar' }, statusPill, sizeSpan), jsonPre),
+));
+}
+function setSheetBarCitation(kind, payload) {
+const acts = document.getElementById('sheet-bar-actions'), closeBtn = document.getElementById('sheet-close'); if (!acts || !closeBtn) return; acts.replaceChildren();
+if (kind && payload) acts.appendChild(makeCitationButtons(kind, payload)); acts.appendChild(closeBtn);
+}
+function openItemSheet(rawIt) {
+const it = getStandardsPool().find((x) => x.id === rawIt.id) || rawIt;
+if (!state.publicStandardsLoaded && (it.track === 'standard' || it.drafting_orgs_count > (it.drafting_orgs?.length || 0))) {
+ensurePublicStandards().then(() => { if (state.openItemId && (state.openItemId === it.id || state.openItemId === it.project_key)) { const enriched = getStandardsPool().find((x) => x.id === it.id); if (enriched && enriched !== it) openItemSheet(enriched); } });
+}
+state.openItemId = it.id || it.project_key || ''; syncUrlWithState();
+document.getElementById('sheet-meta').textContent = `${TRACK_SHORT[it.track] || it.track} · ${it.effective_date || '—'}`; setSheetBarCitation('item', it);
+const body = document.getElementById('sheet-scroll'), dl = extractItemDeadline(it), orgList = it.drafting_orgs?.length ? it.drafting_orgs : (it.drafting_orgs_preview || []), kind = it.track === 'standard' ? 'standard' : 'item';
+body.replaceChildren(el('h2', 'sh-title', it.title), makeTagRow(it.tracks || [it.track], null, closeSheet),
+h('div', { cls: 'sh-meta-grid' }, it.std_code ? el('span', '', `标准号 ${it.std_code}`) : null, it.plan_code ? el('span', '', `计划号 ${it.plan_code}`) : null, it.status ? el('span', '', it.status) : null, it.org ? el('span', '', it.org) : null, dl ? el('span', '', `征求意见截止 ${dl}`) : null),
+); if (it.summary) body.appendChild(h('div', { cls: 'sh-block' }, el('div', 'sh-block-k', '内容摘要'), el('p', 'sh-copy', it.summary)));
+if (it.events?.length) body.appendChild(h('div', { cls: 'sh-block' }, el('div', 'sh-block-k', `历次生命周期节点 (${it.events.length})`), el('p', 'sh-copy', it.events.map((e) => `${e.date || '—'}   ${e.type || '节点'} · ${e.source_name || ''}`).join('\n'))));
+if (orgList.length) {
+const totalOrgCnt = Math.max(orgList.length, it.drafting_orgs_count || 0);
+body.appendChild(h('div', { cls: 'sh-block' }, el('div', 'sh-block-k', `主要起草单位 (${totalOrgCnt} 家 · 点击可反查该单位全部参编标准)`), h('div', { cls: 'fp-anchors' }, orgList.map((o) => h('button', { cls: 'fp-anchor-chip', onclick: () => { closeSheet(); state.stdSub = 'coalitions'; state.selectedOrg = o; switchView('standards'); } }, o)), totalOrgCnt > orgList.length ? el('span', 'fp-anchor-chip', `共 ${totalOrgCnt} 家起草单位`) : null)));
+}
+body.appendChild(h('div', { cls: 'sh-actions-row' }, it.url ? h('a', { cls: 'sh-ext', href: it.url, target: '_blank', rel: 'noopener noreferrer' }, '前往官方原文 ↗') : null, makeWatchButton({ key: `${kind}:${it.id}`, kind, id: it.id, label: it.title, sub: [it.std_code || it.plan_code, it.status, it.org || it.source_name].filter(Boolean).join(' · '), deadline: dl, code: it.std_code || it.plan_code || '', url: it.url || '' }, { onToggled: (w, b) => { b.textContent = w ? '★ 已加入盯防' : '☆ 盯防'; b.classList.toggle('is-watched', w); } }), dl ? makeIcsButton(it, { label: '加入日历 (.ics)' }) : null, makeCitationButtons('item', it)));
+if (state.isLocal && it.project_key) {
+const curVote = it.feedback?.vote || '';
+body.appendChild(h('div', { cls: 'local-fb-bar' }, el('span', '', '本机偏好校准：'), [['up', '👍 重点关注'], ['down', '👎 降权/不看']].map(([vote, lbl]) => h('button', { cls: `fb-btn${curVote === vote ? ' is-active' : ''}`, onclick: async () => { const nextVote = curVote === vote ? 'clear' : vote; try { const resp = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project_key: it.project_key, vote: nextVote, reason: nextVote === 'down' ? '非关注领域' : '' }) }); if (resp.ok) { showToast(nextVote === 'clear' ? '已清除偏好标记' : (nextVote === 'up' ? '已标记为重点关注' : '已记录降权反馈')); closeSheet(); } } catch { showToast('本机反馈接口暂不可用'); } } }, lbl))));
+}
+showSheet();
+}
+function openWatchlistSheet() {
+state.openItemId = ''; syncUrlWithState(); document.getElementById('sheet-meta').textContent = `我的盯防清单 · 共 ${state.watchlist.length} 项`; setSheetBarCitation(null, null);
+const body = document.getElementById('sheet-scroll'); body.replaceChildren(el('h2', 'sh-title', '我的盯防清单与公示截止提醒'));
+if (!state.watchlist.length) {
+body.appendChild(h('div', { cls: 'comp-urgent-box' }, el('div', 'comp-urgent-head', '当前清单为空'), el('p', 'report-preview-body', '在首页动态、产业与资本赛道卡片、厂商台账或标准体系列表中点击「☆ 盯防」，即可将关注对象收入此处。')));
+showSheet(); return;
+}
+body.appendChild(h('div', { cls: 'sh-actions-row', style: 'margin-top:12px' }, h('button', { cls: 'comp-export-btn is-primary', onclick: () => { closeSheet(); state.feedMode = 'watchlist'; state.track = 'all'; switchView('feed'); } }, '在首页仅看我的盯防动态 →')));
+for (const [gKind, gTitle] of [['oem', '盯防厂商（厂商进展台账）'], ['track', '盯防赛道（产业与资本）'], ['standard', '盯防标准与征求意见截止'], ['item', '盯防动态与视频']]) {
+const entries = state.watchlist.filter((w) => (gKind === 'item' ? (w.kind === 'item' || w.kind === 'video') : w.kind === gKind)); if (!entries.length) continue;
+body.appendChild(h('div', { cls: 'watch-sheet-group' }, el('div', 'sh-block-k', `${gTitle} (${entries.length})`), entries.map((entry) => {
+const subBits = [entry.sub, entry.deadline ? `截止 ${entry.deadline}` : ''].filter(Boolean).join(' · ');
+return h('div', { cls: 'watch-sheet-row' },
+h('button', { cls: 'watch-sheet-main', onclick: () => { closeSheet(); if (entry.kind === 'oem') { state.industrySub = 'shipments'; state.shipmentFilter = 'watched'; switchView('industry'); } else if (entry.kind === 'track') { state.industrySub = 'matrix'; switchView('industry'); } else resolveDeepLinkedItem(entry.id); } }, el('div', 'watch-sheet-title', entry.label), subBits ? el('div', 'watch-sheet-sub', subBits) : null),
+h('div', { cls: 'cite-bar' }, entry.deadline ? makeIcsButton({ ...entry, title: entry.label }, { label: '.ics 日历' }) : null, h('button', { cls: 'watch-btn is-watched', onclick: () => { state.watchlist = toggleWatchlistEntry(state.watchlist, entry); saveWatchlist(); openWatchlistSheet(); renderView(); } }, '取消')),
+);
+})));
+}
+showSheet();
+}
+function openVideoSheet(v) {
+state.openItemId = v.id || v.video_id || ''; syncUrlWithState(); document.getElementById('sheet-meta').textContent = `${v.org || v.source_name} · ${v.effective_date}`;
+setSheetBarCitation('video', v); const body = document.getElementById('sheet-scroll'), canEmbed = Boolean(buildYouTubeEmbedUrl(v.video_id));
+const embedWrap = h('div', { cls: 'theater-embed' }, (_ytState === true && canEmbed) ? makeYouTubeIframe(v) : makeVideoThumbImg(v, { highRes: true }));
+if (canEmbed && _ytState !== true) {
+const mountIfOk = (ok) => { if (ok && embedWrap.isConnected) embedWrap.replaceChildren(makeYouTubeIframe(v)); };
+if (_ytState === null) probeYouTubeAccess().then(mountIfOk);
+embedWrap.style.cursor = 'pointer';
+embedWrap.addEventListener('click', () => probeYouTubeAccess(true).then((ok) => { if (ok) mountIfOk(true); else if (v.url) window.open(v.url, '_blank', 'noopener,noreferrer'); }));
+}
+body.replaceChildren(embedWrap, el('h2', 'sh-title', v.title), makeTagRow(v.tracks, v.status || '视频', closeSheet),
+(v.summary || v.takeaway) ? h('div', { cls: 'sh-block' }, el('div', 'sh-block-k', '内容简介'), el('p', 'sh-copy', v.summary || v.takeaway)) : null,
+h('div', { cls: 'sh-actions-row' }, v.url ? h('a', { cls: 'sh-ext', href: v.url, target: '_blank', rel: 'noopener noreferrer' }, '前往 YouTube 原视频 ↗') : null, makeWatchButton({ key: `item:${v.id || v.video_id}`, kind: 'video', id: v.id || v.video_id, label: v.title, sub: `${v.org || v.source_name || ''} · ${v.effective_date || ''}`, url: v.url || '' }, { onToggled: (w, b) => { b.textContent = w ? '★ 已加入盯防' : '☆ 盯防'; b.classList.toggle('is-watched', w); } }), makeCitationButtons('video', v)),
+); showSheet();
+}
+function openWireSheet(w) {
+setSheetBarCitation(null, null); document.getElementById('sheet-meta').textContent = `${w.author_handle || '快讯'} · ${formatDateShort(w.published_at || '')}`;
+const href = safeExternalUrl(w.url);
+document.getElementById('sheet-scroll').replaceChildren(el('h2', 'sh-title', w.author_name || '一手快讯'), makeTagRow(w.tracks || ['tech'], null, closeSheet), h('div', { cls: 'sh-block' }, el('p', 'sh-copy', w.text || '')), href ? h('div', { cls: 'sh-actions-row' }, h('a', { cls: 'sh-ext', href, target: '_blank', rel: 'noopener noreferrer' }, '查看原帖 ↗')) : null);
+showSheet();
+}
+function showSheet() {
+document.getElementById('sheet-overlay').hidden = false; const sh = document.getElementById('reading-sheet'); sh.setAttribute('aria-hidden', 'false');
+requestAnimationFrame(() => sh.classList.add('is-open'));
+}
+function closeSheet() {
+const sh = document.getElementById('reading-sheet'); if (!sh) return;
+if (state.openItemId) { state.openItemId = ''; syncUrlWithState(); }
+sh.classList.remove('is-open'); sh.setAttribute('aria-hidden', 'true');
+setTimeout(() => { document.getElementById('sheet-overlay').hidden = true; document.getElementById('sheet-scroll').replaceChildren(); }, 240);
+}
+function openCmd() {
+document.getElementById('cmd-overlay').hidden = false; document.getElementById('cmd-dialog').hidden = false;
+const inp = document.getElementById('cmd-input'); inp.value = ''; paintCmd(''); inp.focus();
+if (!state.fullArchiveLoaded) ensureFullArchive().then(() => { if (!document.getElementById('cmd-dialog').hidden) paintCmd(inp.value); });
+}
+const closeCmd = () => { document.getElementById('cmd-overlay').hidden = true; document.getElementById('cmd-dialog').hidden = true; };
+function paintCmd(q) {
+const box = document.getElementById('cmd-list'), toks = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+const matches = state.items.filter((it) => !toks.length ? it.relevance === 'core' : toks.every((t) => `${it.title} ${it.std_code || ''} ${it.plan_code || ''} ${it.org || ''} ${it.source_name || ''} ${it.summary || ''}`.toLowerCase().includes(t))).slice(0, 12);
+box.replaceChildren(...matches.map((it) => h('button', { cls: 'cmd-item', onclick: () => { closeCmd(); if (it.media_type === 'video') openVideoSheet(it); else openItemSheet(it); } }, el('span', 'cmd-t', it.title), el('span', 'cmd-m', `${it.media_type === 'video' ? '视频' : (TRACK_SHORT[it.track] || it.track)} · ${it.effective_date}`))));
+}
+function syncSubUI() {
+document.documentElement.dataset.member = state.isPro ? 'pro' : 'guest'; const subBtn = document.getElementById('btn-subscribe');
+if (subBtn) { subBtn.textContent = state.isLocal ? '本机全权' : (state.isPro ? '研报已订阅' : '订阅研报'); subBtn.classList.toggle('is-member', state.isPro); }
+const keyBox = document.getElementById('sub-key-box'), memBox = document.getElementById('sub-member-box');
+if (keyBox && memBox) {
+keyBox.hidden = state.isPro; memBox.hidden = !state.isPro; const stEl = document.getElementById('sub-member-status');
+if (stEl) stEl.textContent = state.isLocal ? '本机工作台模式：默认开放全部深度研报归档与偏好校准功能。' : `已激活深度研报订阅权限${state.proExpiresAt ? `（有效期至 ${formatDateShort(state.proExpiresAt)}）` : ''}。`;
+const logoutBtn = document.getElementById('btn-logout-pro'); if (logoutBtn) logoutBtn.hidden = state.isLocal;
+}
+}
+function openSubModal() { state.subscribeModalOpen = true; syncUrlWithState(); syncSubUI(); const m = document.getElementById('sub-key-msg'); if (m) m.textContent = ''; document.getElementById('sub-overlay').hidden = false; document.getElementById('sub-modal').hidden = false; }
+function closeSubModal() { if (state.subscribeModalOpen) { state.subscribeModalOpen = false; syncUrlWithState(); } document.getElementById('sub-overlay').hidden = true; document.getElementById('sub-modal').hidden = true; }
+function renderOrderConciergeBox({ plan, orderRef, message }) {
+const box = document.getElementById('sub-order-box'); if (!box) return;
+const isTeam = plan === 'team_enterprise', planLabel = isTeam ? '机构研报与团队版（¥2,999 / 年 · 10 席位 + 付费研报 API + 增票）' : '深度研报个人订阅（¥299 / 年 · 单席位）'; box.hidden = false;
+box.replaceChildren(h('div', { cls: 'sub-order-head' }, el('span', 'sub-order-title', `订阅登记已生成 · ${isTeam ? '机构团队版' : '个人研报版'}`), el('span', 'order-ref-code', `订单编号：${orderRef}`)),
+el('p', 'sub-order-desc', message || '您可一键复制下方订阅单发送至企业采购或客服通道完成开通；获取 rbt_live_... 订阅码后在下方输入框即可即时解锁全部深度研报。'),
+h('div', { cls: 'cite-bar' }, h('button', { cls: 'comp-export-btn is-primary', onclick: () => copyToClipboard(['【具身纪要 · 订阅采购单】', `订单编号：${orderRef}`, `订阅方案：${planLabel}`, '权益说明：包含全部深度专题、周期周报、月度复盘完整正文及 REST API / MCP 数据接口权限。', `站点地址：${window.location.origin}/`].join('\n'), '订阅说明已复制到剪贴板') }, '一键复制订阅说明')),
+); const keyBox = document.getElementById('sub-key-box'); if (keyBox) keyBox.hidden = false; document.getElementById('sub-key-input')?.focus();
+}
+async function startTierCheckout(planId, btnEl) {
+const origText = btnEl?.textContent || '';
+if (btnEl) { btnEl.disabled = true; btnEl.textContent = '正在创建订单…'; }
+try {
+const resp = await fetch('/api/billing/checkout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: planId }) });
+const data = await resp.json().catch(() => ({}));
+if (resp.ok && data?.ok && data.mode === 'redirect' && safeExternalUrl(data.checkout_url)) { window.location.assign(safeExternalUrl(data.checkout_url)); return; }
+renderOrderConciergeBox({ plan: planId, orderRef: data?.order_ref || `ord_${Date.now().toString(36)}`, message: resp.ok && data?.ok ? (data.message || '') : (data?.error || '当前处于自助登记模式，已为您生成订阅参考编号。') });
+} catch { renderOrderConciergeBox({ plan: planId, orderRef: `ord_${Date.now().toString(36)}`, message: '已为您生成订阅登记单，复制说明即可办理开通，或直接在下方输入订阅码激活。' }); }
+finally { if (btnEl) { btnEl.disabled = false; btnEl.textContent = origText; } }
+}
+async function handleClaimSessionOnBoot(sessionId) {
+if (!sessionId) return;
+try { const u = new URL(window.location.href); u.searchParams.delete('claim_session'); window.history.replaceState(null, '', `${u.pathname}${u.search}${u.hash}`); } catch { }
+openSubModal(); const claimBox = document.getElementById('sub-claim-box');
+if (claimBox) { claimBox.replaceChildren(el('div', 'sub-claim-title', '正在核验支付凭证并签发专属订阅码…')); claimBox.hidden = false; }
+try {
+const resp = await fetch('/api/billing/claim', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sessionId }) });
+const data = await resp.json().catch(() => ({}));
+if (resp.ok && data?.ok && data.key) {
+state.isPro = true; state.proExpiresAt = data.expires_at || '';
+try { localStorage.setItem('radar_pro_hint', '1'); } catch { }
+await loadProPayloads(); syncSubUI(); renderView();
+if (claimBox) {
+const planName = data.plan === 'team_enterprise' ? '机构研报与团队版' : '深度研报个人订阅';
+claimBox.replaceChildren(el('div', 'sub-claim-title', `已成功签发 ${planName} 订阅码（仅明文展示一次，请立即复制保存）`), h('div', { cls: 'sub-claim-row' }, el('div', 'sub-claim-key', data.key), h('button', { cls: 'comp-export-btn is-primary', onclick: async (e) => { if (await copyToClipboard(data.key, '专属订阅码已复制，请妥善保存')) e.currentTarget.textContent = '已复制 ✓'; } }, '一键复制订阅码')));
+}
+showToast('深度研报订阅已激活，请保存专属订阅码');
+} else if (claimBox) claimBox.replaceChildren(el('div', 'sub-order-desc', data?.error || '该支付会话订阅码已领取或尚在确认中；若您已保存 rbt_live_... 订阅码，可直接在下方输入激活。'));
+} catch { if (claimBox) claimBox.replaceChildren(el('div', 'sub-order-desc', '支付凭证核验接口暂不可达，请稍后重试或直接输入已获取的订阅码。')); }
+}
+async function loadProPayloads() {
+if (state.isLocal || (state.isLocalOrigin && state.isPro)) {
+const built = buildLocalStandardsPayload(state.items, getRefDate()); state.proStandards = built; if (!state.publicStandards) state.publicStandards = built;
+state.proDigests = state.publicDigests; return;
+}
+try { const r = await fetch('/api/pro/digests.json', { credentials: 'same-origin' }); if (r.ok) state.proDigests = await r.json(); } catch { }
+}
+function applyTheme(t, persist = true) {
+state.theme = t === 'dark' ? 'dark' : 'light'; document.documentElement.dataset.theme = state.theme;
+const lbl = document.getElementById('theme-label'); if (lbl) lbl.textContent = state.theme === 'dark' ? '白昼' : '暗夜';
+if (persist) { try { localStorage.setItem('radar_theme', state.theme); } catch { } }
+}
+const updateNavHighlight = () => document.querySelectorAll('#primary-nav .nav-link, #mobile-nav .mnav-btn').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.view === state.view));
+function triggerViewFetches() {
+const rerenderIf = (v) => () => { if (state.view === v) renderView(); };
+if (state.view === 'feed') { if (state.feedMode === 'watchlist' && !state.fullArchiveLoaded) ensureFullArchive().then(rerenderIf('feed')); }
+else if (state.view === 'tech') { if (!state.frameworkLoaded) ensureFramework().then(rerenderIf('tech')); if (!state.thesesLoaded) ensureTheses().then(rerenderIf('tech')); if (!state.videosLoaded) ensureVideos().then(rerenderIf('tech')); }
+else if (state.view === 'industry') { if (!state.frameworkLoaded) ensureFramework().then(rerenderIf('industry')); }
+else if (state.view === 'policy') { if (!state.frameworkLoaded) ensureFramework().then(rerenderIf('policy')); if (!state.publicStandardsLoaded) ensurePublicStandards().then(rerenderIf('policy')); if (state.policySub === 'news' && !state.fullArchiveLoaded) ensureFullArchive().then(rerenderIf('policy')); }
+else if (state.view === 'reports') { if (!state.digestsLoaded) ensureDigests().then(rerenderIf('reports')); ensureSessionChecked(); }
+else if (state.view === 'standards') { if (!state.publicStandardsLoaded) ensurePublicStandards().then(rerenderIf('standards')); if (!state.frameworkLoaded) ensureFramework().then(rerenderIf('standards')); if (!state.taxonomyLoaded) ensureTaxonomy().then(rerenderIf('standards')); }
+else if (state.view === 'agent') { ensureSessionChecked(); if (state.isPro) { ensurePublicStandards(); ensureFramework(); ensureTaxonomy(); ensureTheses(); } }
+}
+function switchView(v) { state.view = VALID_VIEWS.includes(v) ? v : 'feed'; updateNavHighlight(); syncUrlWithState(); window.scrollTo({ top: 0, behavior: 'instant' }); renderView(); triggerViewFetches(); }
+const applyItemsArray = (rawList) => (rawList || []).filter((it) => !(it.feedback && it.feedback.vote === 'down')).map(normalizeItem).sort((a, b) => (b.effective_date || '').localeCompare(a.effective_date || ''));
+function applyPublicStandardsData(rawStd) {
+if (!rawStd || typeof rawStd !== 'object') return false; const normalizedItems = Array.isArray(rawStd.items) ? rawStd.items.map(normalizeItem) : [];
+if (!normalizedItems.length && !Array.isArray(rawStd.top_orgs)) return false; state.publicStandards = { ...rawStd, items: normalizedItems }; state.publicStandardsLoaded = true;
+return true;
+}
+function applyBootstrapPayload(boot) {
+if (!boot || !Array.isArray(boot.items)) return false; state.generatedAt = boot.generated_at || state.generatedAt; state.items = applyItemsArray(boot.items);
+if (Array.isArray(boot.wire)) state.wireItems = boot.wire; if (boot.counts) state.bootCounts = boot.counts;
+if (boot.frontpage && typeof boot.frontpage === 'object') state.frontpage = boot.frontpage;
+if (boot.has_weekly_digest !== undefined) state.hasWeeklyDigest = Boolean(boot.has_weekly_digest); if (boot.standards_summary) state.standardsSummary = boot.standards_summary;
+if (boot.hourly_pulse && typeof boot.hourly_pulse === 'object') state.hourlyPulse = boot.hourly_pulse;
+if (boot.tab_rollups && typeof boot.tab_rollups === 'object') state.tabRollups = boot.tab_rollups;
+if (boot.public_standards && typeof boot.public_standards === 'object') applyPublicStandardsData(boot.public_standards);
+return true;
+}
+const ensurePublicStandards = () => state.publicStandardsLoaded ? Promise.resolve() : runOnce('std', async () => {
+for (const u of ['./data/standards.json', '/api/v1/standards']) { try { const r = await fetch(u); if (r.ok && applyPublicStandardsData(await r.json())) return; } catch { } }
+await ensureFullArchive(); if (!state.publicStandards && state.items.length) state.publicStandards = buildLocalStandardsPayload(state.items, getRefDate());
+state.publicStandardsLoaded = true; });
+const ensureFullArchive = () => state.fullArchiveLoaded ? Promise.resolve() : runOnce('archive', async () => {
+try {
+const resp = await fetch('./data/radar.json'); if (!resp.ok) return; const radar = await resp.json();
+state.generatedAt = radar.generated_at || state.generatedAt; state.items = applyItemsArray(radar.items || []);
+const vids = state.items.filter((it) => it.media_type === 'video' && it.video_id);
+if (vids.length || !state.videosLoaded) { state.videos = vids; state.videosLoaded = true; }
+if (radar.hourly_pulse && !state.hourlyPulse) state.hourlyPulse = radar.hourly_pulse;
+if (radar.public_standards && !state.publicStandards) applyPublicStandardsData(radar.public_standards);
+if (radar.standards_summary) state.standardsSummary = radar.standards_summary; state.fullArchiveLoaded = true; const built = buildLocalStandardsPayload(state.items, getRefDate());
+if (!state.publicStandards && built.items.length) state.publicStandards = built; if (state.isLocal && !state.proStandards) state.proStandards = state.publicStandards || built;
+if (!state.standardsSummary) state.standardsSummary = { total: built.total, stage_counts: built.stage_counts, open_deadlines_count: built.deadlines.length, level_breakdown: built.level_breakdown, top_orgs_preview: built.top_orgs.slice(0, 3), top_committees_preview: built.top_committees.slice(0, 3), sample_deadlines: built.deadlines.slice(0, 3), sample_standards: built.items.slice(0, 3) };
+} catch { } });
+const ensureVideos = () => state.videosLoaded ? Promise.resolve() : runOnce('videos', async () => {
+try { const r = await fetch('./data/videos.json'); if (r.ok) { state.videos = applyItemsArray((await r.json()).items || []).filter((it) => it.media_type === 'video' && it.video_id); state.videosLoaded = true; return; } } catch { }
+await ensureFullArchive(); });
+const ensureDigests = () => state.digestsLoaded ? Promise.resolve() : runOnce('digests', async () => {
+try { const r = await fetch('./data/digests.json'); if (r.ok) { state.publicDigests = await r.json(); state.hasWeeklyDigest = Boolean(state.publicDigests.weekly?.[0]); if (state.publicDigests.theses?.length && !state.theses.length) state.theses = state.publicDigests.theses; if (state.isLocal) state.proDigests = state.publicDigests; state.digestsLoaded = true; } } catch { }
+});
+const ensureTheses = () => state.thesesLoaded ? Promise.resolve() : runOnce('theses', async () => {
+try { const r = await fetch('./data/theses.json'); if (r.ok) { const d = await r.json(), list = Array.isArray(d) ? d : (Array.isArray(d?.theses) ? d.theses : []); if (list.length) { state.theses = list; state.thesesLoaded = true; return; } } } catch { }
+await ensureDigests(); state.thesesLoaded = true; });
+const ensureTaxonomy = () => state.taxonomyLoaded ? Promise.resolve() : runOnce('taxonomy', async () => {
+try { const r = await fetch('./data/taxonomy.json'); if (r.ok) { const d = await r.json(); if (d?.pillars?.length) state.taxonomy = d; } } catch { }
+state.taxonomyLoaded = true; });
+const ensureFramework = () => state.frameworkLoaded ? Promise.resolve() : runOnce('framework', async () => {
+try { const r = await fetch('./data/framework.json'); if (r.ok) { const d = await r.json(); if (d?.chains?.length) { state.framework = d; if (d.tab_rollups && !state.tabRollups) state.tabRollups = d.tab_rollups; if (d.hourly_pulse && !state.hourlyPulse) state.hourlyPulse = d.hourly_pulse; state.frameworkLoaded = true; return; } } } catch { }
+if (state.isLocalOrigin) { try { const r = await fetch('/api/v1/framework'); if (r.ok) { const d = await r.json(); if (d?.chains?.length) state.framework = { ...FRAMEWORK_FALLBACK, ...d }; } } catch { } }
+state.frameworkLoaded = true; });
+function ensureSessionChecked(force = false) {
+if (state.isLocal) return Promise.resolve({ pro: true });
+if (state.isLocalOrigin && state.forceGuest) { state.sessionChecked = true; return Promise.resolve({ pro: state.isPro }); }
+if (state.sessionChecked && !force) return Promise.resolve({ pro: state.isPro });
+return runOnce('session', () => fetch('/api/auth/session', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { pro: false })).catch(() => ({ pro: false })).then(async (sess) => {
+state.sessionChecked = true;
+if (sess?.pro) { state.isPro = true; state.proExpiresAt = sess.expires_at || ''; try { localStorage.setItem('radar_pro_hint', '1'); } catch { } await loadProPayloads(); syncSubUI(); if (state.view === 'reports' || state.view === 'agent') renderView(); }
+else { try { localStorage.removeItem('radar_pro_hint'); } catch { } }
+return sess;
+}));
+}
+async function resolveDeepLinkedItem(targetId) {
+if (!targetId) return;
+const findNow = () => [...getStandardsPool(), ...state.items, ...state.videos].find((x) => x.id === targetId || x.project_key === targetId || x.video_id === targetId || x.std_code === targetId || x.plan_code === targetId) || null;
+let found = findNow();
+for (const [loaded, loader] of [[state.publicStandardsLoaded, ensurePublicStandards], [state.fullArchiveLoaded, ensureFullArchive], [state.videosLoaded, ensureVideos]]) { if (found) break; if (!loaded) { await loader(); found = findNow(); } }
+if (found) { if (found.media_type === 'video') openVideoSheet(found); else openItemSheet(found); }
+}
+function applyRouteFromLocation() {
+const r = parseRouteParams(window.location.search); state.forceGuest = Boolean(r.guest); state.isLocal = state.isLocalOrigin && !state.forceGuest;
+state.view = r.view; state.techSub = r.techSub || 'agi'; state.industrySub = r.industrySub || 'matrix'; state.policySub = r.policySub || 'lens';
+state.track = r.track; state.feedMode = r.feedMode || 'incremental'; if (r.query) state.query = r.query;
+state.frameworkSub = r.frameworkSub; state.frameworkDiag = r.frameworkDiag; state.focusChain = r.focusChain; state.marketSub = r.marketSub;
+state.reportTab = r.reportTab; state.reportKey = r.reportKey; state.focusThesis = r.thesis; state.thesisLens = r.thesisLens || 'all'; state.stdSub = r.stdSub;
+if (r.morphology) state.compMorphology = r.morphology; if (r.market) state.compMarket = r.market; if (r.subcat) state.selectedSubcat = r.subcat;
+return r;
+}
+function hydrateSsrFeed(canvas) {
+if (!canvas || canvas.dataset.ssr !== '1') return false; delete canvas.dataset.ssr;
+for (const sel of ['.hourly-pulse', '.lead-sub-bar', '.fp-dossiers']) canvas.querySelector(sel)?.remove();
+canvas.querySelectorAll('[data-ssr-track]').forEach((btn) => btn.addEventListener('click', () => { state.track = btn.dataset.ssrTrack || 'all'; state.limit = 24; syncUrlWithState(); renderView(); if (!state.fullArchiveLoaded) ensureFullArchive().then(() => { if (state.view === 'feed') renderView(); }); }));
+canvas.querySelectorAll('[data-ssr-rel]').forEach((btn) => btn.addEventListener('click', () => { state.relevance = btn.dataset.ssrRel === 'all' ? 'all' : 'core'; state.limit = 24; renderView(); if (!state.fullArchiveLoaded && state.relevance === 'all') ensureFullArchive().then(() => { if (state.view === 'feed') renderView(); }); }));
+canvas.querySelectorAll('[data-ssr-view]').forEach((btn) => btn.addEventListener('click', () => jumpToViewWithSub(btn.dataset.ssrView || 'industry', btn.dataset.ssrSub || '')));
+canvas.querySelectorAll('[data-ssr-jump]').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.ssrJump)));
+canvas.querySelectorAll('[data-ssr-report-tab]').forEach((btn) => btn.addEventListener('click', () => jumpToReport(btn.dataset.ssrReportTab || 'special', btn.dataset.ssrReportKey || '')));
+canvas.querySelectorAll('[data-ssr-std-sub]').forEach((btn) => btn.addEventListener('click', () => jumpToViewWithSub('standards', btn.dataset.ssrStdSub || 'all')));
+canvas.querySelectorAll('[data-ssr-deadline-id]').forEach((btn) => btn.addEventListener('click', () => {
+const id = btn.dataset.ssrDeadlineId || '', found = getStandardsPool().find((x) => x.id === id) || state.items.find((x) => x.id === id);
+if (found) openItemSheet(found); else if (id && !state.publicStandardsLoaded) resolveDeepLinkedItem(id);
+else { const dUrl = safeExternalUrl(btn.dataset.ssrDeadlineUrl || ''); if (dUrl) window.open(dUrl, '_blank', 'noopener,noreferrer'); }
+}));
+canvas.querySelectorAll('[data-ssr-featured-video]').forEach((box) => {
+const vid = box.dataset.ssrFeaturedVideo || '', fv = state.frontpage?.featured_video, full = state.videos.find((x) => x.video_id === vid) || (fv ? normalizeItem(fv) : null);
+const ssrImg = box.querySelector('img');
+if (ssrImg && full) {
+const primary = getYouTubeThumbUrl(vid, { highRes: true });
+if (primary && String(ssrImg.getAttribute('src') || '').startsWith('data:image/svg+xml')) ssrImg.src = primary;
+bindVideoThumbFallback(ssrImg, full, true);
+}
+box.addEventListener('click', () => { if (full) openVideoSheet(full); });
+});
+const inp = canvas.querySelector('.inline-search');
+if (inp) inp.addEventListener('input', (e) => {
+state.query = e.target.value; state.limit = 24; syncUrlWithState(); const pos = e.target.selectionStart ?? state.query.length; renderView();
+const nextInp = canvas.querySelector('.inline-search'); if (nextInp) { nextInp.focus(); try { nextInp.setSelectionRange(pos, pos); } catch { } }
+if (!state.fullArchiveLoaded && state.query.trim()) ensureFullArchive().then(() => { if (state.view === 'feed') renderView(); });
+}); const byId = new Map(state.items.map((it) => [it.id, it]));
+canvas.querySelectorAll('[data-ssr-item-id]').forEach((row) => row.addEventListener('click', () => { const it = byId.get(row.dataset.ssrItemId || ''); if (it) openItemSheet(it); }));
+const flashFallbacks = state.items.filter((it) => it.media_type !== 'video' && isFlashNewsItem(it)).slice(0, 6), wireCardsData = (state.wireItems.length > 0 ? state.wireItems : flashFallbacks).slice(0, 8);
+canvas.querySelectorAll('[data-ssr-wire-idx]').forEach((card) => card.addEventListener('click', () => { const w = wireCardsData[Number(card.dataset.ssrWireIdx)]; if (w) { if (w.id && w.title) openItemSheet(w); else openWireSheet(w); } }));
+const moreBtn = canvas.querySelector('[data-ssr-more]');
+if (moreBtn) moreBtn.addEventListener('click', () => { moreBtn.textContent = '载入中…'; ensureFullArchive().then(() => { state.limit += 30; if (state.view === 'feed') renderView(); }); });
+return true;
+}
+function renderView() {
+const canvas = document.getElementById('page-canvas'); if (!canvas) return; canvas.replaceChildren();
+({ feed: renderFeed, tech: renderTech, industry: renderIndustry, policy: renderPolicy, standards: renderStandards, reports: renderReports, agent: renderAgent }[state.view] || renderAgent)(canvas);
+}
+async function init() {
+let savedTheme = 'light';
+try { savedTheme = localStorage.getItem('radar_theme') || 'light'; } catch { }
+applyTheme(new URLSearchParams(window.location.search).get('theme') || savedTheme, false); const initialRoute = applyRouteFromLocation(); syncWatchlistTopbar();
+document.querySelectorAll('#primary-nav .nav-link, #mobile-nav .mnav-btn').forEach((btn) => {
+btn.classList.toggle('is-active', btn.dataset.view === state.view); btn.addEventListener('click', () => switchView(btn.dataset.view));
+btn.addEventListener('pointerenter', () => {
+const dv = btn.dataset.view;
+if (dv === 'tech') { ensureFramework(); ensureTheses(); ensureVideos(); }
+else if (dv === 'industry' || dv === 'policy') ensureFramework();
+else if (dv === 'reports') { ensureDigests(); ensureSessionChecked(); }
+else if (dv === 'standards') { ensurePublicStandards(); ensureFramework(); ensureTaxonomy(); }
+else if (dv === 'agent') ensureSessionChecked();
+}, { once: true });
+}); document.getElementById('brand-home').addEventListener('click', () => { state.track = 'all'; state.query = ''; switchView('feed'); });
+document.querySelectorAll('[data-jump]').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.jump)));
+document.getElementById('btn-theme').addEventListener('click', () => applyTheme(state.theme === 'light' ? 'dark' : 'light'));
+document.getElementById('btn-search').addEventListener('click', openCmd); document.getElementById('btn-watchlist')?.addEventListener('click', openWatchlistSheet);
+document.getElementById('btn-subscribe').addEventListener('click', () => { openSubModal(); ensureSessionChecked(); });
+document.getElementById('sub-close').addEventListener('click', closeSubModal); document.getElementById('sub-overlay').addEventListener('click', closeSubModal);
+document.getElementById('cmd-overlay').addEventListener('click', closeCmd); document.getElementById('cmd-input').addEventListener('input', (e) => paintCmd(e.target.value));
+document.getElementById('sheet-close').addEventListener('click', closeSheet); document.getElementById('sheet-overlay').addEventListener('click', closeSheet);
+document.getElementById('btn-checkout-pro')?.addEventListener('click', (e) => startTierCheckout('pro_annual', e.currentTarget));
+document.getElementById('btn-checkout-team')?.addEventListener('click', (e) => startTierCheckout('team_enterprise', e.currentTarget));
+document.getElementById('btn-activate-key').addEventListener('click', async () => {
+const input = document.getElementById('sub-key-input'), msg = document.getElementById('sub-key-msg'), key = input.value.trim();
+if (!key) { msg.textContent = '请输入 rbt_live_... 订阅码。'; return; }
+msg.textContent = '验证中…';
+try {
+const resp = await fetch('/api/auth/activate', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+const data = await resp.json().catch(() => ({}));
+if (!resp.ok || !data.ok) { msg.textContent = data.error || '订阅码无效或已过期。'; return; }
+state.isPro = true; state.proExpiresAt = data.expires_at || '';
+try { localStorage.setItem('radar_pro_hint', '1'); } catch { }
+input.value = ''; await loadProPayloads(); syncSubUI(); closeSubModal(); renderView(); showToast('深度研报订阅权限已激活');
+} catch { msg.textContent = '验证服务暂不可用，请稍后重试。'; } });
+document.getElementById('btn-logout-pro').addEventListener('click', async () => {
+try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { }
+state.isPro = false; state.proDigests = null;
+try { localStorage.removeItem('radar_pro_hint'); } catch { }
+syncSubUI(); closeSubModal(); renderView(); showToast('已退出订阅会员态'); });
+document.addEventListener('keydown', (e) => {
+if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); }
+else if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') { e.preventDefault(); openCmd(); }
+else if (e.key === 'Escape') { closeCmd(); closeSheet(); closeSubModal(); } });
+window.addEventListener('popstate', () => {
+const r = applyRouteFromLocation(); updateNavHighlight(); if (!r.item && state.openItemId) closeSheet(); if (!r.subscribe && state.subscribeModalOpen) closeSubModal();
+renderView(); triggerViewFetches(); if (r.item) resolveDeepLinkedItem(r.item); if (r.subscribe) openSubModal();
+}); if (!state.isLocalOrigin && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); let bootLoaded = false;
+const saveBootCache = (b) => { try { localStorage.setItem('radar_boot_cache_v4', JSON.stringify(b)); } catch { } };
+const bootTag = document.getElementById('__RADAR_BOOT__');
+if (bootTag?.textContent) { try { const inlineBoot = JSON.parse(bootTag.textContent); if (applyBootstrapPayload(inlineBoot)) { bootLoaded = true; saveBootCache(inlineBoot); } } catch { } }
+if (!bootLoaded && !state.isLocalOrigin) {
+try { const cached = JSON.parse(localStorage.getItem('radar_boot_cache_v4') || 'null'); if (cached && applyBootstrapPayload(cached)) { bootLoaded = true; syncSubUI(); renderView(); } } catch { }
+try { const bResp = await fetch('./data/bootstrap.json'); if (bResp.ok) { const boot = await bResp.json(); if (applyBootstrapPayload(boot)) { bootLoaded = true; saveBootCache(boot); } } } catch { }
+}
+if (!bootLoaded) {
+try {
+const [rResp, dResp, mResp, sResp, wResp, edResp] = await Promise.all([fetch('./data/radar.json').catch(() => null), fetch('./data/digests.json').catch(() => null),
+fetch('./data/meta.json').catch(() => null), fetch('./data/standards.json').catch(() => null), state.isLocalOrigin ? Promise.resolve(null) : fetch('./data/wire.json').catch(() => null),
+state.isLocalOrigin ? fetch('./data/editorial.json').catch(() => null) : Promise.resolve(null),
+]); const radar = rResp?.ok ? await rResp.json() : { items: [] }, digests = dResp?.ok ? await dResp.json() : { weekly: [], monthly: [], special: [], theses: [] };
+const metaDoc = mResp?.ok ? await mResp.json() : null, stdDoc = sResp?.ok ? await sResp.json() : null, wire = wResp?.ok ? await wResp.json() : { items: [] }, edCfg = edResp?.ok ? await edResp.json() : {};
+state.generatedAt = radar.generated_at || metaDoc?.generated_at || '';
+state.items = applyItemsArray(radar.items || []); state.videos = state.items.filter((it) => it.media_type === 'video' && it.video_id);
+state.wireItems = Array.isArray(wire.items) ? wire.items : []; state.hourlyPulse = metaDoc?.hourly_pulse || radar.hourly_pulse || null;
+if (!(stdDoc && applyPublicStandardsData(stdDoc)) && !(radar.public_standards && applyPublicStandardsData(radar.public_standards)) && state.items.length) { state.publicStandards = buildLocalStandardsPayload(state.items, getRefDate()); state.publicStandardsLoaded = true; }
+state.standardsSummary = radar.standards_summary || (state.publicStandards ? { total: state.publicStandards.total, stage_counts: state.publicStandards.stage_counts, open_deadlines_count: state.publicStandards.deadlines.length, level_breakdown: state.publicStandards.level_breakdown, top_orgs_preview: state.publicStandards.top_orgs.slice(0, 3), top_committees_preview: state.publicStandards.top_committees.slice(0, 3), sample_deadlines: state.publicStandards.deadlines.slice(0, 3), sample_standards: state.publicStandards.items.slice(0, 3) } : null);
+state.publicDigests = digests; if (digests.theses?.length) state.theses = digests.theses; state.localEditorial = edCfg && typeof edCfg === 'object' ? edCfg : {};
+state.fullArchiveLoaded = true; state.videosLoaded = true; state.digestsLoaded = true; if (state.isLocal) await loadProPayloads(); state.frontpage = buildLocalFrontpage();
+} catch { }
+}
+window.addEventListener('pagehide', () => { try { localStorage.setItem('radar_last_seen_iso', getActiveHourlyPulse()?.synced_at || state.generatedAt || new Date().toISOString()); } catch { } });
+syncSubUI(); const canvas = document.getElementById('page-canvas');
+if (!(state.view === 'feed' && !state.query && state.track === 'all' && state.feedMode === 'incremental' && state.relevance === 'core' && hydrateSsrFeed(canvas))) renderView();
+triggerViewFetches(); if (initialRoute.claimSession) await handleClaimSessionOnBoot(initialRoute.claimSession); else if (initialRoute.subscribe) openSubModal();
+if (initialRoute.item) resolveDeepLinkedItem(initialRoute.item);
+let proHint = false; try { proHint = localStorage.getItem('radar_pro_hint') === '1'; } catch { }
+if (!state.isLocal && (proHint || state.view === 'reports' || state.view === 'agent')) ensureSessionChecked();
+const warmYt = () => setTimeout(() => { probeYouTubeAccess(); }, 900);
+if (document.readyState === 'complete') warmYt(); else window.addEventListener('load', warmYt, { once: true });
+}
+init().catch(() => { const c = document.getElementById('page-canvas'); if (c) c.replaceChildren(el('div', 'loading-state', '数据加载暂缓，请稍后刷新重试。')); });
+}
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootApp); else bootApp();
+}
